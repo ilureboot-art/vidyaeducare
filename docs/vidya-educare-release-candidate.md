@@ -1,5 +1,7 @@
 # Vidya Educare V2 release candidate
 
+For the subsequent cutover, see [security cutover RC1](vidya-educare-security-cutover-rc1.md).
+
 Branch: feature/vidya-educare-v2-academic-policy. Baseline:
 e8a186b26222b687f1b9d3222550440d45e2b7cb. Runtime uses the existing Firebase
 project vidyaeducare, named database vidyaeducaredatabase, and App Hosting

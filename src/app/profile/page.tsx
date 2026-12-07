@@ -931,7 +931,7 @@ function ProfilePageContent() {
                         <BookOpen className="text-primary" /> MockArena Hub: {selectedStudentForTest?.name}
                     </DialogTitle>
                     <DialogDescription>
-                        Live curriculum-aligned MockArena sessions and practice.
+                        Live curriculum-aligned MockArena sessions and practice. <Link className="underline" href="/mock-test/v2">Open V2 assessments</Link>
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3 pt-4 max-h-[60vh] overflow-y-auto pr-2">

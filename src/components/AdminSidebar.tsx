@@ -61,6 +61,7 @@ const adminNavItems = [
   },
   { href: "/admin/test-schedule", label: "Test Schedule", icon: Calendar },
   { href: "/admin/test-schedule/annual-plan", label: "Annual Academic Plan", icon: Calendar },
+  { href: "/admin/test-schedule/review-v2", label: "V2 Assessment Review", icon: Calendar },
   { href: "/admin/quiz-clash", label: "Quiz Clash", icon: Puzzle },
   { href: "/admin/leaderboard", label: "Leaderboard Manager", icon: Trophy },
   {

@@ -1,0 +1,125 @@
+import { createHash } from 'node:crypto';
+import { NextRequest, NextResponse } from 'next/server';
+import { adminDb } from '@/firebase/admin-init';
+import { verifyRequester, RequestAuthError } from '@/lib/server-auth';
+import { TestEngineError, validId } from '@/lib/server-test-engine';
+import { assertActivationEvidence, StudentActionError } from '@/lib/student-entitlement';
+import { assessmentDeadline, assessmentPolicy, competitive, perTestCash, scoreAssessment } from '@/lib/assessment-v2';
+import type { DraftQuestion } from '@/lib/question-import-v2';
+
+export async function POST(request: NextRequest) {
+  try {
+    const { uid } = await verifyRequester(request);
+    const json = await request.text();
+    if (json.length > 8000) throw new TestEngineError('Request too large.', 413);
+    const { studentId, testId, action, choices } = JSON.parse(json);
+    validId(studentId);
+    validId(testId);
+    if (!['start', 'save', 'submit'].includes(action)) throw new TestEngineError('Invalid action.');
+    const id = createHash('sha256').update(JSON.stringify([studentId, testId])).digest('hex');
+    const attempt = adminDb.collection('academicAttemptsV2').doc(id);
+    const result = await adminDb.runTransaction(async tx => {
+      const now = Date.now();
+      const [student, account, saved] = await Promise.all([
+        tx.get(adminDb.doc(`students/${studentId}`)), tx.get(adminDb.doc(`users/${uid}`)), tx.get(attempt),
+      ]);
+      const profile = student.data();
+      if (profile?.parentId !== uid || profile.archived || !account.exists ||
+          ['Inactive', 'Banned'].includes(account.data()?.status)) throw new TestEngineError('Student unavailable.', 403);
+      let state = saved.data();
+      if (state && state.parentId !== uid) throw new TestEngineError('Attempt unavailable.', 403);
+      if (state?.result) return { result: state.result };
+      if (!state) {
+        if (action !== 'start') throw new TestEngineError('Start the assessment first.');
+        const test = (await tx.get(adminDb.doc(`academicAssessmentsV2/${testId}`))).data();
+        if (!test || test.status !== 'PUBLISHED' || profile.academic?.board !== 'SSC' ||
+            profile.academic?.standard !== `${test.standard}th` ||
+            profile.academic?.medium !== test.medium) throw new TestEngineError('Assessment unavailable for this student.', 403);
+        let deadline: number;
+        try { deadline = assessmentDeadline(test.startsAt, now); }
+        catch { throw new TestEngineError('Assessment session is closed.', 409); }
+        const entitlement = (await tx.get(adminDb.doc(`studentEntitlements/${studentId}`))).data();
+        const order = entitlement?.purchaseTransactionId
+          ? (await tx.get(adminDb.doc(`transactions/${validId(entitlement.purchaseTransactionId)}`))).data() : null;
+        let paid = false;
+        if (entitlement?.status === 'ACTIVE') {
+          try { paid = assertActivationEvidence(entitlement, order, uid, new Date(now)).verifiedPaid; }
+          catch (error) { if (!(error instanceof StudentActionError)) throw error; }
+        }
+        const overrides = (await tx.get(adminDb.doc(`academicSubjectPoliciesV2/${test.planId}`))).data()?.versions ?? [];
+        const policy = assessmentPolicy(test.languageCode, overrides, test.startsAt, paid);
+        if (!policy.allowed) throw new TestEngineError('An active verified paid subscription is required.', 403);
+        state = {
+          studentId, testId, parentId: uid, deadline, startedAt: now, policy, scheduledAt: test.startsAt,
+          standard: test.standard, questions: test.questions,
+          choices: Array(25).fill(-1),
+        };
+        tx.create(attempt, state);
+      }
+      const questions: DraftQuestion[] = state.questions;
+      const expired = now >= state.deadline;
+      if (action === 'submit' || expired) {
+        const answers = expired ? state.choices : choices;
+        const marks = scoreAssessment(questions, answers);
+        const evidence = {
+          studentId, testId, standard: state.standard, access: state.policy.access,
+          verifiedPaid: state.policy.verifiedPaid, live: true, valid: true, score: marks.score, max: marks.max,
+        };
+        const result = { ...marks, testId, standard: state.standard, parentId: uid, studentId,
+          rankingEligible: competitive(evidence), cashEligible: perTestCash(evidence),
+          completedAt: new Date(now).toISOString(), scheduledAt: state.scheduledAt,
+          seconds: Math.floor((Math.min(now, state.deadline) - state.startedAt) / 1000),
+        };
+        tx.update(attempt, { result, choices: answers });
+        tx.create(adminDb.doc(`academicResultsV2/${id}`), result);
+        return { result };
+      }
+      if (action === 'save') {
+        scoreAssessment(questions, choices);
+        tx.update(attempt, { choices });
+        return { saved: true };
+      }
+      return { deadline: state.deadline, serverNow: now, choices: state.choices,
+        questions: questions.map(({ text, options }) => ({ text, options })) };
+    });
+    return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    const status = error instanceof RequestAuthError || error instanceof TestEngineError ? error.status : 400;
+    return NextResponse.json({ error: error instanceof RequestAuthError || error instanceof TestEngineError
+      ? error.message : 'Unable to process assessment.' }, { status });
+  }
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const { uid } = await verifyRequester(request);
+    const profiles = await adminDb.collection('students').where('parentId', '==', uid).get();
+    const students = profiles.docs.filter(doc => !doc.data().archived && doc.data().academic?.board === 'SSC');
+    const studentId = request.nextUrl.searchParams.get('studentId');
+    if (!studentId) return NextResponse.json({ students: students.map(doc => ({ id: doc.id, name: doc.data().name })) });
+    const profile = students.find(doc => doc.id === studentId);
+    if (!profile) throw new TestEngineError('Student unavailable.', 403);
+    const academic = profile.data().academic;
+    const results = await adminDb.collection('academicResultsV2').where('studentId', '==', studentId).get();
+    const assessments = academic.medium ? await adminDb.collection('academicAssessmentsV2')
+      .where('standard', '==', Number.parseInt(academic.standard, 10)).get() : null;
+    const attempts = await adminDb.collection('academicAttemptsV2').where('studentId', '==', studentId).get();
+    const unfinished = new Set(attempts.docs.flatMap(doc => {
+      const attempt = doc.data();
+      return attempt.parentId === uid && !attempt.result ? [attempt.testId] : [];
+    }));
+    const tests = (assessments?.docs ?? []).flatMap(doc => {
+      const test = doc.data();
+      return test.status === 'PUBLISHED' && test.medium === academic.medium &&
+        (Date.parse(test.startsAt) + 900_000 > Date.now() || unfinished.has(doc.id))
+        ? [{ id: doc.id, startsAt: test.startsAt, subjectId: test.parentSubjectId }] : [];
+    }).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+    return NextResponse.json({ tests, results: results.docs.filter(doc => doc.data().parentId === uid)
+      .map(doc => doc.data()).sort((a, b) => b.completedAt.localeCompare(a.completedAt)) },
+    { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    return NextResponse.json({ error: 'Unable to load assessments.' }, {
+      status: error instanceof RequestAuthError || error instanceof TestEngineError ? error.status : 500,
+    });
+  }
+}

@@ -18,6 +18,7 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     adminApp = initializeAdmin({ projectId: 'demo-vidya-profile-rules' }, 'profile-rules-tests');
     adminDb = adminFirestore(adminApp);
     await adminDb.doc('students/student1').set({ parentId: 'parent1', name: 'Test student', mockTestSubscribed: false });
+    await adminDb.doc('academicAssessmentsV2/private-test').set({ questions: [{ correctIndex: 1 }] });
     await adminDb.doc('users/parent1').set({ name: 'Test parent', purchasedMockTest: false });
     await adminDb.doc('referbolt/parent1').set({ autoRenew: false, isSubscribed: false, totalCommissions: 0 });
   }, 20000);
@@ -36,6 +37,13 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     await expect(updateDoc(doc(owner, 'students/student1'), { mockTestEntitlement: { verifiedPaid: true } })).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(setDoc(doc(owner, 'students/forged'), { parentId: 'parent1', mockTestSubscribed: true })).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(setDoc(doc(owner, 'activationCodes/parent1'), { codes: ['FORGED'] })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+  it('blocks assessment key reads and client academic-field edits', async () => {
+    const owner = client('parent1');
+    const master = client('master', 'admin@vidyaeducare.com');
+    await expect(getDoc(doc(owner, 'academicAssessmentsV2/private-test'))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(getDoc(doc(master, 'academicAssessmentsV2/private-test'))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(owner, 'students/student1'), { 'academic.standard': '10th' })).rejects.toMatchObject({ code: 'permission-denied' });
   });
   it('allows boolean autoRenew only, denies subscription and commission forgery', async () => {
     const db = client('parent1');

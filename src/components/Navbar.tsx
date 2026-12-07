@@ -9,8 +9,6 @@ import {
   BrainCircuit,
   Puzzle,
   ScrollText,
-  Mic2,
-  HeartHandshake,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/firebase";
@@ -19,8 +17,6 @@ const navItems = [
   { href: "/profile", label: "Students", icon: Users },
   { href: "/ai-tutor", label: "AI Solver", icon: BrainCircuit },
   { href: "/ai-notes", label: "QuickNotes", icon: ScrollText },
-  { href: "/storyteller", label: "StoryTeller", icon: Mic2 },
-  { href: "/consultancy", label: "Consultancy", icon: HeartHandshake },
   { href: "/quiz-clash", label: "Quiz Clash", icon: Puzzle },
   { href: "/store", label: "Store", icon: Store },
   { href: "/wallet", label: "Wallet", icon: Wallet },

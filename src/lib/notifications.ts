@@ -13,8 +13,7 @@ export type AppNotification = {
       | 'withdrawal_rejected'
       | 'iba_eligibility_updated'
       | 'iba_remuneration_updated'
-      | 'iba_payout_updated'
-      | 'matrimonial_commission_paid';
+      | 'iba_payout_updated';
     message: string;
     timestamp: string;
     status: 'read' | 'unread';

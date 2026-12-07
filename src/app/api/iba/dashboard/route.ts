@@ -23,8 +23,6 @@ export async function GET(request: NextRequest) {
       policies,
       sales,
       payouts,
-      matrimonialReferrals,
-      matrimonialCommissions,
     ] = await Promise.all([
       adminDb.collection("users").doc(requester.uid).get(),
       adminDb.collection("ibaEligibility").doc(requester.uid).get(),
@@ -36,14 +34,6 @@ export async function GET(request: NextRequest) {
       adminDb.collection("ibaSales").where("ibaUid", "==", requester.uid).get(),
       adminDb
         .collection("ibaPayouts")
-        .where("ibaUid", "==", requester.uid)
-        .get(),
-      adminDb
-        .collection("ibaMatrimonialReferrals")
-        .where("ibaUid", "==", requester.uid)
-        .get(),
-      adminDb
-        .collection("ibaMatrimonialCommissions")
         .where("ibaUid", "==", requester.uid)
         .get(),
     ]);
@@ -148,18 +138,6 @@ export async function GET(request: NextRequest) {
       id: doc.id,
       ...serialize(doc.data()),
     })) as any[];
-    const matrimonialRows = matrimonialCommissions.docs.map((doc) => {
-      const value = serialize(doc.data());
-      return {
-        id: doc.id,
-        date: value.createdAt,
-        customerReference: `Customer ${String(value.customerId || "").slice(0, 6)}…`,
-        event: value.commissionType,
-        qualifyingAmount: value.qualifyingAmount,
-        commissionAmount: value.commissionAmount,
-        status: value.status,
-      };
-    }) as any[];
     return NextResponse.json({
       policy: policyDoc ? { ...policy, id: policyDoc.id } : null,
       status,
@@ -204,33 +182,6 @@ export async function GET(request: NextRequest) {
           .reduce((sum, p) => sum + Number(p.totalPayable || 0), 0),
         history: payoutRows.sort((a, b) =>
           String(b.periodStart).localeCompare(String(a.periodStart)),
-        ),
-      },
-      matrimonialReferrals: {
-        totalCustomers: matrimonialReferrals.size,
-        activeCustomers: matrimonialReferrals.docs.filter(
-          (doc) => doc.data().attributionStatus === "LOCKED",
-        ).length,
-        qualifyingMeetings: matrimonialRows.filter(
-          (row) => row.event === "PROFILE_MEETING",
-        ).length,
-        marriageFixedCount: matrimonialRows.filter(
-          (row) => row.event === "MARRIAGE_FIXED",
-        ).length,
-        pendingCommission: matrimonialRows
-          .filter((row) => ["PENDING", "ON_HOLD"].includes(row.status))
-          .reduce((sum, row) => sum + Number(row.commissionAmount || 0), 0),
-        eligibleCommission: matrimonialRows
-          .filter((row) => row.status === "ELIGIBLE")
-          .reduce((sum, row) => sum + Number(row.commissionAmount || 0), 0),
-        approvedCommission: matrimonialRows
-          .filter((row) => row.status === "APPROVED")
-          .reduce((sum, row) => sum + Number(row.commissionAmount || 0), 0),
-        paidCommission: matrimonialRows
-          .filter((row) => row.status === "PAID")
-          .reduce((sum, row) => sum + Number(row.commissionAmount || 0), 0),
-        history: matrimonialRows.sort((a, b) =>
-          String(b.date).localeCompare(String(a.date)),
         ),
       },
     });

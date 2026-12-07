@@ -270,16 +270,12 @@ export async function POST(request: NextRequest) {
           },
           { status: 400 },
         );
-      const [snapshot, matrimonialSnapshot, activePolicies] = await Promise.all(
+      const [snapshot, activePolicies] = await Promise.all(
         [
           adminDb
             .collection("ibaSales")
             .where("ibaUid", "==", body.ibaUid)
             .where("weekStart", "==", Timestamp.fromDate(start))
-            .get(),
-          adminDb
-            .collection("ibaMatrimonialCommissions")
-            .where("ibaUid", "==", body.ibaUid)
             .get(),
           adminDb
             .collection("ibaRemunerationPolicies")
@@ -296,24 +292,12 @@ export async function POST(request: NextRequest) {
           sale.duplicate !== true
         );
       });
-      const matrimonialEligible = matrimonialSnapshot.docs.filter((doc) => {
-        const commission = doc.data();
-        const eligibleAt =
-          toDate(commission.eligibleAt) || toDate(commission.createdAt);
-        return (
-          commission.status === "APPROVED" &&
-          !commission.payoutReference &&
-          eligibleAt &&
-          eligibleAt >= start &&
-          eligibleAt < end
-        );
-      });
       const first = eligible[0]?.data();
-      if (!first && !matrimonialEligible.length)
+      if (!first)
         return NextResponse.json(
           {
             error:
-              "No eligible sales or approved Matrimonial commissions found for this period.",
+              "No eligible education sales found for this period.",
           },
           { status: 400 },
         );
@@ -353,12 +337,7 @@ export async function POST(request: NextRequest) {
           )
         );
       }, 0);
-      const matrimonialCommissionAmount = matrimonialEligible.reduce(
-        (sum, doc) => sum + Number(doc.data().commissionAmount || 0),
-        0,
-      );
-      const commissionAmount =
-        salesCommissionAmount + matrimonialCommissionAmount;
+      const commissionAmount = salesCommissionAmount;
       const adjustment = Number(body.adjustment || 0);
       let fixed = Math.max(0, Number(body.fixedRemuneration || 0));
       if (!Number.isFinite(adjustment) || !Number.isFinite(fixed))
@@ -449,7 +428,6 @@ export async function POST(request: NextRequest) {
         commissionPercentage: rate,
         commissionAmount,
         salesCommissionAmount,
-        matrimonialCommissionAmount,
         fixedRemuneration: fixed,
         referralIncome,
         adjustments: adjustment,
@@ -458,17 +436,10 @@ export async function POST(request: NextRequest) {
         policyId: first?.policyId || fallbackPolicyDoc?.id || null,
         policyVersion: first?.policyVersion || fallbackPolicy?.version || null,
         saleIds: eligible.map((doc) => doc.id),
-        matrimonialCommissionIds: matrimonialEligible.map((doc) => doc.id),
         calculatedBy: admin.uid,
         calculatedAt: FieldValue.serverTimestamp(),
         createdAt: FieldValue.serverTimestamp(),
       });
-      matrimonialEligible.forEach((doc) =>
-        batch.update(doc.ref, {
-          payoutReference: payoutId,
-          updatedAt: FieldValue.serverTimestamp(),
-        }),
-      );
       if (fixed > 0) {
         const indiaMonth = new Intl.DateTimeFormat("en-CA", {
           timeZone: "Asia/Kolkata",
@@ -601,32 +572,6 @@ export async function POST(request: NextRequest) {
         updatedBy: admin.uid,
         updatedAt: FieldValue.serverTimestamp(),
       });
-      if (body.status === "PAID") {
-        for (const commissionId of current.data()?.matrimonialCommissionIds ||
-          []) {
-          batch.update(
-            adminDb.collection("ibaMatrimonialCommissions").doc(commissionId),
-            {
-              status: "PAID",
-              payoutReference: ref.id,
-              paidAt: FieldValue.serverTimestamp(),
-              updatedAt: FieldValue.serverTimestamp(),
-            },
-          );
-        }
-      }
-      if (body.status === "REJECTED") {
-        for (const commissionId of current.data()?.matrimonialCommissionIds ||
-          []) {
-          batch.update(
-            adminDb.collection("ibaMatrimonialCommissions").doc(commissionId),
-            {
-              payoutReference: FieldValue.delete(),
-              updatedAt: FieldValue.serverTimestamp(),
-            },
-          );
-        }
-      }
       batch.create(adminDb.collection("ibaPayoutHistory").doc(), {
         ibaUid: current.data()?.ibaUid,
         payoutId: ref.id,

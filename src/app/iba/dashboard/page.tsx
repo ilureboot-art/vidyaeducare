@@ -125,22 +125,6 @@ function IBADashboardPageContent() {
   const [parentProfile, setParentProfile] = useState<any>(null);
   const [storeConfig, setStoreConfig] = useState<StoreConfig | null>(null);
   const [isUpgradePopupOpen, setIsUpgradePopupOpen] = useState(false);
-  const [matrimonial, setMatrimonial] = useState<any>(null);
-
-  useEffect(() => {
-    if (!user) return;
-    user
-      .getIdToken()
-      .then((token) =>
-        fetch("/api/iba/dashboard", {
-          headers: { authorization: `Bearer ${token}` },
-        }),
-      )
-      .then((response) => (response.ok ? response.json() : null))
-      .then((value) => setMatrimonial(value?.matrimonialReferrals || null))
-      .catch(() => undefined);
-  }, [user]);
-
   useEffect(() => {
     if (user && db) {
       const fetchIbaData = async (db: Firestore) => {
@@ -466,68 +450,6 @@ function IBADashboardPageContent() {
         </Card>
       </div>
 
-      {matrimonial && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Matrimonial Referrals</CardTitle>
-            <CardDescription>
-              Referral-only earnings. Customer contact, verification and
-              counselling information are never shown here.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
-              <Metric
-                label="Referred Customers"
-                value={matrimonial.totalCustomers}
-              />
-              <Metric
-                label="Paid Meetings"
-                value={matrimonial.qualifyingMeetings}
-              />
-              <Metric
-                label="Marriage Fixed"
-                value={matrimonial.marriageFixedCount}
-              />
-              <Metric
-                label="Paid Commission"
-                value={`₹${formatCurrency(matrimonial.paidCommission)}`}
-              />
-            </div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Event</TableHead>
-                  <TableHead>Commission</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(matrimonial.history || []).map((row: any) => (
-                  <TableRow key={row.id}>
-                    <TableCell>
-                      {row.date
-                        ? new Date(row.date).toLocaleDateString("en-IN")
-                        : "—"}
-                    </TableCell>
-                    <TableCell>{row.customerReference}</TableCell>
-                    <TableCell>{row.event}</TableCell>
-                    <TableCell>
-                      ₹{formatCurrency(row.commissionAmount)}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline">{row.status}</Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
-
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
@@ -777,15 +699,6 @@ function IBADashboardPageContent() {
           </Button>
         </CardFooter>
       </Card>
-    </div>
-  );
-}
-
-function Metric({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-lg border bg-muted/30 p-3">
-      <p className="text-lg font-bold">{value}</p>
-      <p className="text-[10px] uppercase text-muted-foreground">{label}</p>
     </div>
   );
 }

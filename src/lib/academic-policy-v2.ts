@@ -30,3 +30,80 @@ export function monthlyCandidate(attempts:readonly Attempt[]) {
  const score=paid.reduce((s,a)=>s+a.score,0),max=paid.reduce((s,a)=>s+a.max,0);
  return {score,max,eligible:above80(score,max),count:paid.length};
 }
+
+export const ACADEMIC_MEDIA = ['MARATHI', 'ENGLISH', 'SEMI_ENGLISH'] as const;
+export type AcademicMedium = typeof ACADEMIC_MEDIA[number];
+
+export type ScheduledAcademicSlot = ReturnType<typeof scheduleSlots>[number] & {
+  startsAt: string;
+  durationSeconds: number;
+};
+
+export function academicSlotDates(startYear: number, localDates: readonly string[]): ScheduledAcademicSlot[] {
+  const slots = scheduleSlots(startYear);
+  if (localDates.length !== slots.length || new Set(localDates).size !== slots.length) {
+    throw new Error('Provide a distinct local date and time for each of the 20 slots');
+  }
+  return slots.map((slot, index) => {
+    const local = localDates[index];
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) {
+      throw new Error(`Slot ${slot.sequence} requires YYYY-MM-DDTHH:mm in Asia/Kolkata`);
+    }
+    const date = new Date(`${local}:00Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 16) !== local ||
+        date.getUTCFullYear() !== slot.year || date.getUTCMonth() + 1 !== slot.month) {
+      throw new Error(`Slot ${slot.sequence} must have a valid date in its assigned academic month`);
+    }
+    if (index > 0 && Date.parse(`${local}:00Z`) - Date.parse(`${localDates[index - 1]}:00Z`) < POLICY.minutes * 60_000) {
+      throw new Error('Slots must be ordered and cannot overlap');
+    }
+    return { ...slot, startsAt: new Date(`${local}:00+05:30`).toISOString(), durationSeconds: POLICY.minutes * 60 };
+  });
+}
+
+export type AcademicPolicyVersion = {
+  version: number;
+  effectiveFrom: string;
+  access: Access;
+};
+
+export function academicAccessSnapshot(
+  languageCode: string | null,
+  versions: readonly AcademicPolicyVersion[],
+  startsAt: string,
+) {
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/.test(startsAt)) throw new Error('An explicit time zone is required');
+  const time = Date.parse(startsAt);
+  if (!Number.isFinite(time)) throw new Error('Invalid assessment start time');
+  const active = versions
+    .filter(policy => Date.parse(policy.effectiveFrom) <= time)
+    .sort((a, b) => b.version - a.version)[0];
+  return {
+    access: accessMode(languageCode, active?.access),
+    policyVersion: active?.version ?? 0,
+    effectiveFrom: active?.effectiveFrom ?? null,
+  };
+}
+
+export function standardTopperCandidates(attempts: readonly Attempt[]) {
+  const groups = new Map<number, Map<string, Attempt[]>>();
+  for (const attempt of attempts.filter(competitive)) {
+    if (!Number.isInteger(attempt.standard) || attempt.standard < 4 || attempt.standard > 10) continue;
+    const students = groups.get(attempt.standard) ?? new Map<string, Attempt[]>();
+    const records = students.get(attempt.studentId) ?? [];
+    records.push(attempt);
+    students.set(attempt.studentId, records);
+    groups.set(attempt.standard, students);
+  }
+  return [...groups].map(([standard, students]) => {
+    const candidates = [...students].map(([studentId, records]) => ({ studentId, ...monthlyCandidate(records) }))
+      .filter(candidate => candidate.eligible)
+      .sort((a, b) => b.score * a.max - a.score * b.max);
+    const best = candidates[0];
+    return {
+      standard,
+      leadingCandidates: best ? candidates.filter(candidate => candidate.score * best.max === best.score * candidate.max) : [],
+      automaticSettlement: false as const,
+    };
+  }).sort((a, b) => a.standard - b.standard);
+}

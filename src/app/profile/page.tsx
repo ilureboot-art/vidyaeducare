@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { ResponsiveContainer, BarChart, XAxis, YAxis, Tooltip, Bar, CartesianGrid, Cell } from "recharts";
 import { format, addMinutes, isAfter, isBefore } from "date-fns";
+import { type AcademicMedium } from "@/lib/academic-policy-v2";
 import type { StudentProfile } from "@/lib/student-data";
 import type { ScheduledTest } from "@/lib/test-schedule";
 import { useAuth, useDb } from "@/firebase";
@@ -306,6 +307,15 @@ function ProfilePageContent() {
             setSelectedSubjectsForNewStudent([]); setNewStudentStandard("");
         } catch (error) {
             toast({ variant: 'destructive', title: "Student creation failed", description: error instanceof Error ? error.message : "Please retry." });
+        }
+    };
+
+    const saveAcademicMedium = async (studentId: string, medium: AcademicMedium) => {
+        try {
+            await studentAction({ action: 'medium', studentId, medium });
+            toast({ title: 'Academic medium saved' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Unable to save medium', description: error instanceof Error ? error.message : 'Please retry.' });
         }
     };
 
@@ -716,6 +726,21 @@ function ProfilePageContent() {
                     </div>
                 </CardHeader>
 
+                {student.academic.board === 'SSC' && (
+                    <div className="space-y-2 px-8">
+                        <Label htmlFor={`medium-${student.id}`}>Academic medium for {student.name}</Label>
+                        <Select value={student.academic.medium ?? ''} onValueChange={(medium) => void saveAcademicMedium(student.id, medium as AcademicMedium)}>
+                            <SelectTrigger id={`medium-${student.id}`} className="max-w-xs">
+                                <SelectValue placeholder="Choose a medium" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="MARATHI">Marathi</SelectItem>
+                                <SelectItem value="ENGLISH">English</SelectItem>
+                                <SelectItem value="SEMI_ENGLISH">Semi-English</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
                 <CardContent className="p-8 grid grid-cols-1 lg:grid-cols-3 gap-12">
                     <div className="space-y-6">
                         <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">

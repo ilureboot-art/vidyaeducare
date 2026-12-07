@@ -55,10 +55,6 @@ service cloud.firestore {
 
     // --- GLOBAL CONFIGURATIONS ---
     // Public for system consistency (Pricing, Bank Details, Academic Rules)
-    match /storytellerAccounts/{uid} {
-      allow read: if request.auth != null && request.auth.uid == uid;
-      allow write: if false;
-    }
     match /configs/{document=**} {
       allow read: if true; 
       allow write: if configurationAdmin();
@@ -258,68 +254,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /academicAnnualPlansV2/{id} { allow read, write: if false; }
+    match /academicQuestionsV2/{id} { allow read, write: if false; }
+
     match /purchaseRequests/{id} {
       allow read, write: if false;
     }
 
-    // StoryTeller financial, entitlement, generation and audit records are
-    // server-authoritative. Users can only read their own projects/orders.
-    match /storytellerProjects/{id} {
-      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
-      allow write: if false;
-    }
-    match /storytellerOrders/{id} {
-      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
-      allow write: if false;
-    }
-    match /storytellerJobs/{id} {
-      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
-      allow write: if false;
-    }
-    match /storytellerPurchaseRequests/{id} { allow read, write: if false; }
-    match /storytellerVoiceReferences/{id} { allow read, write: if false; }
-    match /storytellerConfigHistory/{id} { allow read: if isAdmin(); allow write: if false; }
-
-    // Life & Relationship Consultancy: all mutations go through server APIs.
-    // Matching is also server mediated so protected profile fields are never
-    // downloaded and merely hidden by the UI.
-    match /consultancyProfileFields/{id} { allow read: if true; allow write: if false; }
-    match /matrimonialProfiles/{uid} { allow read: if isAdmin() || isOwner(uid); allow write: if false; }
-    match /consultancyVerifications/{uid} { allow read: if isAdmin() || isOwner(uid); allow write: if false; }
-    match /matrimonialInterests/{id} { allow read: if isAdmin() || (signedIn() && (resource.data.fromUserId == request.auth.uid || resource.data.toUserId == request.auth.uid)); allow write: if false; }
-    match /matrimonialMutualInterests/{id} { allow read: if isAdmin() || (signedIn() && request.auth.uid in resource.data.participantIds); allow write: if false; }
-    match /matrimonialMeetings/{id} { allow read: if isAdmin() || (signedIn() && request.auth.uid in resource.data.participantIds); allow write: if false; }
-    match /meetingParticipantPayments/{id} { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow write: if false; }
-    match /marriageMatches/{id} { allow read: if isAdmin() || (signedIn() && request.auth.uid in resource.data.participantIds); allow write: if false; }
-    match /successFeeObligations/{id} { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow write: if false; }
-    match /consultancyEntitlements/{id} { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow write: if false; }
-    match /consultancyOrders/{id} { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow write: if false; }
-    match /counsellingServices/{id} { allow read: if true; allow write: if false; }
-    match /counsellingAvailability/{id} { allow read: if true; allow write: if false; }
-    match /counsellingBookings/{id} { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow write: if false; }
-    match /counsellingSlots/{id} { allow read: if isAdmin(); allow write: if false; }
-    match /counsellingDayCounters/{id} { allow read: if isAdmin(); allow write: if false; }
-    match /consultancyDocumentVersions/{id} { allow read: if isAdmin() || resource.data.status == 'PUBLISHED'; allow write: if false; }
-    match /consultancyAcceptances/{id} { allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid); allow write: if false; }
-    match /consultancyComplaints/{id} { allow read: if isAdmin() || (signedIn() && resource.data.reportedBy == request.auth.uid); allow write: if false; }
-    match /consultancyAuditLogs/{id} { allow read: if isAdmin(); allow write: if false; }
-    match /consultancyConfigHistory/{id} { allow read: if isAdmin(); allow write: if false; }
-    match /consultancyPaymentRequests/{id} { allow read, write: if false; }
-    match /consultancyActionRequests/{id} { allow read, write: if false; }
-    match /ibaMatrimonialCommissionPolicies/{id} {
-      allow read: if isAdmin() || (resource.data.status == 'PUBLISHED' && resource.data.active == true);
-      allow write: if false;
-    }
-    match /ibaMatrimonialReferrals/{customerId} {
-      allow read: if isAdmin() || isOwner(customerId) ||
-        (signedIn() && resource.data.ibaUid == request.auth.uid);
-      allow write: if false;
-    }
-    match /ibaMatrimonialCommissions/{id} {
-      allow read: if isAdmin() ||
-        (signedIn() && resource.data.ibaUid == request.auth.uid);
-      allow write: if false;
-    }
 
     // --- MASTER OVERRIDE ---
     match /{allPaths=**} {

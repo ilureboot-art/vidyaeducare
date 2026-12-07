@@ -1,6 +1,8 @@
 
 'use client';
 
+import type { AcademicMedium } from './academic-policy-v2';
+
 export type StudentProfile = {
   id: string;
   parentId: string;
@@ -12,6 +14,7 @@ export type StudentProfile = {
       board: "CBSE" | "ICSE" | "SSC";
       stream: string;
       language: string;
+      medium?: AcademicMedium;
       academicYear: string;
       subjects: string[];
   },

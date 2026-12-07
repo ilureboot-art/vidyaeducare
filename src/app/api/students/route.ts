@@ -1,3 +1,4 @@
+import { ACADEMIC_MEDIA } from '@/lib/academic-policy-v2';
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
@@ -10,7 +11,7 @@ export async function POST(request: NextRequest) {
     const { uid } = await verifyRequester(request);
     const body = await request.json();
     const action = body?.action;
-    if (!['create', 'verify-code', 'activate', 'subjects', 'goals', 'delete'].includes(action)) throw new StudentActionError('Invalid student action.');
+    if (!['create', 'verify-code', 'activate', 'subjects', 'medium', 'goals', 'delete'].includes(action)) throw new StudentActionError('Invalid student action.');
     const profile = await adminDb.collection('users').doc(uid).get();
     if (!profile.exists || ['Banned', 'Inactive'].includes(profile.data()?.status)) throw new StudentActionError('An active parent account is required.', 403);
     const code = typeof body.code === 'string' ? body.code.trim() : '';
@@ -52,6 +53,12 @@ export async function POST(request: NextRequest) {
         tx.set(adminDb.collection('studentEntitlements').doc(studentId), { parentId: uid, studentId, ...entitlement, activationClaimId: claimRef.id, updatedAt: FieldValue.serverTimestamp() });
       }
       if (action === 'subjects') tx.update(studentRef!, { 'academic.subjects': normalizeSubjects(body.subjects) });
+      if (action === 'medium') {
+        if (student?.data()?.academic?.board !== 'SSC' || !ACADEMIC_MEDIA.includes(body.medium)) {
+          throw new StudentActionError('Choose a supported Maharashtra State Board medium.');
+        }
+        tx.update(studentRef!, { 'academic.medium': body.medium });
+      }
       if (action === 'goals') {
         const g = body.goals;
         if (!g || !Number.isInteger(g.targetAccuracy) || g.targetAccuracy < 1 || g.targetAccuracy > 100 || !Number.isInteger(g.weeklyTests) || g.weeklyTests < 1 || g.weeklyTests > 30 || typeof g.focusSubject !== 'string' || g.focusSubject.length > 100) throw new StudentActionError('Invalid study goals.');

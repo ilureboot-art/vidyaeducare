@@ -30,6 +30,8 @@ export function assessmentPerformance(records: DocumentData[], now = Date.now())
     const month = format.format(start);
     add('month', month, record as Totals);
     add('year', month.slice(0, 4), record as Totals);
+    if (record.standard) add("standard", String(record.standard), record as Totals);
+    if (record.medium) add("medium", record.medium, record as Totals);
     if (record.parentSubjectId) add('subject', record.parentSubjectId, record as Totals);
     if (record.access) add('access', record.access, record as Totals);
     for (const response of record.responses ?? []) {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Table,
@@ -31,7 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { type TestSet, type Question } from "@/lib/question-bank";
 import { type AcademicConfig, defaultAcademicConfig } from "@/lib/academic-config";
-import { useDb } from "@/firebase";
+import { useAuth, useDb } from "@/firebase";
 import { collection, getDocs, doc, setDoc, deleteDoc, getDoc } from "firebase/firestore";
 import Papa from "papaparse";
 import { generateQuestions, type GenerateQuestionsInput } from "@/ai/flows/generate-questions-flow";
@@ -74,6 +75,7 @@ const sanitizeData = (obj: any): any => {
 export default function TestSetManagementPage() {
   const { toast } = useToast();
   const db = useDb();
+  const { user } = useAuth();
   const router = useRouter();
   const [testSets, setTestSets] = useState<TestSet[]>([]);
   const [academicConfig, setAcademicConfig] = useState<AcademicConfig>(defaultAcademicConfig);
@@ -313,7 +315,7 @@ const handleAiGenerate = async (e: React.FormEvent) => {
     setIsGenerating(true);
 
     try {
-        const result = await generateQuestions(aiInput);
+        const result = await generateQuestions(aiInput, { token: await user?.getIdToken(), requestId: crypto.randomUUID() });
         if (result && 'error' in result) {
             toast({ variant: 'destructive', title: "AI Generation Failed", description: result.error as string });
             return;
@@ -432,7 +434,7 @@ const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <CardTitle>All Test Sets</CardTitle>
-                <CardDescription>
+                <Link className="text-sm underline" href="/admin/question-bank/repair">Review bilingual repair</Link><div className="flex gap-4 text-sm"><a className="underline" href="/templates/balbharati-questions.csv" download>Balbharati CSV template</a><a className="underline" href="/templates/balbharati-questions.json" download>Balbharati JSON template</a></div><CardDescription>
                     Create or manage sets of questions for mock tests.
                 </CardDescription>
               </div>

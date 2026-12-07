@@ -10,6 +10,8 @@ export type QuizClashTournament = {
     questionCount: number;
     testSetId: string;
     registeredUsers: string[];
+    participantCount?: number;
+    scoringVersion?: number;
     prizePool: number;
     status: 'scheduled' | 'live' | 'completed';
     winners?: { userId: string; rank: number; prize: number }[];

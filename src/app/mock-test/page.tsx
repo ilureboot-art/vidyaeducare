@@ -19,7 +19,7 @@ import type { Question, TestSet } from "@/lib/question-bank";
 import type { ScheduledTest } from "@/lib/test-schedule";
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import { useDb } from "@/firebase";
+import { useAuth, useDb } from "@/firebase";
 import UserLayout from "@/components/UserLayout";
 import { solveDoubt, type SolveDoubtOutput } from "@/ai/flows/solve-doubt-flow";
 import { generateStudyNotes, type GenerateNotesOutput } from "@/ai/flows/generate-notes-flow";
@@ -37,6 +37,7 @@ function MockTestContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const db = useDb();
+    const { user } = useAuth();
 
     const [testState, setTestState] = useState<TestState>("loading");
     const [studentProfile, setStudentProfile] = useState<StudentProfile | null>(null);
@@ -333,7 +334,7 @@ function MockTestContent() {
                     standard: scheduledTest.standard,
                     board: scheduledTest.board
                 }
-            });
+            }, { token: await user?.getIdToken(), requestId: crypto.randomUUID(), studentId: studentProfile?.id });
             if (explanation && 'error' in explanation) {
                 toast({ variant: 'destructive', title: "AI Doubt Solver Failed", description: explanation.error as string });
                 setIsAiDialogOpen(false);
@@ -367,7 +368,7 @@ function MockTestContent() {
                 board: scheduledTest.board,
                 performanceContext: score < 100 ? `The student struggled with these specific concepts: ${incorrectTopics}` : "The student performed well, generate advanced summary notes.",
                 topics: [scheduledTest.testSetName]
-            });
+            }, { token: await user?.getIdToken(), requestId: crypto.randomUUID(), studentId: studentProfile?.id });
             if (notes && 'error' in notes) {
                 toast({ variant: 'destructive', title: "Notes Generation Failed", description: notes.error as string });
                 setIsNotesDialogOpen(false);

@@ -8,6 +8,7 @@ export type DraftQuestion = {
   medium: AcademicMedium;
   chapterId: string;
   conceptId: string;
+  topicId?: string;
   text: string;
   options: string[];
   correctIndex: number;
@@ -73,6 +74,7 @@ export function parseQuestionImport(input: string, format: 'csv' | 'json'): Draf
       const question: DraftQuestion = {
         medium, difficulty, options, correctIndex, sourcePage, type: 'MCQ',
         chapterId: validId(row.chapterId), conceptId: validId(row.conceptId),
+        ...(row.topicId ? { topicId: validId(row.topicId) } : {}),
         text: requiredText(row.text, 'question'), explanation: requiredText(row.explanation, 'explanation'),
         sourceUrl: sourceUrl.href,
       };

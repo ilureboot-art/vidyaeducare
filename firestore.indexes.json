@@ -1,0 +1,13 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "academicResultsV2",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "studentId", "order": "ASCENDING" },
+        { "fieldPath": "scheduledAt", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

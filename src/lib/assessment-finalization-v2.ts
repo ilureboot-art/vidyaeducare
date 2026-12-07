@@ -12,6 +12,7 @@ export function writeAssessmentResult(
     score: marks.score, max: marks.max };
   const result = {
     ...marks, testId, standard, parentId, studentId, access, verifiedPaid,
+    ...(state.medium ? { medium: state.medium } : {}),
     ...(state.parentSubjectId ? { parentSubjectId: state.parentSubjectId } : {}),
     rankingEligible: competitive(evidence), cashEligible: perTestCash(evidence),
     completedAt: new Date(now).toISOString(), scheduledAt: state.scheduledAt,

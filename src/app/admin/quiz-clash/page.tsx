@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { useDb } from "@/firebase";
+import { useAuth, useDb } from "@/firebase";
 import { collection, addDoc, getDocs, doc, setDoc, deleteDoc, getDoc } from "firebase/firestore";
 import { PlusCircle, Trash2, Puzzle, Loader2, Save, RefreshCw } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -32,6 +32,9 @@ const initialAutoConfig: QuizClashAutoCreateConfig = {
 export default function AdminQuizClashPage() {
     const { toast } = useToast();
     const db = useDb();
+    const { user } = useAuth();
+    const [privateQuestions, setPrivateQuestions] = useState('');
+    const [endsAt, setEndsAt] = useState('');
     const [tournaments, setTournaments] = useState<QuizClashTournament[] | null>(null);
     const [testSets, setTestSets] = useState<TestSet[] | null>(null);
     const [autoConfig, setAutoConfig] = useState<QuizClashAutoCreateConfig | null>(null);
@@ -129,33 +132,31 @@ export default function AdminQuizClashPage() {
             return;
         }
 
-        const tournamentData: Omit<QuizClashTournament, 'id'> = {
-            title: newTournament.title,
-            startTime: new Date(newTournament.startTime).toISOString(),
-            type: newTournament.type,
-            entryFee: newTournament.type === 'Practice' ? 0 : Number(newTournament.entryFee),
-            testSetId: newTournament.testSetId,
-            questionCount: selectedTestSet.questions.length,
-            registeredUsers: [],
-            prizePool: 0,
-            status: "scheduled",
-        };
-
-        const colRef = collection(db, "quizClashTournaments");
-        addDoc(colRef, tournamentData)
-            .then(async () => {
-                fetchData(true);
-                toast({ title: "Tournament Created!", description: `${newTournament.title} has been scheduled.` });
-                setNewTournament({ title: "", startTime: "", type: "Pro", entryFee: 10, testSetId: "" });
-            })
-            .catch(async (error) => {
-                const permissionError = new FirestorePermissionError({
-                    path: colRef.path,
-                    operation: 'create',
-                    requestResourceData: tournamentData,
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
+        if (!user || !endsAt || !privateQuestions) {
+            toast({ variant: 'destructive', title: 'Private questions and an end time are required.' });
+            return;
+        }
+        try {
+            const reply = await fetch('/api/admin/quiz-clash/secure', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await user.getIdToken()}` },
+                body: JSON.stringify({
+                    title: newTournament.title, type: newTournament.type,
+                    startTime: new Date(newTournament.startTime).toISOString(),
+                    endTime: new Date(endsAt).toISOString(),
+                    entryFee: newTournament.type === 'Practice' ? 0 : Number(newTournament.entryFee),
+                    board: selectedTestSet.board, standard: selectedTestSet.standard,
+                    questions: JSON.parse(privateQuestions),
+                }),
             });
+            if (!reply.ok) throw new Error((await reply.json()).error);
+            setPrivateQuestions('');
+            setEndsAt('');
+            await fetchData(true);
+            toast({ title: 'Secure tournament created' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Unable to create tournament', description: error instanceof Error ? error.message : undefined });
+        }
     };
     
     const handleDeleteTournament = async (id: string) => {
@@ -291,7 +292,7 @@ export default function AdminQuizClashPage() {
                             <Input id="startTime" name="startTime" type="datetime-local" value={newTournament.startTime} onChange={handleInputChange} required />
                         </div>
                          <div className="space-y-2 lg:col-span-full">
-                            <Label htmlFor="testSetId">Question Set</Label>
+                            <Label htmlFor="testSetId">Board and standard reference</Label>
                             <Select name="testSetId" value={newTournament.testSetId} onValueChange={(v) => handleSelectChange('testSetId', v)} required>
                                 <SelectTrigger><SelectValue placeholder="Select a test set..."/></SelectTrigger>
                                 <SelectContent>
@@ -302,6 +303,15 @@ export default function AdminQuizClashPage() {
                                     )}
                                 </SelectContent>
                             </Select>
+                        </div>
+                        <div>
+                            <Label htmlFor="endTime">End time</Label>
+                            <Input id="endTime" type="datetime-local" value={endsAt} onChange={event => setEndsAt(event.target.value)} required />
+                        </div>
+                        <div className="lg:col-span-full">
+                            <Label htmlFor="privateQuizQuestions">Private bilingual questions (JSON array)</Label>
+                            <textarea id="privateQuizQuestions" className="w-full rounded border bg-background p-2"
+                                value={privateQuestions} onChange={event => setPrivateQuestions(event.target.value)} required />
                         </div>
                     </CardContent>
                     <CardContent>
@@ -335,7 +345,7 @@ export default function AdminQuizClashPage() {
                                      <TableCell><Badge variant={t.type === 'Pro' ? 'default' : 'secondary'}>{t.type}</Badge></TableCell>
                                     <TableCell>{format(new Date(t.startTime), 'P p')}</TableCell>
                                     <TableCell>₹{t.entryFee}</TableCell>
-                                    <TableCell>{t.registeredUsers.length}</TableCell>
+                                    <TableCell>{t.participantCount ?? t.registeredUsers.length}</TableCell>
                                     <TableCell>
                                         <Button variant="ghost" size="icon" onClick={() => handleDeleteTournament(t.id)}>
                                             <Trash2 className="w-4 h-4 text-red-500" />

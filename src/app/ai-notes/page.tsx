@@ -36,99 +36,44 @@ function AiNotesPageContent() {
     const [hasActivePackage, setHasActivePackage] = useState(false);
 
     const [trialCount, setTrialCount] = useState(0);
+    const [quotaInfo, setQuotaInfo] = useState<{mode:string;remaining:number|null;enabled:boolean}|null>(null);
+    const refreshUsage = async () => {
+        const response = await fetch('/api/ai/usage', {method:'POST', headers:{'Content-Type':'application/json', ...(user?{Authorization:`Bearer ${await user.getIdToken()}`}:{})}, body:JSON.stringify({feature:'notes',studentId:selectedStudentId||undefined})});
+        const state = await response.json(); if (!response.ok) throw new Error(state.error);
+        setQuotaInfo(state); setHasActivePackage(state.enabled && (state.remaining === null || state.remaining > 0)); setTrialCount(state.mode === 'TRIAL' ? state.used : 0);
+    };
 
     useEffect(() => {
-        if (typeof window !== 'undefined' && !user) {
-            const count = parseInt(localStorage.getItem('trial_ai_notes_count') || '0');
-            setTrialCount(count);
-        }
-    }, [user]);
-
-    useEffect(() => {
-        if (!db) return;
-
-        if (user) {
-            setIsLoadingAccess(true);
-            
-            const checkAccess = async () => {
-                try {
-                    const studentsColRef = collection(db, "students");
-                    const q = query(studentsColRef, where("parentId", "==", user.uid));
-                    const studentSnap = await getDocs(q);
-                    
-                    const codesDocRef = doc(db, "activationCodes", user.uid);
-                    const storeConfigRef = doc(db, "configs", "store");
-                    const aiAccessRef = doc(db, "aiAccess", user.uid);
-
-                    const unsubCodes = onSnapshot(codesDocRef, async (codeSnap) => {
-                        try {
-                            const hasCodes = codeSnap.exists() && codeSnap.data().codes?.length > 0;
-                            const hasStudents = !studentSnap.empty;
-                            const hasMockArena = hasStudents || hasCodes;
-
-                            const [configSnap, aiAccessSnap] = await Promise.all([
-                                getDoc(storeConfigRef),
-                                getDoc(aiAccessRef)
-                            ]);
-
-                            const isFreeAccessAllowed = configSnap.exists() && (configSnap.data() as any).grantFreeAiToolsWithMockArena;
-                             
-                             let hasActiveSubscription = false;
-                             if (aiAccessSnap.exists()) {
-                                 const data = aiAccessSnap.data() as any;
-                                 if (data.hasNotesGenerator === true) {
-                                     hasActiveSubscription = true;
-                                 } else if (data.notesGeneratorExpiresAt) {
-                                     const expiry = data.notesGeneratorExpiresAt.toDate ? data.notesGeneratorExpiresAt.toDate() : new Date(data.notesGeneratorExpiresAt);
-                                     if (expiry > new Date()) {
-                                         hasActiveSubscription = true;
-                                     }
-                                 }
-                             }
-
-                             setHasActivePackage(hasActiveSubscription || (!!isFreeAccessAllowed && hasMockArena));
-                            
-                            if (hasStudents) {
-                                const list = studentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudentProfile));
-                                setStudents(list);
-                                if (list.length > 0) setSelectedStudentId(list[0].id);
-                            }
-                        } catch (err) {
-                            console.error("Access check details error:", err);
-                        } finally {
-                            setIsLoadingAccess(false);
-                        }
-                    }, () => {
-                        setHasActivePackage(!studentSnap.empty);
-                        setIsLoadingAccess(false);
-                    });
-
-                    return unsubCodes;
-                } catch (e) {
-                    setIsLoadingAccess(false);
+        let active = true;
+        setIsLoadingAccess(true);
+        const check = async () => {
+            try {
+                const response = await fetch('/api/ai/usage', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(user ? { Authorization: `Bearer ${await user.getIdToken()}` } : {}) }, body: JSON.stringify({ feature: 'notes', studentId: selectedStudentId || undefined }) });
+                const state = await response.json();
+                if (!response.ok) throw new Error(state.error);
+                if (active) { setQuotaInfo(state); setHasActivePackage(state.enabled && (state.remaining === null || state.remaining > 0)); setTrialCount(state.mode === 'TRIAL' ? state.used : 0); }
+                if (user && db) {
+                    const snapshot = await getDocs(query(collection(db, 'students'), where('parentId', '==', user.uid)));
+                    if (active) { const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as StudentProfile)); setStudents(list); if (!selectedStudentId && list.length) setSelectedStudentId(list[0].id); }
                 }
-            };
-            
-            const cleanup = checkAccess();
-            return () => {
-                cleanup.then(unsub => unsub && unsub());
-            }
-        } else {
-            setIsLoadingAccess(false);
-        }
-    }, [user, db]);
+            } catch (e) { if (active) { setHasActivePackage(false); setTrialCount(GUEST_TRIAL_LIMIT); } }
+            finally { if (active) setIsLoadingAccess(false); }
+        };
+        void check();
+        return () => { active = false; };
+    }, [user, db, selectedStudentId]);
 
     const handleDownloadPdf = () => {
         if (!result) return;
         const filename = `quicknotes_${result.title.toLowerCase().replace(/\s+/g, '_')}`;
         const title = `Vidya QuickNotes - ${result.title}`;
-        
+
         const sections: { subtitle?: string; content: string }[] = [];
         sections.push({ subtitle: "Concept Summary / मुख्य सारांश", content: `${result.summary.mr}\n\n${result.summary.en}` });
 
         for (const s of result.sections) {
             sections.push({ subtitle: `${s.heading.mr} (${s.heading.en})`, content: `${s.content.mr}\n\n${s.content.en}` });
-            
+
             const pointsText = s.keyPoints.map(p => `• ${p.mr}\n  (${p.en})`).join('\n');
             sections.push({ content: pointsText });
         }
@@ -141,13 +86,13 @@ function AiNotesPageContent() {
         if (!result) return;
         const filename = `quicknotes_${result.title.toLowerCase().replace(/\s+/g, '_')}`;
         const title = `Vidya QuickNotes - ${result.title}`;
-        
+
         const sections: { subtitle?: string; content: string }[] = [];
         sections.push({ subtitle: "Concept Summary / मुख्य सारांश", content: `${result.summary.mr}\n\n${result.summary.en}` });
 
         for (const s of result.sections) {
             sections.push({ subtitle: `${s.heading.mr} (${s.heading.en})`, content: `${s.content.mr}\n\n${s.content.en}` });
-            
+
             const pointsText = s.keyPoints.map(p => `• ${p.mr}\n  (${p.en})`).join('\n');
             sections.push({ content: pointsText });
         }
@@ -168,7 +113,7 @@ function AiNotesPageContent() {
         }
 
         const student = students.find(s => s.id === selectedStudentId);
-        
+
         const academic = student ? {
             standard: student.academic.standard,
             board: student.academic.board,
@@ -187,8 +132,8 @@ function AiNotesPageContent() {
                 subject: 'Academic General',
                 standard: academic.standard,
                 board: academic.board,
-            });
-            
+            }, { token: user ? await user.getIdToken() : undefined, requestId: crypto.randomUUID(), studentId: selectedStudentId || undefined });
+
             if (response && 'error' in response) {
                 toast({ variant: 'destructive', title: "QuickNotes Error", description: response.error as string });
             } else {
@@ -196,7 +141,6 @@ function AiNotesPageContent() {
                 if (!user) {
                     const newCount = trialCount + 1;
                     setTrialCount(newCount);
-                    localStorage.setItem('trial_ai_notes_count', newCount.toString());
                 }
                 toast({ title: "QuickNotes Ready!", description: "Your bilingual study summary is ready." });
             }
@@ -205,6 +149,7 @@ function AiNotesPageContent() {
             toast({ variant: 'destructive', title: "QuickNotes Error", description: "The AI was unable to process this material right now." });
         } finally {
             setIsGenerating(false);
+            void refreshUsage().catch(() => {});
         }
     };
 
@@ -218,7 +163,7 @@ function AiNotesPageContent() {
     }
 
     // Registered user check
-    if (user && !hasActivePackage) {
+    if (user && !hasActivePackage && !result) {
         return (
             <div className="w-full max-w-2xl mx-auto py-12">
                 <Card className="text-center p-12 border-none shadow-2xl ring-1 ring-primary/10 overflow-hidden rounded-[3rem]">
@@ -247,7 +192,7 @@ function AiNotesPageContent() {
         );
     }
 
-    const isLocked = !user && trialCount >= GUEST_TRIAL_LIMIT;
+    const isLocked = !hasActivePackage;
 
     return (
         <div className="w-full max-w-4xl mx-auto space-y-6">
@@ -260,6 +205,8 @@ function AiNotesPageContent() {
                 </Button>
             </div>
 
+            {quotaInfo && <p className="text-sm">{quotaInfo.remaining === null ? 'Paid access active' : `${quotaInfo.remaining} requests remaining`}. {!quotaInfo.enabled && 'AI service is paused.'}</p>}
+
             {!user && (
                 <Alert className={isLocked ? "bg-red-50 border-red-200 print:hidden" : "bg-primary/5 border-primary/20 print:hidden"}>
                     {isLocked ? <Lock className="h-4 w-4 text-red-600" /> : <Sparkles className="h-4 w-4 text-primary" />}
@@ -267,8 +214,8 @@ function AiNotesPageContent() {
                         {isLocked ? "TRIAL LIMIT REACHED" : `FREE QUICKNOTES TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Generations Left)`}
                     </AlertTitle>
                     <AlertDescription className="text-xs">
-                        {isLocked 
-                            ? "You have reached the 5-page trial limit. Upgrade to use QuickNotes without limits." 
+                        {isLocked
+                            ? "You have reached the 5-page trial limit. Upgrade to use QuickNotes."
                             : "No registration required. Instantly convert textbooks into bilingual structured summaries."}
                         <Link href="/signup" className="ml-2 underline font-bold">Sign up for full access.</Link>
                     </AlertDescription>
@@ -304,7 +251,7 @@ function AiNotesPageContent() {
                         <CardContent className="pt-6 space-y-6">
                             <div className="space-y-2">
                                 <Label htmlFor="material" className="font-bold">Text Material</Label>
-                                <Textarea 
+                                <Textarea
                                     id="material"
                                     placeholder={isLocked ? "Trial limit reached. Please join us to use QuickNotes." : "Paste text from your chapter, or describe the topic you want notes on..."}
                                     className="min-h-[150px] text-lg focus-visible:ring-accent rounded-2xl"
@@ -320,18 +267,18 @@ function AiNotesPageContent() {
                             </div>
                         </CardContent>
                         <CardFooter className="bg-muted/30 border-t flex justify-between gap-4 p-6">
-                            <Button 
-                                type="button" 
-                                variant="ghost" 
+                            <Button
+                                type="button"
+                                variant="ghost"
                                 onClick={() => { setMaterialText(""); }}
                                 disabled={isGenerating}
                                 className="font-bold"
                             >
                                 Clear All
                             </Button>
-                            <Button 
-                                type="submit" 
-                                className="px-10 font-black gap-2 bg-primary hover:bg-primary/90 shadow-xl text-lg h-14 rounded-2xl" 
+                            <Button
+                                type="submit"
+                                className="px-10 font-black gap-2 bg-primary hover:bg-primary/90 shadow-xl text-lg h-14 rounded-2xl"
                                 disabled={isGenerating || isLocked}
                             >
                                 {isGenerating ? <Loader2 className="animate-spin" /> : <><Sparkles size={20} /> SYNTHESIZE QUICKNOTES</>}
@@ -344,17 +291,17 @@ function AiNotesPageContent() {
                      <div className="flex justify-between items-center flex-wrap gap-3 print:hidden">
                         <Button variant="outline" onClick={() => setResult(null)} className="font-bold"><ArrowLeft className="mr-2 h-4 w-4"/> New Material</Button>
                         <div className="flex gap-2">
-                            <Button 
-                                size="sm" 
-                                onClick={handleDownloadPdf} 
+                            <Button
+                                size="sm"
+                                onClick={handleDownloadPdf}
                                 className="font-bold bg-primary text-white gap-2 shadow-md"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                                 Export PDF
                             </Button>
-                            <Button 
-                                size="sm" 
-                                onClick={handleDownloadTxt} 
+                            <Button
+                                size="sm"
+                                onClick={handleDownloadTxt}
                                 className="font-bold bg-accent text-white gap-2 shadow-md"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
@@ -380,7 +327,7 @@ function AiNotesPageContent() {
                                         <h2 className="text-3xl font-black text-primary tracking-tight">{section.heading.mr}</h2>
                                         <h3 className="text-sm font-black text-muted-foreground uppercase tracking-[0.2em]">{section.heading.en}</h3>
                                     </div>
-                                    
+
                                     <div className="grid md:grid-cols-2 gap-10">
                                         <div className="space-y-6">
                                             <div className="p-6 bg-primary/[0.03] rounded-[2rem] border border-primary/10 relative">
@@ -434,7 +381,7 @@ function AiNotesPageContent() {
                         <Card className="bg-accent text-white text-center shadow-2xl border-none rounded-[3rem] p-4">
                             <CardHeader>
                                 <CardTitle className="text-3xl font-black italic uppercase tracking-tighter">Loved QuickNotes?</CardTitle>
-                                <CardDescription className="text-white/80 font-bold text-lg">Join Vidya EduCare today to generate unlimited personalized QuickNotes for all your subjects and standards.</CardDescription>
+                                <CardDescription className="text-white/80 font-bold text-lg">Join Vidya EduCare today to generate daily fair-use personalized QuickNotes for all your subjects and standards.</CardDescription>
                             </CardHeader>
                             <CardFooter className="justify-center pt-4">
                                 <Button asChild variant="secondary" size="lg" className="font-black px-12 py-10 text-2xl rounded-2xl shadow-2xl hover:scale-105 transition-transform">

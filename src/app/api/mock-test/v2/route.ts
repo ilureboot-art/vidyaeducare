@@ -50,10 +50,12 @@ export async function POST(request: NextRequest) {
         }
         const overrides = (await tx.get(adminDb.doc(`academicSubjectPoliciesV2/${test.planId}`))).data()?.versions ?? [];
         const policy = assessmentPolicy(test.languageCode, overrides, test.startsAt, paid);
-        if (!policy.allowed) throw new TestEngineError('An active verified paid subscription is required.', 403);
+        const reward = (await tx.get(adminDb.doc(`assessmentMonthlyAccessV2/${studentId}`))).data();
+        const complimentary = reward?.parentId === uid && Date.parse(reward.startsAt) <= now && Date.parse(reward.expiresAt) > now;
+        if (!policy.allowed && !complimentary) throw new TestEngineError('An active verified paid subscription is required.', 403);
         state = {
-          studentId, testId, parentId: uid, deadline, startedAt: now, policy, scheduledAt: test.startsAt,
-          standard: test.standard, parentSubjectId: test.parentSubjectId, questions: test.questions,
+          studentId, testId, parentId: uid, deadline, startedAt: now, policy: { ...policy, verifiedPaid: policy.verifiedPaid && !complimentary }, scheduledAt: test.startsAt,
+          standard: test.standard, parentSubjectId: test.parentSubjectId, medium: test.medium, questions: test.questions,
           choices: Array(25).fill(-1),
         };
         tx.create(attempt, state);

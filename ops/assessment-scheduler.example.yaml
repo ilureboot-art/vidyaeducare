@@ -1,0 +1,15 @@
+# Template only. Replace values after an approved deployment.
+name: assessment-expiry-v2
+schedule: '*/5 * * * *'
+timeZone: Etc/UTC
+attemptDeadline: 60s
+retryConfig:
+  retryCount: 3
+  minBackoffDuration: 10s
+  maxBackoffDuration: 60s
+httpTarget:
+  uri: https://REPLACE_WITH_APPROVED_HOST/api/internal/assessment-expiry
+  httpMethod: POST
+  oidcToken:
+    serviceAccountEmail: REPLACE_WITH_APPROVED_SERVICE_ACCOUNT
+    audience: https://REPLACE_WITH_APPROVED_HOST/api/internal/assessment-expiry

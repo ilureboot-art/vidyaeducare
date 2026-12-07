@@ -33,89 +33,34 @@ function AiTutorPageContent() {
     const [result, setResult] = useState<SolveDoubtOutput | null>(null);
     const [isLoadingAccess, setIsLoadingAccess] = useState(true);
     const [hasActivePackage, setHasActivePackage] = useState(false);
-    
+
     const [trialCount, setTrialCount] = useState(0);
+    const [quotaInfo, setQuotaInfo] = useState<{mode:string;remaining:number|null;enabled:boolean}|null>(null);
+    const refreshUsage = async () => {
+        const response = await fetch('/api/ai/usage', {method:'POST', headers:{'Content-Type':'application/json', ...(user?{Authorization:`Bearer ${await user.getIdToken()}`}:{})}, body:JSON.stringify({feature:'doubt',studentId:selectedStudentId||undefined})});
+        const state = await response.json(); if (!response.ok) throw new Error(state.error);
+        setQuotaInfo(state); setHasActivePackage(state.enabled && (state.remaining === null || state.remaining > 0)); setTrialCount(state.mode === 'TRIAL' ? state.used : 0);
+    };
 
     useEffect(() => {
-        if (typeof window !== 'undefined' && !user) {
-            const count = parseInt(localStorage.getItem('trial_ai_tutor_count') || '0');
-            setTrialCount(count);
-        }
-    }, [user]);
-
-    useEffect(() => {
-        if (!db) return;
-
-        if (user) {
-            setIsLoadingAccess(true);
-            
-            const checkAccess = async () => {
-                try {
-                    const studentsColRef = collection(db, "students");
-                    const q = query(studentsColRef, where("parentId", "==", user.uid));
-                    const studentSnap = await getDocs(q);
-                    
-                    const codesDocRef = doc(db, "activationCodes", user.uid);
-                    const storeConfigRef = doc(db, "configs", "store");
-                    const aiAccessRef = doc(db, "aiAccess", user.uid);
-
-                    const unsubCodes = onSnapshot(codesDocRef, async (codeSnap) => {
-                        try {
-                            const hasCodes = codeSnap.exists() && codeSnap.data().codes?.length > 0;
-                            const hasStudents = !studentSnap.empty;
-                            const hasMockArena = hasStudents || hasCodes;
-
-                            const [configSnap, aiAccessSnap] = await Promise.all([
-                                getDoc(storeConfigRef),
-                                getDoc(aiAccessRef)
-                            ]);
-
-                            const isFreeAccessAllowed = configSnap.exists() && (configSnap.data() as any).grantFreeAiToolsWithMockArena;
-                             
-                             let hasActiveSubscription = false;
-                             if (aiAccessSnap.exists()) {
-                                 const data = aiAccessSnap.data() as any;
-                                 if (data.hasDoubtSolver === true) {
-                                     hasActiveSubscription = true;
-                                 } else if (data.doubtSolverExpiresAt) {
-                                     const expiry = data.doubtSolverExpiresAt.toDate ? data.doubtSolverExpiresAt.toDate() : new Date(data.doubtSolverExpiresAt);
-                                     if (expiry > new Date()) {
-                                         hasActiveSubscription = true;
-                                     }
-                                 }
-                             }
-
-                             setHasActivePackage(hasActiveSubscription || (!!isFreeAccessAllowed && hasMockArena));
-                            
-                            if (hasStudents) {
-                                const list = studentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as StudentProfile));
-                                setStudents(list);
-                                if (list.length > 0) setSelectedStudentId(list[0].id);
-                            }
-                        } catch (err) {
-                            console.error("Access check details error:", err);
-                        } finally {
-                            setIsLoadingAccess(false);
-                        }
-                    }, () => {
-                        setHasActivePackage(!studentSnap.empty);
-                        setIsLoadingAccess(false);
-                    });
-
-                    return unsubCodes;
-                } catch (e) {
-                    setIsLoadingAccess(false);
+        let active = true;
+        setIsLoadingAccess(true);
+        const check = async () => {
+            try {
+                const response = await fetch('/api/ai/usage', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(user ? { Authorization: `Bearer ${await user.getIdToken()}` } : {}) }, body: JSON.stringify({ feature: 'doubt', studentId: selectedStudentId || undefined }) });
+                const state = await response.json();
+                if (!response.ok) throw new Error(state.error);
+                if (active) { setQuotaInfo(state); setHasActivePackage(state.enabled && (state.remaining === null || state.remaining > 0)); setTrialCount(state.mode === 'TRIAL' ? state.used : 0); }
+                if (user && db) {
+                    const snapshot = await getDocs(query(collection(db, 'students'), where('parentId', '==', user.uid)));
+                    if (active) { const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as StudentProfile)); setStudents(list); if (!selectedStudentId && list.length) setSelectedStudentId(list[0].id); }
                 }
-            };
-            
-            const cleanup = checkAccess();
-            return () => {
-                cleanup.then(unsub => unsub && unsub());
-            }
-        } else {
-            setIsLoadingAccess(false);
-        }
-    }, [user, db]);
+            } catch (e) { if (active) { setHasActivePackage(false); setTrialCount(GUEST_TRIAL_LIMIT); } }
+            finally { if (active) setIsLoadingAccess(false); }
+        };
+        void check();
+        return () => { active = false; };
+    }, [user, db, selectedStudentId]);
 
     const handleDownloadPdf = () => {
         if (!result) return;
@@ -170,7 +115,7 @@ function AiTutorPageContent() {
         }
 
         const student = students.find(s => s.id === selectedStudentId);
-        
+
         const context = student ? {
             standard: student.academic.standard,
             board: student.academic.board,
@@ -187,7 +132,7 @@ function AiTutorPageContent() {
                 userDoubt: queryText,
                 context: context,
                 image: undefined
-            });
+            }, { token: user ? await user.getIdToken() : undefined, requestId: crypto.randomUUID(), studentId: selectedStudentId || undefined });
             if (response && 'error' in response) {
                 toast({ variant: 'destructive', title: "Doubt Solver Error", description: response.error as string });
             } else {
@@ -196,13 +141,13 @@ function AiTutorPageContent() {
                 if (!user) {
                     const newCount = trialCount + 1;
                     setTrialCount(newCount);
-                    localStorage.setItem('trial_ai_tutor_count', newCount.toString());
                 }
             }
         } catch (error) {
             toast({ variant: 'destructive', title: "Doubt Solver Error", description: "Vidya AI could not process your question right now." });
         } finally {
             setIsSolving(false);
+            void refreshUsage().catch(() => {});
         }
     };
 
@@ -215,7 +160,7 @@ function AiTutorPageContent() {
         );
     }
 
-    if (user && !hasActivePackage) {
+    if (user && !hasActivePackage && !result) {
         return (
             <div className="w-full max-w-2xl mx-auto py-12">
                 <Card className="text-center p-12 border-none shadow-2xl ring-1 ring-primary/10 overflow-hidden rounded-[3rem]">
@@ -237,14 +182,14 @@ function AiTutorPageContent() {
                         </Button>
                     </CardContent>
                     <CardFooter className="justify-center">
-                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Unlock unlimited AI assistance today</p>
+                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Get AI assistance</p>
                     </CardFooter>
                 </Card>
             </div>
         );
     }
 
-    const isLocked = !user && trialCount >= GUEST_TRIAL_LIMIT;
+    const isLocked = !hasActivePackage;
 
     return (
         <div className="w-full max-w-3xl mx-auto space-y-6">
@@ -257,6 +202,8 @@ function AiTutorPageContent() {
                 </Button>
             </div>
 
+            {quotaInfo && <p className="text-sm">{quotaInfo.remaining === null ? 'Paid access active' : `${quotaInfo.remaining} requests remaining`}. {!quotaInfo.enabled && 'AI service is paused.'}</p>}
+
             {!user && (
                 <Alert className={isLocked ? "bg-red-50 border-red-200 print:hidden" : "bg-accent/5 border-accent/20 print:hidden"}>
                     {isLocked ? <Lock className="h-4 w-4 text-red-600" /> : <Sparkles className="h-4 w-4 text-accent" />}
@@ -264,8 +211,8 @@ function AiTutorPageContent() {
                         {isLocked ? "TRIAL LIMIT REACHED" : `FREE AI SOLVER TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Queries Left)`}
                     </AlertTitle>
                     <AlertDescription className="text-xs">
-                        {isLocked 
-                            ? "You have used your 5 free trial queries. Please join Vidya EduCare for unlimited AI Doubt Solver access." 
+                        {isLocked
+                            ? "You have used your 5 free trial queries. Please join Vidya EduCare for paid AI Doubt Solver access."
                             : "No registration required. Get instant conceptual clarity for your academic doubts."}
                         <Link href="/signup" className="ml-2 underline font-bold">Sign up now.</Link>
                     </AlertDescription>
@@ -301,7 +248,7 @@ function AiTutorPageContent() {
                         <div className="space-y-4">
                             <div className="space-y-2">
                                 <Label htmlFor="query" className="font-bold">What is your academic doubt?</Label>
-                                <Textarea 
+                                <Textarea
                                     id="query"
                                     placeholder={isLocked ? "Limit reached. Please join us to ask Vidya AI more questions." : "e.g., Why do planets orbit the sun in ellipses? or Explain the 1857 revolt."}
                                     className="min-h-[150px] text-lg focus-visible:ring-accent rounded-2xl"
@@ -311,7 +258,7 @@ function AiTutorPageContent() {
                                     disabled={isLocked}
                                 />
                             </div>
-                            
+
                             <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/50 p-3 rounded-xl border-dashed border-2">
                                 <Info size={14} className="text-primary"/>
                                 <span>Vidya AI results are pedagogical and provided in both Marathi and English.</span>
@@ -319,18 +266,18 @@ function AiTutorPageContent() {
                         </div>
                     </CardContent>
                     <CardFooter className="bg-muted/30 border-t flex justify-between gap-4 p-6">
-                        <Button 
-                            type="button" 
-                            variant="ghost" 
+                        <Button
+                            type="button"
+                            variant="ghost"
                             onClick={() => { setQueryText(""); setResult(null); }}
                             disabled={isSolving}
                             className="font-bold"
                         >
                             Clear
                         </Button>
-                        <Button 
-                            type="submit" 
-                            className="px-10 font-black gap-2 bg-accent hover:bg-accent/90 shadow-lg text-lg h-14 rounded-2xl" 
+                        <Button
+                            type="submit"
+                            className="px-10 font-black gap-2 bg-accent hover:bg-accent/90 shadow-lg text-lg h-14 rounded-2xl"
                             disabled={isSolving || !queryText.trim() || isLocked}
                         >
                             {isSolving ? <Loader2 className="animate-spin" /> : <><Send size={20} /> ASK VIDYA AI</>}
@@ -352,23 +299,23 @@ function AiTutorPageContent() {
             {result && (
                 <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
                     <div className="flex justify-between items-center flex-wrap gap-3 print:hidden">
-                        <Button 
-                            variant="outline" 
-                            onClick={() => { setQueryText(""); setResult(null); }} 
+                        <Button
+                            variant="outline"
+                            onClick={() => { setQueryText(""); setResult(null); }}
                             className="font-bold"
                         >
                             <ArrowLeft className="mr-2 h-4 w-4"/> Ask Another Question
                         </Button>
                         <div className="flex gap-2">
-                            <Button 
-                                onClick={handleDownloadPdf} 
+                            <Button
+                                onClick={handleDownloadPdf}
                                 className="font-bold bg-primary text-white gap-2 shadow-md"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
                                 Export PDF
                             </Button>
-                            <Button 
-                                onClick={handleDownloadTxt} 
+                            <Button
+                                onClick={handleDownloadTxt}
                                 className="font-bold bg-accent text-white gap-2 shadow-md"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>

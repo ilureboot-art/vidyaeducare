@@ -2,7 +2,7 @@ import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { initializeApp as initializeAdmin, deleteApp as deleteAdmin } from 'firebase-admin/app';
 import { getFirestore as adminFirestore } from 'firebase-admin/firestore';
 import { initializeApp, deleteApp, type FirebaseApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, terminate, type Firestore } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, collection, query, where, setDoc, updateDoc, terminate, type Firestore } from 'firebase/firestore';
 const enabled = process.env.RUN_PROFILE_RULES_EMULATOR === '1' && process.env.FIRESTORE_EMULATOR_HOST === '127.0.0.1:9081';
 describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', () => {
   const clients: { app: FirebaseApp; db: Firestore }[] = [];
@@ -18,6 +18,7 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     adminApp = initializeAdmin({ projectId: 'demo-vidya-profile-rules' }, 'profile-rules-tests');
     adminDb = adminFirestore(adminApp);
     await adminDb.doc('students/student1').set({ parentId: 'parent1', name: 'Test student', mockTestSubscribed: false });
+    await adminDb.doc('testResults/legacy-private').set({ studentId: 'student1', historical: true });
     await adminDb.doc('academicAssessmentsV2/private-test').set({ questions: [{ correctIndex: 1 }] });
     await adminDb.doc('users/parent1').set({ name: 'Test parent', purchasedMockTest: false });
     await adminDb.doc('referbolt/parent1').set({ autoRenew: false, isSubscribed: false, totalCommissions: 0 });
@@ -44,6 +45,17 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     await expect(getDoc(doc(owner, 'academicAssessmentsV2/private-test'))).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(getDoc(doc(master, 'academicAssessmentsV2/private-test'))).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(updateDoc(doc(owner, 'students/student1'), { 'academic.standard': '10th' })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+  it('limits historical results to owners and protects account status and wallet reserves', async () => {
+    const owner = client('parent1');
+    const other = client('parent2');
+    await expect(getDoc(doc(owner, 'testResults/legacy-private'))).resolves.toHaveProperty('id', 'legacy-private');
+    const resultQuery = (db: Firestore) => query(collection(db, 'testResults'), where('studentId', '==', 'student1'));
+    await expect(getDocs(resultQuery(owner))).resolves.toHaveProperty('size', 1);
+    await expect(getDocs(resultQuery(other))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(getDoc(doc(other, 'testResults/legacy-private'))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(owner, 'users/parent1'), { status: 'Active' })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(setDoc(doc(other, 'wallets/parent2'), { balance: 0, coins: 0, reservedBalance: 500 })).rejects.toMatchObject({ code: 'permission-denied' });
   });
   it('allows boolean autoRenew only, denies subscription and commission forgery', async () => {
     const db = client('parent1');

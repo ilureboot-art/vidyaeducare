@@ -71,7 +71,28 @@ describe.skipIf(!enabled)('Phase 3 named database transactions', () => {
         ];
       }),
     ]);
+    const load = process.env.RUN_RELEASE_LOAD === '1' ? 1000 : 0;
+    for (let i = 0; i < load; i += 200) {
+      const batch = db.batch();
+      for (let j = i; j < Math.min(i + 200, load); j++) {
+        const studentId = `rank-load-${j}`;
+        const testId = target[j % 2];
+        const entry = { studentId, parentId: 'phase3-owner', testId, medium: j % 2 ? 'ENGLISH' : 'MARATHI' };
+        batch.create(db.doc(`assessmentCompetitionEntriesV2/${competitionEntryId(eventId, studentId)}`), {
+          ...entry, eventId, approvalRevision: rewardDigest(event),
+        });
+        batch.create(db.doc(`academicAttemptsV2/${rewardDigest([studentId, testId])}`), {
+          ...entry, competitionId: eventId, policy: { access: 'PAID', verifiedPaid: true },
+          result: { ...entry, competitionId: eventId, rankingEligible: true, score: 20, max: 25 },
+        });
+      }
+      await batch.commit();
+    }
+    const rankingStart = performance.now();
     const preview = await previewTestSettlement(db, target[0]);
+    expect(preview.scanned).toBe(load + 4);
+    console.log('RANKING_BENCH', JSON.stringify({ entries: preview.scanned, elapsedMs: Math.round(performance.now() - rankingStart),
+      rssMiB: Math.round(process.memoryUsage().rss / 1048576), failures: 0 }));
     expect(preview.blockers).toEqual([]);
     expect(preview.winners.map(winner => winner.amountPaise)).toEqual([25000, 20000]);
     expect(await previewTestSettlement(db, target[1])).toMatchObject({ poolId: preview.poolId, revision: preview.revision });
@@ -83,7 +104,7 @@ describe.skipIf(!enabled)('Phase 3 named database transactions', () => {
     expect(ai?.doubtSolverExpiresAt.toMillis()).toBe(existingExpiry.getTime() + 60 * 86_400_000);
     expect(ai?.notesGeneratorExpiresAt.toMillis()).toBe(existingExpiry.getTime() + 60 * 86_400_000);
     expect((await db.collection('assessmentRewardGrantsV2').where('settlementId', '==', preview.poolId).get()).size).toBe(2);
-  }, 20000);
+  }, 60000);
 
   it('finalizes only saved answers without a browser and safely retries', async () => {
     const now = Date.now();
@@ -105,14 +126,14 @@ describe.skipIf(!enabled)('Phase 3 named database transactions', () => {
 
   it('previews legacy queue and duplicate UTR conflicts with zero writes', async () => {
     await Promise.all([
-      db.doc('academicAttemptsV2/phase3-legacy').set({ deadline: 1 }),
+      db.doc('academicAttemptsV2/000-phase3-legacy').set({ deadline: 1 }),
       db.doc('transactions/phase3-utra').set({ type: 'deposit', referenceId: 'UTR-DEMO1' }),
       db.doc('transactions/phase3-utrb').set({ type: 'deposit', referenceId: ' utr-demo1 ' }),
     ]);
     const preview = await previewPhase3Migration(db);
     expect(preview.expiryQueue.proposed.length).toBeGreaterThanOrEqual(1);
     expect(preview.utr.duplicateGroups).toBe(1);
-    expect((await db.doc('assessmentExpiryQueueV2/phase3-legacy').get()).exists).toBe(false);
+    expect((await db.doc('assessmentExpiryQueueV2/000-phase3-legacy').get()).exists).toBe(false);
     expect((await db.doc('paymentUtrClaims/UTR-DEMO1').get()).exists).toBe(false);
   }, 20000);
   it('records a monthly review revision once without crediting wallets', async () => {

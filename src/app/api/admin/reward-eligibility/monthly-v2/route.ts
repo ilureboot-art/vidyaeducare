@@ -33,7 +33,10 @@ export async function POST(request: NextRequest) {
       const snapshot = await approvedMonthlyRanking(adminDb, tx, month);
       if (snapshot.revision !== revision) throw new TestEngineError('Refresh the ranking preview.', 409);
       const reviewedAt = new Date().toISOString();
-      const review = { ...snapshot, state: 'REVIEW_ONLY', reviewedBy: uid, reviewedAt };
+      const review = { ...snapshot, standards: snapshot.standards.map(({ participants, rankings, leadingCandidates, ...group }) => ({
+        ...group, participationCount: participants.length, rankedCount: rankings.length,
+        leadingCandidates: leadingCandidates.slice(0, 2),
+      })), state: 'REVIEW_ONLY', reviewedBy: uid, reviewedAt };
       tx.create(ref, review);
       tx.create(adminDb.collection('adminAuditLogs').doc(), {
         action: 'MONTHLY_RANKING_REVIEWED', actorUid: uid, month, revision, createdAt: reviewedAt,

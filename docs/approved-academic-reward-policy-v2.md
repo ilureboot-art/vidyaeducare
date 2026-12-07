@@ -103,8 +103,9 @@ deadline, regardless of processing delays.
   migrations, rollout or deployment are authorized by this increment.
 - Publish real academic content and capture approved equivalence evidence and
   pre-month roster snapshots before expecting payout eligibility.
-- The roster review fails closed above 200 records per standard query.
-  A larger cohort needs a separately verified paginated snapshot process.
+- The roster uses checkpointed pages of up to 200 records, with a pinned
+  eligibility cutoff and completion verification. Review the release candidate
+  report for measured limits and staged production prerequisites.
 - Real enrolment, subscription, reschedule, cancellation, medium-change,
   or same-score/same-time exceptions remain subject to authorized review.
 - Use audited compensating ledger entries for any financial rollback.

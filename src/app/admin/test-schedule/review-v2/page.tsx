@@ -12,7 +12,7 @@ const operations = {
   expiry: { label: 'Process expired assessments', route: 'schedule/expire-v2', fields: 'No input required' },
   perTest: { label: 'Preview per-test settlement', route: 'reward-eligibility/settle-v2', fields: 'Assessment ID' },
   equivalence: { label: 'Approve combined assessment equivalence', route: 'schedule/equivalence-v2', fields: 'testIds, evidence, comparableLearningOutcomes, comparableDifficulty' },
-  freeze: { label: 'Freeze monthly participation schedule', route: 'schedule/monthly-requirements-v2', fields: 'month, standard' },
+  freeze: { label: 'Freeze monthly participation schedule', route: 'schedule/monthly-requirements-v2', fields: 'month, standard, optional batchSize and action (start, step or restart)' },
   monthly: { label: 'Preview Monthly Topper', route: 'reward-eligibility/monthly-v2', fields: 'month in YYYY-MM format' },
   performance: { label: 'Preview academic performance', route: 'schedule/performance-v2', fields: 'Optional student ID' },
   backfill: { label: 'Preview legacy expiry queue', route: 'schedule/expiry-backfill', fields: 'No input required' },
@@ -47,6 +47,26 @@ export default function AssessmentReviewPage() {
       if (!response.ok) throw new Error(body.error);
       setOutput(JSON.stringify(body, null, 2));
     } catch (error) { setOutput(error instanceof Error ? error.message : 'Request failed.'); }
+    finally { setBusy(false); }
+  }
+
+  async function rosterAction(action: 'status' | 'step' | 'restart') {
+    if (!user || busy) return;
+    setBusy(true);
+    try {
+      const { month, standard, batchSize } = JSON.parse(input);
+      const endpoint = '/api/admin/schedule/monthly-requirements-v2';
+      const params = new URLSearchParams({ month: String(month), standard: String(standard) });
+      const response = await fetch(action === 'status' ? `${endpoint}?${params}` : endpoint, {
+        method: action === 'status' ? 'GET' : 'POST',
+        headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' },
+        body: action === 'status' ? undefined : JSON.stringify({ month, standard, batchSize, action }),
+        cache: 'no-store',
+      });
+      const job = await response.json();
+      if (!response.ok) throw new Error(job.error);
+      setOutput(job ? `${job.status}: ${job.scanned}/${job.expected} records, ${job.pageCount} pages, ${job.eligible} eligible.` : 'No roster job found.');
+    } catch (error) { setOutput(error instanceof Error ? error.message : 'Roster request failed.'); }
     finally { setBusy(false); }
   }
 
@@ -85,6 +105,13 @@ export default function AssessmentReviewPage() {
     <textarea id="input" value={input} disabled={busy} onChange={event => setInput(event.target.value)}
       className="block min-h-32 w-full rounded border bg-background p-3 font-mono" />
     <Button disabled={busy || (!input && operation !== 'expiry' && operation !== 'migration' && operation !== 'backfill' && operation !== 'performance') || !user} onClick={() => void submit()}>{operations[operation].label}</Button>
+    {operation === 'freeze' && <div className="flex flex-wrap gap-2">
+      <Button variant="outline" disabled={busy || !input || !user} onClick={() => void rosterAction('status')}>Check roster progress</Button>
+      <Button variant="outline" disabled={busy || !input || !user} onClick={() => void rosterAction('step')}>Process or retry next page</Button>
+      <Button variant="outline" disabled={busy || !input || !user} onClick={() => {
+        if (window.confirm('Restart the unfinished roster at a new cutoff?')) void rosterAction('restart');
+      }}>Restart unfinished roster</Button>
+    </div>}
     {operation === 'performance' && <Button variant="outline" disabled={busy || !user} onClick={() => void exportPerformance()}>Export CSV</Button>}
     {output && <pre role="status" className="max-h-96 overflow-auto whitespace-pre-wrap rounded border p-3">{output}</pre>}
   </main>;

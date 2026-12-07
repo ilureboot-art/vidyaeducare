@@ -19,3 +19,7 @@ sources and require academic review before publishing. Follow the approved 2.0 r
 every frozen applicable paid test, with score followed by server duration
 for tie-breaking. Shared medium pools require academic equivalence approval.
 Keep production financial settlement disabled until release authorization.
+
+Use pinned, checkpointed roster freezes for new monthly requirements. Verify
+the final header and page chain before ranking. See
+`docs/vidya-educare-release-candidate.md` for release flags and measured limits.

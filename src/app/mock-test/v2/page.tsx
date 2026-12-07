@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 
 type Session = { deadline: number; serverNow: number; questions: { text: string; options: string[] }[]; choices: number[] };
 type Result = { percentage: number; correct: number; incorrect: number; unanswered: number; seconds: number; completedAt: string; testId: string };
-type Catalog = { tests: { id: string; startsAt: string; subjectId: string }[]; results: Result[] };
+type PerformanceRow = { id: string; correct: number; incorrect: number; unanswered: number; accuracy: number | null };
+type Catalog = { performance?: Record<string, PerformanceRow[]>; tests: { id: string; startsAt: string; subjectId: string }[]; results: Result[] };
 
 function AssessmentHub() {
   const { user } = useAuth();
@@ -100,6 +101,14 @@ function AssessmentHub() {
           {row.percentage}% · {row.correct} correct · {row.incorrect} incorrect · {row.unanswered} unanswered · {row.seconds} seconds
         </li>)}</ul>
       </section>}
+      {catalog?.performance && Object.entries(catalog.performance).map(([scope, rows]) => <section key={scope}>
+        <h2 className="text-lg font-semibold">Performance by {scope}</h2>
+        <ul>{rows.map(row => <li key={row.id}>
+          {row.id} · {row.correct} correct · {row.incorrect} incorrect · {row.unanswered} unanswered
+          {row.accuracy !== null && ` · ${row.accuracy.toFixed(1)}% accuracy`}
+          {scope === 'concept' && row.accuracy !== null && (row.accuracy >= 80 ? ' · Strong' : row.accuracy < 50 ? ' · Needs practice' : '')}
+        </li>)}</ul>
+      </section>)}
     </>}
     {active && <>
       <p>{seconds} seconds remaining</p>

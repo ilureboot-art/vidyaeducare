@@ -4,7 +4,9 @@ import { adminDb } from '@/firebase/admin-init';
 import { verifyRequester, RequestAuthError } from '@/lib/server-auth';
 import { TestEngineError, validId } from '@/lib/server-test-engine';
 import { assertActivationEvidence, StudentActionError } from '@/lib/student-entitlement';
-import { assessmentDeadline, assessmentPolicy, competitive, perTestCash, scoreAssessment } from '@/lib/assessment-v2';
+import { assessmentDeadline, assessmentPolicy, scoreAssessment } from '@/lib/assessment-v2';
+import { assessmentPerformance, publicAssessmentResult } from '@/lib/assessment-performance-v2';
+import { writeAssessmentResult } from '@/lib/assessment-finalization-v2';
 import type { DraftQuestion } from '@/lib/question-import-v2';
 
 export async function POST(request: NextRequest) {
@@ -28,7 +30,7 @@ export async function POST(request: NextRequest) {
           ['Inactive', 'Banned'].includes(account.data()?.status)) throw new TestEngineError('Student unavailable.', 403);
       let state = saved.data();
       if (state && state.parentId !== uid) throw new TestEngineError('Attempt unavailable.', 403);
-      if (state?.result) return { result: state.result };
+      if (state?.result) return { result: publicAssessmentResult(state.result) };
       if (!state) {
         if (action !== 'start') throw new TestEngineError('Start the assessment first.');
         const test = (await tx.get(adminDb.doc(`academicAssessmentsV2/${testId}`))).data();
@@ -51,28 +53,17 @@ export async function POST(request: NextRequest) {
         if (!policy.allowed) throw new TestEngineError('An active verified paid subscription is required.', 403);
         state = {
           studentId, testId, parentId: uid, deadline, startedAt: now, policy, scheduledAt: test.startsAt,
-          standard: test.standard, questions: test.questions,
+          standard: test.standard, parentSubjectId: test.parentSubjectId, questions: test.questions,
           choices: Array(25).fill(-1),
         };
         tx.create(attempt, state);
+        tx.create(adminDb.doc(`assessmentExpiryQueueV2/${id}`), { deadline });
       }
       const questions: DraftQuestion[] = state.questions;
       const expired = now >= state.deadline;
       if (action === 'submit' || expired) {
         const answers = expired ? state.choices : choices;
-        const marks = scoreAssessment(questions, answers);
-        const evidence = {
-          studentId, testId, standard: state.standard, access: state.policy.access,
-          verifiedPaid: state.policy.verifiedPaid, live: true, valid: true, score: marks.score, max: marks.max,
-        };
-        const result = { ...marks, testId, standard: state.standard, parentId: uid, studentId,
-          rankingEligible: competitive(evidence), cashEligible: perTestCash(evidence),
-          completedAt: new Date(now).toISOString(), scheduledAt: state.scheduledAt,
-          seconds: Math.floor((Math.min(now, state.deadline) - state.startedAt) / 1000),
-        };
-        tx.update(attempt, { result, choices: answers });
-        tx.create(adminDb.doc(`academicResultsV2/${id}`), result);
-        return { result };
+        return { result: publicAssessmentResult(writeAssessmentResult(tx, attempt, state, answers, now)) };
       }
       if (action === 'save') {
         scoreAssessment(questions, choices);
@@ -114,8 +105,9 @@ export async function GET(request: NextRequest) {
         (Date.parse(test.startsAt) + 900_000 > Date.now() || unfinished.has(doc.id))
         ? [{ id: doc.id, startsAt: test.startsAt, subjectId: test.parentSubjectId }] : [];
     }).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-    return NextResponse.json({ tests, results: results.docs.filter(doc => doc.data().parentId === uid)
-      .map(doc => doc.data()).sort((a, b) => b.completedAt.localeCompare(a.completedAt)) },
+    const ownedResults = results.docs.filter(doc => doc.data().parentId === uid)
+      .map(doc => doc.data()).sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+    return NextResponse.json({ tests, results: ownedResults.map(publicAssessmentResult), performance: assessmentPerformance(ownedResults) },
     { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return NextResponse.json({ error: 'Unable to load assessments.' }, {

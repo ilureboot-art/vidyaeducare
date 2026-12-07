@@ -9,7 +9,11 @@ const operations = {
   question: { label: 'Verify question', route: 'question-bank/verify-v2', fields: 'questionId, curriculumId (the annual plan ID)' },
   access: { label: 'Schedule access override', route: 'schedule/policy-v2', fields: 'planId, access, effectiveFrom' },
   publish: { label: 'Publish annual assessments', route: 'schedule/publish-v2', fields: 'planId, questionIds (20 arrays of 25 distinct question IDs)' },
+  expiry: { label: 'Process expired assessments', route: 'schedule/expire-v2', fields: 'No input required' },
+  perTest: { label: 'Preview per-test settlement', route: 'reward-eligibility/settle-v2', fields: 'Assessment ID' },
   monthly: { label: 'Preview Monthly Topper', route: 'reward-eligibility/monthly-v2', fields: 'month in YYYY-MM format' },
+  monthlyReview: { label: 'Record Monthly Topper review', route: 'reward-eligibility/monthly-v2', fields: 'month, revision from preview' },
+  migration: { label: 'Preview Phase 3 migration', route: 'payments/phase3-migration', fields: 'No input required' },
 } as const;
 
 export default function AssessmentReviewPage() {
@@ -25,11 +29,14 @@ export default function AssessmentReviewPage() {
     setOutput('');
     try {
       const monthly = operation === 'monthly';
-      const path = operations[operation].route + (monthly ? `?month=${encodeURIComponent(input.trim())}` : '');
+      const previewTest = operation === 'perTest';
+      const readOnly = monthly || previewTest || operation === 'migration';
+      const parameter = monthly ? 'month' : 'testId';
+      const path = operations[operation].route + (monthly || previewTest ? `?${parameter}=${encodeURIComponent(input.trim())}` : '');
       const response = await fetch(`/api/admin/${path}`, {
-        method: monthly ? 'GET' : 'POST',
+        method: readOnly ? 'GET' : 'POST',
         headers: { Authorization: `Bearer ${await user.getIdToken()}`, 'Content-Type': 'application/json' },
-        body: monthly ? undefined : JSON.stringify(JSON.parse(input)),
+        body: readOnly || operation === 'expiry' ? undefined : JSON.stringify(JSON.parse(input)),
         cache: 'no-store',
       });
       const body = await response.json();
@@ -46,10 +53,10 @@ export default function AssessmentReviewPage() {
       onChange={event => { setOperation(event.target.value as keyof typeof operations); setInput(''); setOutput(''); }}>
       {Object.entries(operations).map(([key, value]) => <option key={key} value={key}>{value.label}</option>)}
     </select>
-    <label htmlFor="input">{operation === 'monthly' ? '' : 'JSON fields: '}{operations[operation].fields}</label>
+    <label htmlFor="input">{['monthly', 'perTest', 'expiry', 'migration'].includes(operation) ? '' : 'JSON fields: '}{operations[operation].fields}</label>
     <textarea id="input" value={input} disabled={busy} onChange={event => setInput(event.target.value)}
       className="block min-h-32 w-full rounded border bg-background p-3 font-mono" />
-    <Button disabled={busy || !input || !user} onClick={() => void submit()}>{operations[operation].label}</Button>
+    <Button disabled={busy || (!input && operation !== 'expiry' && operation !== 'migration') || !user} onClick={() => void submit()}>{operations[operation].label}</Button>
     {output && <pre role="status" className="max-h-96 overflow-auto whitespace-pre-wrap rounded border p-3">{output}</pre>}
   </main>;
 }

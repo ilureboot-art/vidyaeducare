@@ -60,4 +60,16 @@ describe.skipIf(!enabled)('V2 assessment transaction in the Firestore emulator',
     }
     expect((await db.collection('academicResultsV2').where('studentId', '==', 'assessment-student').get()).size).toBe(1);
   }, 20000);
+  it('ignores a replacement answer payload received after the server deadline', async () => {
+    const test = (await db.doc('academicAssessmentsV2/free-fixture').get()).data();
+    await db.doc('academicAssessmentsV2/late-fixture').set({ ...test, startsAt: new Date(Date.now() - 1000).toISOString() });
+    expect((await invoke('late-fixture', 'start')).status).toBe(200);
+    expect((await invoke('late-fixture', 'save', [1, ...Array(24).fill(-1)])).status).toBe(200);
+    const [attempt] = (await db.collection('academicAttemptsV2').where('testId', '==', 'late-fixture').get()).docs;
+    await attempt.ref.update({ deadline: Date.now() - 1 });
+    const result = await (await invoke('late-fixture', 'submit', Array(25).fill(1))).json();
+    expect(result.result).toMatchObject({ score: 1, unanswered: 24 });
+    expect(result.result).not.toHaveProperty('responses');
+  }, 20000);
+
 });

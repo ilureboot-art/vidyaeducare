@@ -127,7 +127,7 @@ service cloud.firestore {
     match /transactions/{id} {
       allow read, list: if signedIn() && (financeAdmin() || resource.data.user == request.auth.uid);
       // Existing prize/purchase entries remain supported. Deposit/withdrawal decisions are server-only.
-      allow create: if financeAdmin() && !(request.resource.data.type in ['deposit', 'withdrawal']);
+      allow create: if financeAdmin() && !id.matches('assessment_v2_.*') && !(request.resource.data.type in ['deposit', 'withdrawal', 'AssessmentRewardV2']);
       allow update, delete: if false;
     }
     match /referralRewardClaims/{uid} { allow read: if isOwner(uid) || financeAdmin(); allow write: if false; }
@@ -266,7 +266,7 @@ service cloud.firestore {
     match /{collection}/{allPaths=**} {
       allow read: if isMaster() && !(collection in [
         'academicQuestionsV2', 'academicAssessmentsV2', 'academicAttemptsV2',
-        'academicResultsV2', 'academicCurriculumV2', 'academicSubjectPoliciesV2'
+        'academicResultsV2', 'assessmentExpiryQueueV2', 'assessmentRewardSettlementsV2', 'assessmentRewardGrantsV2', 'assessmentMonthlyReviewsV2', 'academicCurriculumV2', 'academicSubjectPoliciesV2'
       ]);
     }
   }

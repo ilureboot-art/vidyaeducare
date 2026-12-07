@@ -1,8 +1,13 @@
 import type { Firestore } from 'firebase-admin/firestore';
-import { above80, POLICY } from './academic-policy-v2';
+import { above80, APPROVED_REWARD_POLICY, POLICY } from './academic-policy-v2';
+import { academicMonth, approvedMonthlyRanking } from './monthly-participation-v2';
 import { TestEngineError } from './server-test-engine';
 
 export async function settleMonthlyReview(db: Firestore, month: string, standard: number, revision: string, actor: string) {
+  const scope = academicMonth(month);
+  if (!Number.isInteger(standard) || standard < 4 || standard > 10) throw new TestEngineError('Invalid standard.');
+  if (Date.now() < Date.parse(scope.end) + 900_000) throw new TestEngineError('Academic month remains open.', 409);
+  // Keep the existing ledger key to protect previous SSC settlements from replay.
   const id = `${month}_${standard}`;
   const ref = db.doc(`assessmentMonthlySettlementsV2/${id}`);
   return db.runTransaction(async tx => {
@@ -18,6 +23,13 @@ export async function settleMonthlyReview(db: Firestore, month: string, standard
        !Array.isArray(winners) || winners.length !== 1 || !above80(winners[0].score, winners[0].max)) {
       throw new TestEngineError('A reviewed ranking with one eligible winner is required.', 409);
     }
+    if (snapshot.rewardPolicy?.policyVersion !== APPROVED_REWARD_POLICY.policyVersion ||
+        snapshot.board !== scope.board || snapshot.academicYear !== scope.academicYear ||
+        group.blockers?.length || group.unresolvedTie) {
+      throw new TestEngineError('The ranking is blocked or uses a historical policy.', 409);
+    }
+    const verified = await approvedMonthlyRanking(db, tx, month);
+    if (verified.revision !== revision) throw new TestEngineError('The ranking evidence changed. Review again.', 409);
     const winner = winners[0];
     const student = (await tx.get(db.doc(`students/${winner.studentId}`))).data();
     if (!student?.parentId || student.archived) throw new TestEngineError('Winner requires eligibility review.', 409);
@@ -37,9 +49,9 @@ export async function settleMonthlyReview(db: Firestore, month: string, standard
       parentId: student.parentId, startsAt: new Date(from).toISOString(),
       expiresAt: new Date(base + 30 * 86_400_000).toISOString(), verifiedPaid: false, settlementId: id,
     };
-    const settlement = { id, revision, month, standard, studentId: winner.studentId,
+    const settlement = { id, revision, month, standard, board: scope.board, academicYear: scope.academicYear, rewardPolicy: APPROVED_REWARD_POLICY, studentId: winner.studentId,
       parentId: student.parentId, actor, amountPaise: POLICY.monthlyRewardPaise,
-      aggregate: { score: winner.score, max: winner.max }, complimentaryAccess: access,
+      aggregate: { score: winner.score, max: winner.max, durationMs: winner.durationMs }, complimentaryAccess: access,
       createdAt: new Date(time).toISOString() };
     tx.update(wallet, { balance: (paise + POLICY.monthlyRewardPaise) / 100 });
     tx.create(db.doc(`transactions/monthly_v2_${id}`), {

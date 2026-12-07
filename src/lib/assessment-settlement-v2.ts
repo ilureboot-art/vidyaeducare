@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DocumentData, Firestore, Transaction } from 'firebase-admin/firestore';
-import { POLICY, perTestCash } from './academic-policy-v2';
+import { APPROVED_REWARD_POLICY, POLICY, perTestCash } from './academic-policy-v2';
+import { competitionEntryId, competitionId, loadEventVariants, rewardDigest } from './assessment-competition-v2';
 import { TestEngineError } from './server-test-engine';
 
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -25,36 +26,47 @@ async function readRanking(db: Firestore, tx: Transaction, testId: string, now: 
       test.parentSubjectId !== plan.parentSubjectId || !Number.isFinite(Date.parse(test.startsAt))) {
     throw new TestEngineError('Assessment and published annual plan require reconciliation.', 409);
   }
-  const poolId = digest([plan.board, plan.startYear, plan.standard, plan.parentSubjectId, slot]);
+  const poolId = competitionId(plan.board, plan.startYear, plan.standard, plan.parentSubjectId, slot);
   const settlementRef = db.doc(`assessmentRewardSettlementsV2/${poolId}`);
   const existing = (await tx.get(settlementRef)).data();
-  if (existing) {
-    if (existing.testId !== testId) throw new TestEngineError('This annual slot already has a settlement.', 409);
-    return { settlementRef, poolId, existing, blockers: [], winners: [], revision: null };
+  if (existing) return { settlementRef, poolId, existing, blockers: [], winners: [], revision: null };
+  const event = (await tx.get(db.doc(`assessmentCompetitionEventsV2/${poolId}`))).data();
+  const blocked = (message: string) => ({ settlementRef, poolId, existing: null, blockers: [message], winners: [], revision: null });
+  if (!event || event.policy?.policyVersion !== APPROVED_REWARD_POLICY.policyVersion ||
+      !event.comparableLearningOutcomes || !event.comparableDifficulty ||
+      !event.variants?.some((row: { testId: string }) => row.testId === testId)) {
+    return blocked('Academic equivalence has not been approved for this event.');
   }
-
-  const [siblings, attempts] = await Promise.all([
-    tx.get(db.collection('academicAnnualPlansV2').where('standard', '==', plan.standard)),
-    tx.get(db.collection('academicAttemptsV2').where('testId', '==', testId)),
-  ]);
+  let variants;
+  try { variants = await loadEventVariants(db, tx, event.variants.map((row: { testId: string }) => row.testId)); }
+  catch (error) { if (error instanceof TestEngineError) return blocked(error.message); throw error; }
+  if (rewardDigest(variants) !== rewardDigest(event.variants)) return blocked('Approved event mapping changed.');
   const blockers: string[] = [];
-  if (Date.parse(test.startsAt) + 900_000 > now) blockers.push('Assessment window remains open.');
-  if (siblings.docs.some(doc => doc.id !== test.planId && doc.data().startYear === plan.startYear &&
-      doc.data().board === plan.board &&
-      (doc.data().parentSubjectId === plan.parentSubjectId || doc.data().medium !== plan.medium))) {
-    blockers.push('Another medium or matching subject plan exists for this standard and year. Review is required.');
-  }
-  if (attempts.docs.some(doc => !doc.data().result)) blockers.push('Some assessment attempts require finalization.');
-  const eligible = attempts.docs.flatMap(doc => {
-    const attempt = doc.data();
-    const result = attempt.result;
-    if (!result || result.testId !== testId || result.studentId !== attempt.studentId ||
-      result.parentId !== attempt.parentId || result.rankingEligible !== true || result.max !== POLICY.questions ||
-      !Number.isInteger(result.score) || !perTestCash({
-        studentId: attempt.studentId, testId, standard: test.standard, access: attempt.policy?.access,
-        verifiedPaid: attempt.policy?.verifiedPaid === true, live: true, valid: true, score: result.score, max: result.max,
-      })) return [];
-    return [{ studentId: attempt.studentId as string, parentId: attempt.parentId as string, score: result.score as number }];
+  if (Date.parse(event.scope.startsAt) + APPROVED_REWARD_POLICY.testDurationSeconds * 1000 > now) blockers.push('Assessment window remains open.');
+  const query = await tx.get(db.collection('assessmentCompetitionEntriesV2').where('eventId', '==', poolId));
+  const attempts = query.size ? await tx.getAll(...query.docs.map(doc => {
+    const entry = doc.data();
+    return db.doc(`academicAttemptsV2/${digest([entry.studentId, entry.testId])}`);
+  })) : [];
+  const approvalRevision = rewardDigest(event);
+  const eligible = query.docs.flatMap((doc, index) => {
+    const entry = doc.data();
+    const attempt = attempts[index].data();
+    const result = attempt?.result;
+    if (doc.id !== competitionEntryId(poolId, entry.studentId) || !attempt || !result ||
+        entry.approvalRevision !== approvalRevision || attempt.competitionId !== poolId ||
+        attempt.studentId !== entry.studentId || attempt.testId !== entry.testId || attempt.medium !== entry.medium ||
+        attempt.parentId !== entry.parentId || result.competitionId !== poolId ||
+        result.testId !== entry.testId || result.studentId !== entry.studentId || result.parentId !== entry.parentId ||
+        !variants.some(variant => variant.medium === entry.medium && variant.testId === entry.testId)) {
+      blockers.push('Some competition entries require finalization or integrity review.');
+      return [];
+    }
+    if (result.rankingEligible !== true || result.max !== POLICY.questions || !Number.isInteger(result.score) ||
+        !perTestCash({ studentId: entry.studentId, testId: entry.testId, standard: test.standard,
+          access: attempt.policy?.access, verifiedPaid: attempt.policy?.verifiedPaid === true,
+          live: true, valid: true, score: result.score, max: result.max })) return [];
+    return [{ studentId: entry.studentId as string, parentId: entry.parentId as string, score: result.score as number, medium: entry.medium as string }];
   }).sort((a, b) => b.score - a.score || a.studentId.localeCompare(b.studentId));
 
   const limit = POLICY.prizesPaise.length;
@@ -65,7 +77,7 @@ async function readRanking(db: Firestore, tx: Transaction, testId: string, now: 
     ...row, rank: index + 1, amountPaise: POLICY.prizesPaise[index],
     doubtSolverMonths: 1, notesGeneratorMonths: index < 3 ? 1 : 0,
   }));
-  return { settlementRef, poolId, existing: null, blockers, winners, revision: digest([testId, winners]) };
+  return { settlementRef, poolId, existing: null, blockers, winners, revision: digest([poolId, approvalRevision, winners]) };
 }
 
 export async function previewTestSettlement(db: Firestore, testId: string, now = Date.now()) {
@@ -120,7 +132,7 @@ export async function settleTestRewards(db: Firestore, testId: string, actorId: 
         tx.create(db.doc(`assessmentRewardGrantsV2/${id}`), { ...win, settlementId: ranking.poolId, testId, performedAt });
       }
     });
-    const settled = { testId, winners: ranking.winners, revision, actorId, performedAt };
+    const settled = { testId, competitionId: ranking.poolId, rewardPolicy: APPROVED_REWARD_POLICY, winners: ranking.winners, revision, actorId, performedAt };
     tx.create(ranking.settlementRef, settled);
     tx.create(db.collection('adminAuditLogs').doc(), {
       action: 'ASSESSMENT_REWARDS_SETTLED', actorUid: actorId, settlementId: ranking.poolId, testId, createdAt: performedAt,

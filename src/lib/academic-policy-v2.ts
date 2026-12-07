@@ -107,3 +107,26 @@ export function standardTopperCandidates(attempts: readonly Attempt[]) {
     };
   }).sort((a, b) => a.standard - b.standard);
 }
+
+export const APPROVED_REWARD_POLICY = {
+  policyVersion: '2.0',
+  approvedOn: '2026-12-07',
+  mediumRewardPool: 'COMBINED',
+  monthlyParticipationMode: 'ALL_REQUIRED_PAID_TESTS',
+  requiredParticipationPercent: 100,
+  negativeMarking: false,
+  correctAnswerMarks: 1,
+  incorrectAnswerMarks: 0,
+  unansweredAnswerMarks: 0,
+  questionsPerTest: POLICY.questions,
+  testDurationSeconds: POLICY.minutes * 60,
+  cashThresholdPercent: 80,
+  cashThresholdOperator: 'STRICTLY_GREATER_THAN',
+  monthlyRankingScope: 'STANDARD',
+  monthlyTieBreaker: 'LOWEST_TOTAL_TEST_DURATION',
+  perTestRewardPoolPaise: POLICY.prizesPaise.reduce((total, prize) => total + prize, 0),
+  monthlyRewardPaise: POLICY.monthlyRewardPaise,
+  maxMonthlyTopperBudgetPaise: 1_400_000,
+  maxAnnualTopperBudgetPaise: 14_000_000,
+  timeZone: 'Asia/Kolkata',
+} as const;

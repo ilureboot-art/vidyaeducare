@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { APPROVED_REWARD_POLICY } from './academic-policy-v2';
+import { competitionId, competitionEntryId, loadEventVariants, rewardDigest } from './assessment-competition-v2';
 import { previewTestSettlement, settleTestRewards } from './assessment-settlement-v2';
 import { sweepAssessmentExpiry } from './assessment-finalization-v2';
 import { previewPhase3Migration } from './phase3-migration-preview';
@@ -30,39 +32,57 @@ describe.skipIf(!enabled)('Phase 3 named database transactions', () => {
   it('settles the server snapshot only once, rejects 80% and free scores, and extends AI once', async () => {
     const startsAt = new Date(Date.now() - 1_000_000).toISOString();
     const existingExpiry = new Date(Date.now() + 10_000_000);
-    const plan = { status: 'PUBLISHED', board: 'SSC', startYear: 2027, standard: 4,
-      medium: 'MARATHI', parentSubjectId: 'synthetic-phase3-subject', testIds: ['phase3-test'] };
+    const eventId = competitionId('SSC', 2027, 4, 'synthetic-phase3-subject', 1);
+    const target = ['phase3-test', 'phase3-test-en'];
+    await Promise.all(target.flatMap((testId, index) => {
+      const medium = index ? 'ENGLISH' : 'MARATHI';
+      const planId = `phase3-plan-${medium}`;
+      const plan = { status: 'PUBLISHED', board: 'SSC', startYear: 2027, standard: 4, medium,
+        parentSubjectId: 'synthetic-phase3-subject', testIds: [testId], slots: [{ startsAt, durationSeconds: 900 }] };
+      return [
+        db.doc(`academicAnnualPlansV2/${planId}`).set(plan),
+        db.doc(`academicCurriculumV2/${planId}`).set({ ...plan, status: 'VERIFIED' }),
+        db.doc(`academicAssessmentsV2/${testId}`).set({ ...plan, planId, startsAt, competitionId: eventId,
+          questions: Array.from({ length: 25 }, () => ({ status: 'VERIFIED', curriculumId: planId, medium })) }),
+      ];
+    }));
+    expect((await previewTestSettlement(db, target[0])).blockers).toContain('Academic equivalence has not been approved for this event.');
+    const variants = await db.runTransaction(tx => loadEventVariants(db, tx, target));
+    const event = { scope: variants[0].scope, variants, policy: APPROVED_REWARD_POLICY,
+      comparableDifficulty: true, comparableLearningOutcomes: true };
     await Promise.all([
-      db.doc('academicAnnualPlansV2/phase3-plan').set(plan),
-      db.doc('academicAssessmentsV2/phase3-test').set({ ...plan, planId: 'phase3-plan', startsAt }),
+      db.doc(`assessmentCompetitionEventsV2/${eventId}`).set(event),
       db.doc('wallets/phase3-owner').set({ balance: 100, reservedBalance: 50 }),
       db.doc('aiAccess/phase3-owner').set({ doubtSolverExpiresAt: existingExpiry, notesGeneratorExpiresAt: existingExpiry }),
-      ...[25, 21, 20, 25].map((score, index) => {
+      ...[25, 21, 20, 25].flatMap((score, index) => {
         const studentId = `phase3-student-${index}`;
-        return db.doc(`academicAttemptsV2/${studentId}`).set({
-          studentId, parentId: 'phase3-owner', testId: 'phase3-test',
-          policy: { access: index === 3 ? 'FREE' : 'PAID', verifiedPaid: true },
-          result: { studentId, parentId: 'phase3-owner', testId: 'phase3-test',
-            rankingEligible: true, score, max: 25 },
-        });
+        const medium = index === 1 ? 'ENGLISH' : 'MARATHI';
+        const testId = index === 1 ? target[1] : target[0];
+        const entry = { studentId, parentId: 'phase3-owner', testId, medium };
+        return [
+          db.doc(`assessmentCompetitionEntriesV2/${competitionEntryId(eventId, studentId)}`).set({
+            ...entry, eventId, approvalRevision: rewardDigest(event),
+          }),
+          db.doc(`academicAttemptsV2/${rewardDigest([studentId, testId])}`).set({
+            ...entry, competitionId: eventId,
+            policy: { access: index === 3 ? 'FREE' : 'PAID', verifiedPaid: true },
+            result: { ...entry, competitionId: eventId, rankingEligible: true, score, max: 25 },
+          }),
+        ];
       }),
     ]);
-    const preview = await previewTestSettlement(db, 'phase3-test');
+    const preview = await previewTestSettlement(db, target[0]);
     expect(preview.blockers).toEqual([]);
     expect(preview.winners.map(winner => winner.amountPaise)).toEqual([25000, 20000]);
-    await db.doc('academicAnnualPlansV2/phase3-other-medium').set({ ...plan, medium: 'ENGLISH', parentSubjectId: 'different-catalogue-id' });
-    expect((await previewTestSettlement(db, 'phase3-test')).blockers).toContain(
-      'Another medium or matching subject plan exists for this standard and year. Review is required.',
-    );
-    await db.doc('academicAnnualPlansV2/phase3-other-medium').delete();
-    const outcomes = await Promise.all(Array.from({ length: 2 }, () =>
-      settleTestRewards(db, 'phase3-test', 'fixture-admin', preview.revision!)));
+    expect(await previewTestSettlement(db, target[1])).toMatchObject({ poolId: preview.poolId, revision: preview.revision });
+    const outcomes = await Promise.all(target.map(testId =>
+      settleTestRewards(db, testId, 'fixture-admin', preview.revision!)));
     expect(outcomes.map(row => row.replayed).sort()).toEqual([false, true]);
     expect((await db.doc('wallets/phase3-owner').get()).data()).toEqual({ balance: 550, reservedBalance: 50 });
     const ai = (await db.doc('aiAccess/phase3-owner').get()).data();
     expect(ai?.doubtSolverExpiresAt.toMillis()).toBe(existingExpiry.getTime() + 60 * 86_400_000);
     expect(ai?.notesGeneratorExpiresAt.toMillis()).toBe(existingExpiry.getTime() + 60 * 86_400_000);
-    expect((await db.collection('assessmentRewardGrantsV2').where('testId', '==', 'phase3-test').get()).size).toBe(2);
+    expect((await db.collection('assessmentRewardGrantsV2').where('settlementId', '==', preview.poolId).get()).size).toBe(2);
   }, 20000);
 
   it('finalizes only saved answers without a browser and safely retries', async () => {
@@ -103,6 +123,7 @@ describe.skipIf(!enabled)('Phase 3 named database transactions', () => {
     });
     const url = 'http://localhost/api/admin/reward-eligibility/monthly-v2';
     const preview = await (await previewMonth(new NextRequest(`${url}?month=2024-06`))).json();
+    expect(preview.standards[0].leadingCandidates).toEqual([]);
     const submit = () => reviewMonth(new NextRequest(url, {
       method: 'POST', body: JSON.stringify({ month: '2024-06', revision: preview.revision }),
     }));

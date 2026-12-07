@@ -1,4 +1,4 @@
-import { academicAccessSnapshot, perTestCash, competitive, POLICY, type AcademicPolicyVersion } from './academic-policy-v2';
+import { academicAccessSnapshot, perTestCash, competitive, POLICY, APPROVED_REWARD_POLICY, type AcademicPolicyVersion } from './academic-policy-v2';
 import type { DraftQuestion } from './question-import-v2';
 
 export function validateAnnualQuestionIds(slots: unknown): string[][] {
@@ -33,7 +33,7 @@ export function scoreAssessment(questions: DraftQuestion[], choices: number[]) {
   const correct = questions.filter((question, index) => question.correctIndex === choices[index]).length;
   const unanswered = choices.filter(choice => choice === -1).length;
   const incorrect = questions.length - correct - unanswered;
-  return { correct, incorrect, unanswered, score: correct, max: questions.length,
+  return { correct, incorrect, unanswered, score: correct * APPROVED_REWARD_POLICY.correctAnswerMarks, max: POLICY.questions,
     percentage: correct / questions.length * 100,
     accuracy: correct + incorrect ? correct / (correct + incorrect) * 100 : 0 };
 }

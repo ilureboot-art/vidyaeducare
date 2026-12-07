@@ -268,7 +268,7 @@ service cloud.firestore {
     // --- MASTER OVERRIDE ---
     match /{collection}/{allPaths=**} {
       allow read: if isMaster() && !(collection in [
-        'quizClashPrivateSets', 'quizClashAttempts', 'quizClashEnrollments', 'aiUsageCounters', 'aiUsageRequests', 'questionRepairVersions', 'paymentMigrations', 'academicQuestionsV2', 'academicAssessmentsV2', 'academicAttemptsV2',
+        'quizClashPrivateSets', 'quizClashAttempts', 'quizClashEnrollments', 'aiUsageCounters', 'aiUsageRequests', 'questionRepairVersions', 'paymentMigrations', 'academicQuestionsV2', 'academicAssessmentsV2', 'assessmentCompetitionEventsV2', 'assessmentCompetitionEntriesV2', 'assessmentMonthlyRequirementsV2', 'academicAttemptsV2',
         'academicResultsV2', 'assessmentExpiryQueueV2', 'assessmentRewardSettlementsV2', 'assessmentRewardGrantsV2', 'assessmentMonthlyReviewsV2', 'assessmentMonthlySettlementsV2', 'assessmentMonthlyAccessV2', 'academicCurriculumV2', 'academicSubjectPoliciesV2'
       ]);
     }

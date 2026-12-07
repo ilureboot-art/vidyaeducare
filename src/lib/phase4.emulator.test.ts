@@ -100,19 +100,14 @@ describe.skipIf(!enabled)('phase 4 isolated release gates', () => {
     context.allow = true;
   }, 20000);
 
-  it('credits a reviewed monthly winner once and issues non-paid MockArena access', async () => {
+  it('rejects a historical monthly review without touching its wallet', async () => {
     const revision = 'a'.repeat(64);
-    await Promise.all([
-      db.doc('students/p4-winner').set({ parentId: 'p4-winner-owner' }),
-      db.doc('wallets/p4-winner-owner').set({ balance: 100, reservedBalance: 25 }),
-      db.doc(`assessmentMonthlyReviewsV2/2025-11_${revision}`).set({
-        month: '2025-11', revision, state: 'REVIEW_ONLY',
-        standards: [{ standard: 4, leadingCandidates: [{ studentId: 'p4-winner', score: 21, max: 25 }] }],
-      }),
-    ]);
-    const rows = await Promise.all([1, 2].map(() => settleMonthlyReview(db, '2025-11', 4, revision, 'p4-admin')));
-    expect(rows.map(row => row.replayed).sort()).toEqual([false, true]);
-    expect((await db.doc('wallets/p4-winner-owner').get()).data()).toEqual({ balance: 2100, reservedBalance: 25 });
-    expect((await db.doc('assessmentMonthlyAccessV2/p4-winner').get()).data()?.verifiedPaid).toBe(false);
+    await db.doc(`assessmentMonthlyReviewsV2/2025-11_${revision}`).set({
+      month: '2025-11', revision, state: 'REVIEW_ONLY',
+      standards: [{ standard: 4, leadingCandidates: [{ studentId: 'p4-winner', score: 21, max: 25 }] }],
+    });
+    await db.doc('wallets/p4-winner-owner').set({ balance: 100, reservedBalance: 25 });
+    await expect(settleMonthlyReview(db, '2025-11', 4, revision, 'p4-admin')).rejects.toThrow('historical policy');
+    expect((await db.doc('wallets/p4-winner-owner').get()).data()).toEqual({ balance: 100, reservedBalance: 25 });
   }, 20000);
 });

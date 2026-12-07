@@ -10,13 +10,17 @@ export function writeAssessmentResult(
   const verifiedPaid = state.policy.verifiedPaid === true;
   const evidence = { studentId, testId, standard, access, verifiedPaid, live: true, valid: true,
     score: marks.score, max: marks.max };
+  const durationMs = Math.max(0, Math.min(now, state.deadline) - state.startedAt);
+  const competitionId = state.competitionId ?? null;
   const result = {
     ...marks, testId, standard, parentId, studentId, access, verifiedPaid,
     ...(state.medium ? { medium: state.medium } : {}),
     ...(state.parentSubjectId ? { parentSubjectId: state.parentSubjectId } : {}),
-    rankingEligible: competitive(evidence), cashEligible: perTestCash(evidence),
+    rankingEligible: competitive(evidence) && (state.rewardPolicy ? Boolean(competitionId) : true),
+    cashEligible: perTestCash(evidence) && (state.rewardPolicy ? Boolean(competitionId) : true),
+    competitionId, accessPolicyVersion: state.policy.policyVersion ?? null, ...(state.rewardPolicy ? { rewardPolicy: state.rewardPolicy } : {}),
     completedAt: new Date(now).toISOString(), scheduledAt: state.scheduledAt,
-    seconds: Math.floor((Math.min(now, state.deadline) - state.startedAt) / 1000),
+    seconds: Math.floor(durationMs / 1000), durationMs,
     responses: state.questions.map((question: { chapterId?: string; conceptId?: string; topicId?: string; correctIndex: number }, index: number) => ({
       chapterId: question.chapterId ?? null, topicId: question.topicId ?? null, conceptId: question.conceptId ?? null,
       outcome: answers[index] === -1 ? 'unanswered' : answers[index] === question.correctIndex ? 'correct' : 'incorrect',

@@ -11,6 +11,8 @@ const operations = {
   publish: { label: 'Publish annual assessments', route: 'schedule/publish-v2', fields: 'planId, questionIds (20 arrays of 25 distinct question IDs)' },
   expiry: { label: 'Process expired assessments', route: 'schedule/expire-v2', fields: 'No input required' },
   perTest: { label: 'Preview per-test settlement', route: 'reward-eligibility/settle-v2', fields: 'Assessment ID' },
+  equivalence: { label: 'Approve combined assessment equivalence', route: 'schedule/equivalence-v2', fields: 'testIds, evidence, comparableLearningOutcomes, comparableDifficulty' },
+  freeze: { label: 'Freeze monthly participation schedule', route: 'schedule/monthly-requirements-v2', fields: 'month, standard' },
   monthly: { label: 'Preview Monthly Topper', route: 'reward-eligibility/monthly-v2', fields: 'month in YYYY-MM format' },
   performance: { label: 'Preview academic performance', route: 'schedule/performance-v2', fields: 'Optional student ID' },
   backfill: { label: 'Preview legacy expiry queue', route: 'schedule/expiry-backfill', fields: 'No input required' },

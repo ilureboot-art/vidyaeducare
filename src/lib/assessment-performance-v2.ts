@@ -5,7 +5,7 @@ export function publicAssessmentResult(result: DocumentData) {
     testId: result.testId, standard: result.standard, correct: result.correct,
     incorrect: result.incorrect, unanswered: result.unanswered, score: result.score, max: result.max,
     percentage: result.percentage, accuracy: result.accuracy, seconds: result.seconds,
-    completedAt: result.completedAt, rankingEligible: result.rankingEligible, cashEligible: result.cashEligible,
+    completedAt: result.completedAt, rewardPolicy: result.rewardPolicy, competitionId: result.competitionId, rankingEligible: result.rankingEligible, cashEligible: result.cashEligible,
   };
 }
 

@@ -4,6 +4,8 @@ import { adminDb } from '@/firebase/admin-init';
 import { verifyRequester, RequestAuthError } from '@/lib/server-auth';
 import { TestEngineError, validId } from '@/lib/server-test-engine';
 import { assertActivationEvidence, StudentActionError } from '@/lib/student-entitlement';
+import { APPROVED_REWARD_POLICY } from '@/lib/academic-policy-v2';
+import { competitionEntryId, rewardDigest } from '@/lib/assessment-competition-v2';
 import { assessmentDeadline, assessmentPolicy, scoreAssessment } from '@/lib/assessment-v2';
 import { assessmentPerformance, publicAssessmentResult } from '@/lib/assessment-performance-v2';
 import { writeAssessmentResult } from '@/lib/assessment-finalization-v2';
@@ -53,9 +55,22 @@ export async function POST(request: NextRequest) {
         const reward = (await tx.get(adminDb.doc(`assessmentMonthlyAccessV2/${studentId}`))).data();
         const complimentary = reward?.parentId === uid && Date.parse(reward.startsAt) <= now && Date.parse(reward.expiresAt) > now;
         if (!policy.allowed && !complimentary) throw new TestEngineError('An active verified paid subscription is required.', 403);
+        let eventId: string | null = null;
+        const paidCompetitive = policy.access === 'PAID' && policy.verifiedPaid && !complimentary && test.competitive !== false;
+        if (paidCompetitive && test.competitionId) {
+          const event = (await tx.get(adminDb.doc(`assessmentCompetitionEventsV2/${validId(test.competitionId)}`))).data();
+          if (event?.policy?.policyVersion === APPROVED_REWARD_POLICY.policyVersion && event.scope?.startsAt === test.startsAt &&
+              event.variants?.some((row: { testId: string; medium: string }) => row.testId === testId && row.medium === test.medium)) {
+            const entry = adminDb.doc(`assessmentCompetitionEntriesV2/${competitionEntryId(test.competitionId, studentId)}`);
+            if ((await tx.get(entry)).exists) throw new TestEngineError('You already entered this competition.', 409);
+            eventId = test.competitionId;
+            tx.create(entry, { eventId, studentId, testId, medium: test.medium, parentId: uid, startedAt: now,
+              approvalRevision: rewardDigest(event) });
+          }
+        }
         state = {
           studentId, testId, parentId: uid, deadline, startedAt: now, policy: { ...policy, verifiedPaid: policy.verifiedPaid && !complimentary }, scheduledAt: test.startsAt,
-          standard: test.standard, parentSubjectId: test.parentSubjectId, medium: test.medium, questions: test.questions,
+          standard: test.standard, competitionId: eventId, rewardPolicy: test.rewardPolicy ?? APPROVED_REWARD_POLICY, parentSubjectId: test.parentSubjectId, medium: test.medium, questions: test.questions,
           choices: Array(25).fill(-1),
         };
         tx.create(attempt, state);

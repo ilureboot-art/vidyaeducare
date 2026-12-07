@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/firebase/admin-init';
 import { verifyRequester, RequestAuthError } from '@/lib/server-auth';
 import { validId, TestEngineError } from '@/lib/server-test-engine';
+import { APPROVED_REWARD_POLICY } from '@/lib/academic-policy-v2';
+import { competitionId } from '@/lib/assessment-competition-v2';
 import { validateAnnualQuestionIds } from '@/lib/assessment-v2';
 
 export async function POST(request: NextRequest) {
@@ -43,6 +45,8 @@ export async function POST(request: NextRequest) {
         const id = createHash('sha256').update(JSON.stringify([planId, index + 1])).digest('hex');
         tx.create(adminDb.doc(`academicAssessmentsV2/${id}`), {
           status: 'PUBLISHED', planId, startsAt: allocation.startsAt,
+          competitionId: competitionId(plan.board, plan.startYear, plan.standard, plan.parentSubjectId, index + 1),
+          rewardPolicy: APPROVED_REWARD_POLICY,
           standard: plan.standard, medium: plan.medium, parentSubjectId: plan.parentSubjectId,
           languageCode: subject.languageCode ?? null, questions, publishedBy: uid,
         });

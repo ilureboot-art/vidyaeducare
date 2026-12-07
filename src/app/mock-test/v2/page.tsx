@@ -6,7 +6,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import { Button } from '@/components/ui/button';
 
 type Session = { deadline: number; serverNow: number; questions: { text: string; options: string[] }[]; choices: number[] };
-type Result = { percentage: number; correct: number; incorrect: number; unanswered: number; seconds: number; completedAt: string; testId: string };
+type Result = { percentage: number; correct: number; incorrect: number; unanswered: number; seconds: number; completedAt: string; testId: string; rankingEligible?: boolean; cashEligible?: boolean };
 type PerformanceRow = { id: string; correct: number; incorrect: number; unanswered: number; accuracy: number | null };
 type Catalog = { performance?: Record<string, PerformanceRow[]>; tests: { id: string; startsAt: string; subjectId: string }[]; results: Result[] };
 
@@ -20,6 +20,13 @@ function AssessmentHub() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<Result>();
   const [seconds, setSeconds] = useState(0);
+  const [month, setMonth] = useState(new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format());
+  const [participation, setParticipation] = useState<{ blockers: string[]; participation: {
+    completedCount: number; requiredCount: number; missingTestIds: string[]; reason: string | null;
+  } | null }>();
+  const [leaderboard, setLeaderboard] = useState<{ blockers: string[]; ranked: {
+    rank: number; score: number; medium: string | null; own: boolean;
+  }[] }>();
 
   async function send(path = '', body?: object) {
     if (!user) throw new Error('Sign in to continue.');
@@ -44,6 +51,14 @@ function AssessmentHub() {
     }).catch(error => { if (current) setError(error.message); });
     return () => { current = false; };
   }, [user, studentId, result]);
+
+  async function loadReport(kind: 'participation' | 'leaderboard', id: string) {
+    setError('');
+    try {
+      if (kind === 'participation') setParticipation(await send(`/participation?studentId=${encodeURIComponent(id)}&month=${encodeURIComponent(month)}`));
+      else setLeaderboard(await send(`/leaderboard?testId=${encodeURIComponent(id)}`));
+    } catch (error) { setError(error instanceof Error ? error.message : 'Unable to load report.'); }
+  }
 
   async function action(id: string, kind: 'start' | 'save' | 'submit', choices?: number[]) {
     if (busy) return;
@@ -79,11 +94,12 @@ function AssessmentHub() {
 
   return <main className="mx-auto max-w-3xl space-y-5 p-6">
     <h1 className="text-2xl font-bold">MockArena assessments</h1>
+    <p>25 questions in 15 minutes. Correct answers earn 1 mark. Incorrect and unanswered questions earn 0 marks. Cash requires verified paid competition, a score above 80%, and a verified final ranking.</p>
     {error && <p role="alert">{error}</p>}
     {!active && <>
       <label htmlFor="v2-student">Student</label>
       <select id="v2-student" className="block rounded border bg-background p-2" value={studentId} disabled={busy}
-        onChange={event => { setStudent(event.target.value); setCatalog(undefined); setResult(undefined); }}>
+        onChange={event => { setStudent(event.target.value); setCatalog(undefined); setResult(undefined); setParticipation(undefined); setLeaderboard(undefined); }}>
         <option value="">Choose a student</option>
         {students.map(student => <option key={student.id} value={student.id}>{student.name}</option>)}
       </select>
@@ -94,12 +110,33 @@ function AssessmentHub() {
         </li>)}
       </ul>}
       {catalog && !catalog.tests.length && <p>No upcoming assessments for this student’s standard and medium.</p>}
-      {result && <p role="status">Submitted. Score {result.percentage}%.</p>}
+      {result && <p role="status">Submitted. Score {result.percentage}%. {result.rankingEligible !== true
+        ? 'This result is outside verified competition.' : result.cashEligible !== true
+          ? 'Cash consideration requires more than 80%.' : 'Cash consideration is pending the final ranking.'}</p>}
+      {studentId && <section className="space-y-2">
+        <h2 className="text-lg font-semibold">Monthly participation</h2>
+        <label htmlFor="participation-month">Academic month</label>{' '}
+        <input id="participation-month" type="month" value={month} onChange={event => { setMonth(event.target.value); setParticipation(undefined); }} />{' '}
+        <Button variant="outline" disabled={!month} onClick={() => void loadReport('participation', studentId)}>Check participation</Button>
+        {participation?.participation && <p>{participation.participation.completedCount} of {participation.participation.requiredCount} required tests completed.
+          {participation.participation.reason && ` ${participation.participation.reason.replaceAll('_', ' ').toLowerCase()}.`}</p>}
+        {participation?.participation?.missingTestIds.length ? <p>Missed assessment IDs: {participation.participation.missingTestIds.join(', ')}</p> : null}
+        {participation?.blockers.map(blocker => <p key={blocker}>{blocker}</p>)}
+      </section>}
       {catalog && <section>
         <h2 className="text-lg font-semibold">Assessment history</h2>
         <ul>{catalog.results.map(row => <li key={row.testId}>
-          {row.percentage}% · {row.correct} correct · {row.incorrect} incorrect · {row.unanswered} unanswered · {row.seconds} seconds
+          {row.percentage}% · {row.correct} correct · {row.incorrect} incorrect · {row.unanswered} unanswered · {row.seconds} seconds{' '}
+          <Button variant="outline" onClick={() => void loadReport('leaderboard', row.testId)}>Combined cash ranking</Button>
         </li>)}</ul>
+      </section>}
+      {leaderboard && <section className="space-y-2">
+        <h2 className="text-lg font-semibold">Combined cash ranking</h2>
+        {leaderboard.blockers.map(blocker => <p key={blocker}>{blocker}</p>)}
+        {!leaderboard.blockers.length && !leaderboard.ranked.length && <p>No cash-eligible results.</p>}
+        <ol>{leaderboard.ranked.map(row => <li key={row.rank}>
+          Rank {row.rank} · {row.medium ?? 'Historical'} · {row.score}/25{row.own ? ' · Your household' : ''}
+        </li>)}</ol>
       </section>}
       {catalog?.performance && Object.entries(catalog.performance).map(([scope, rows]) => <section key={scope}>
         <h2 className="text-lg font-semibold">Performance by {scope}</h2>

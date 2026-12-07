@@ -67,6 +67,9 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     for (const path of ['legacyMockQuestionVersions/private', 'mockTestAttempts/private']) {
       await expect(getDoc(doc(master, path))).rejects.toMatchObject({ code: 'permission-denied' });
     }
+    await adminDb.doc('leaderboard/private-historical').set({ studentId: 'student1', parentId: 'parent1', score: 2 });
+    await expect(getDoc(doc(owner, 'leaderboard/private-historical'))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(getDoc(doc(master, 'leaderboard/private-historical'))).resolves.toHaveProperty('id', 'private-historical');
     for (const path of ['testResults/forged', 'leaderboard/forged']) {
       await expect(setDoc(doc(owner, path), { studentId: 'student1', score: 100 })).rejects.toMatchObject({ code: 'permission-denied' });
     }

@@ -123,32 +123,9 @@ export default function HomePage() {
         const currentYear = now.getFullYear();
         const currentMonth = now.getMonth();
 
-        // 1. Fetch Leaderboard Entries for Monthly Standings
-        const leaderboardRef = collection(db, "leaderboard");
-        const leaderboardSnap = await getDocs(leaderboardRef);
-        const parsedEntries = leaderboardSnap.docs.map((doc) => {
-          const data = doc.data();
-          const parts = doc.id.split("-");
-          const studentId = data.studentId || parts[0] || "";
-          const testId = data.testId || parts[1] || "";
-          const rawScore = data.score || 0;
-          const totalQuestions = data.totalQuestions || 30;
-          const accuracy =
-            data.accuracy !== undefined
-              ? data.accuracy
-              : (rawScore / totalQuestions) * 100;
-          return {
-            id: doc.id,
-            studentId,
-            testId,
-            name: data.name || "Unknown Student",
-            avatar: data.avatar || "S",
-            score: rawScore,
-            accuracy,
-            time: data.time || "00:00",
-            createdAt: data.createdAt || data.date || new Date().toISOString(),
-          };
-        });
+        const response = await fetch('/api/leaderboard/history');
+        if (!response.ok) throw new Error('Historical standings unavailable.');
+        const parsedEntries: { id: string; studentId: string; name: string; avatar: string; createdAt: string; score: number; accuracy: number; time: string }[] = (await response.json()).entries;
 
         // Filter for current calendar month
         const currentMonthEntries = parsedEntries.filter((entry) => {
@@ -160,7 +137,7 @@ export default function HomePage() {
         });
 
         // Group by studentId, take their best score
-        const studentBestMap: Record<string, any> = {};
+        const studentBestMap: Record<string, (typeof parsedEntries)[number]> = {};
         currentMonthEntries.forEach((entry) => {
           const existing = studentBestMap[entry.studentId];
           if (
@@ -174,12 +151,12 @@ export default function HomePage() {
         });
 
         const sortedStudents = Object.values(studentBestMap)
-          .sort((a: any, b: any) => {
+          .sort((a, b) => {
             if (b.score !== a.score) return b.score - a.score;
             return a.time.localeCompare(b.time);
           })
           .slice(0, 5)
-          .map((entry: any, idx) => ({ ...entry, rank: idx + 1 }));
+          .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
 
         setTopStudents(sortedStudents);
 

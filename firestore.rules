@@ -162,7 +162,7 @@ service cloud.firestore {
     }
 
     match /leaderboard/{id} {
-      allow read, list: if true;
+      allow read, list: if isAdmin();
       allow write: if false;
     }
 

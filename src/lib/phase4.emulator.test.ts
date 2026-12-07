@@ -11,6 +11,7 @@ vi.mock('@/lib/server-auth', () => {
     return { uid: context.uid };
   } };
 });
+import { GET as historicalStandings } from '@/app/api/leaderboard/history/route';
 import { POST as legacyMock } from '@/app/api/mock-test/route';
 import { POST as migrateLegacyKeys } from '@/app/api/admin/question-bank/legacy-key-migration/route';
 import { POST as quiz } from '@/app/api/quiz-clash/route';
@@ -104,7 +105,7 @@ describe.skipIf(!enabled)('phase 4 isolated release gates', () => {
     } finally { context.uid = 'p4-admin'; }
   }, 30000);
 
-  it('detects missing expiry entries and keeps indexed backfills emulator-gated', async () => {
+  it('rehearses key, UTR and expiry migration together and rolls back only additive artifacts', async () => {
     const start = Date.now() - 900_010;
     await db.doc('academicAttemptsV2/p4-legacy').set({
       studentId: 'p4-legacy-student', parentId: 'p4-owner', scheduledAt: new Date(start).toISOString(),
@@ -113,12 +114,31 @@ describe.skipIf(!enabled)('phase 4 isolated release gates', () => {
     });
     await db.doc('transactions/p4-deposit1').set({ type: 'deposit', amount: 50, user: 'owner', referenceId: 'P4-DEMO1' });
     await db.doc('transactions/p4-deposit2').set({ type: 'deposit', amount: 50, user: 'owner', referenceId: ' p4-demo1 ' });
+    const academicFixture = { parentId: 'p4-owner', academic: { board: 'SSC', standard: '4th', medium: 'MARATHI' } };
+    const protectedFixtures = {
+      'students/p4-legacy-student': academicFixture,
+      'wallets/p4-owner': { balance: 1200, reservedBalance: 350 },
+      'studentEntitlements/p4-legacy-student': { parentId: 'p4-owner', status: 'ACTIVE', accessType: 'PAID_SUBSCRIPTION' },
+      'assessmentMonthlyAccessV2/p4-legacy-student': { parentId: 'p4-owner', verifiedPaid: false },
+      'testResults/p4-historical': { studentId: 'p4-legacy-student', score: 21 },
+      'testSets/zz-rc2-rollback': { questions: [{ id: 'rollback-q', text: { en: 'Fixture', mr: 'प्रश्न' },
+        options: { en: ['A', 'B'], mr: ['अ', 'ब'] }, correctAnswer: { en: 'A', mr: 'अ' } }] },
+    };
+    for (const [path, data] of Object.entries(protectedFixtures)) await db.doc(path).set(data);
+    const baseline = await db.getAll(...Object.keys(protectedFixtures).map(path => db.doc(path)));
+    const counters = ['legacyMockQuestionVersions', 'legacyKeyMigrationPages', 'paymentUtrClaims', 'assessmentExpiryQueueV2', 'paymentMigrations'];
+    const counts = async () => Promise.all(counters.map(async name => (await db.collection(name).count().get()).data().count));
+    const before = await counts();
+    const keys = (body: object) => migrateLegacyKeys(request({ cursor: 'zz', ...body }));
+    const keyPreview = await (await keys({ action: 'preview' })).json();
+    expect(keyPreview.scanned).toBe(1);
     const preview = await (await expiry(request({ action: 'preview' }))).json();
     expect(preview.candidates[0].attemptId).toBe('p4-legacy');
     expect((await expiry(request({ action: 'apply', revision: preview.revision }))).status).toBe(403);
     expect((await monthly(request({}))).status).toBe(403);
     expect((await scheduler(request({}))).status).toBe(404);
     const report = await (await utr(request({ action: 'preview' }))).json();
+    expect(await counts()).toEqual(before);
     expect(report.blockers).toEqual(expect.arrayContaining([expect.objectContaining({ reason: 'DUPLICATE_LEGACY_REFERENCE' })]));
     vi.stubEnv('ENABLE_V2_MIGRATIONS_EMULATOR', '1');
     try {
@@ -131,16 +151,55 @@ describe.skipIf(!enabled)('phase 4 isolated release gates', () => {
     await db.doc('transactions/p4-deposit2').delete();
     vi.stubEnv('ENABLE_V2_MIGRATIONS_EMULATOR', '1');
     try {
+      const applied = await (await keys({ action: 'apply', revision: keyPreview.revision })).json();
+      expect(applied.createdVersionIds).toHaveLength(1);
+      expect((await (await keys({ action: 'apply', revision: keyPreview.revision })).json()).replayed).toBe(true);
       const clean = await (await utr(request({ action: 'preview' }))).json();
       expect(clean.blockers).toEqual([]);
       expect((await utr(request({ action: 'apply', previewHash: clean.previewHash }))).status).toBe(200);
       expect((await utr(request({ action: 'apply', previewHash: clean.previewHash }))).status).toBe(200);
     } finally { vi.unstubAllEnvs(); }
     expect((await db.collection('paymentUtrClaims').get()).size).toBe(1);
+    expect(await counts()).toEqual(before.map(count => count + 1));
+    const checkpoint = await db.doc(`legacyKeyMigrationPages/${keyPreview.revision}`).get();
+    const keyIds: string[] = checkpoint.get('createdVersionIds');
+    const claimPages = await db.collection('adminAuditLogs').where('action', '==', 'UTR_INDEX_MIGRATION_PAGE').get();
+    const claimIds: string[] = claimPages.docs.flatMap(page => page.get('createdClaimIds'));
+    expect(claimIds).toHaveLength(1);
+    await db.runTransaction(async tx => {
+      const queue = await tx.get(db.doc('assessmentExpiryQueueV2/p4-legacy'));
+      const [claim] = await tx.getAll(...claimIds.map(id => db.doc(`paymentUtrClaims/${id}`)));
+      expect(queue.get('backfillRevision')).toBe(preview.revision);
+      expect(claim.get('migration')).toBe(true);
+      for (const id of keyIds) tx.delete(db.doc(`legacyMockQuestionVersions/${id}`));
+      tx.delete(checkpoint.ref);
+      tx.delete(claim.ref);
+      tx.delete(queue.ref);
+      tx.delete(db.doc('paymentMigrations/utr'));
+    });
+    expect(await counts()).toEqual(before);
+    const after = await db.getAll(...baseline.map(doc => doc.ref));
+    expect(after.map(doc => doc.data())).toEqual(baseline.map(doc => doc.data()));
+    expect((await (await keys({ action: 'preview' })).json()).revision).toBe(keyPreview.revision);
+    expect((await (await expiry(request({ action: 'preview' }))).json()).candidates).toEqual(preview.candidates);
+
     context.allow = false;
     expect((await performance(new NextRequest('http://localhost/api?format=csv'))).status).toBe(403);
     context.allow = true;
   }, 20000);
+
+  it('returns historical standings without names or raw identity fields', async () => {
+    await db.doc('scheduledTests/p4-public-schedule').set({ testSetName: 'Fixture' });
+    await db.doc('leaderboard/p4-historical-identity').set({
+      studentId: 'p4-sensitive-student', parentId: 'p4-sensitive-parent', name: 'Sensitive display name',
+      testId: 'p4-public-schedule', score: 21, rankingEligible: true,
+    });
+    const response = await historicalStandings();
+    expect(response.status).toBe(200);
+    const { entries } = await response.json();
+    expect(entries).toContainEqual(expect.objectContaining({ score: 21, name: expect.stringMatching(/^Participant /) }));
+    expect(JSON.stringify(entries)).not.toMatch(/p4-sensitive|Sensitive display name|p4-historical-identity|parentId/);
+  });
 
   it('rejects a historical monthly review without touching its wallet', async () => {
     const revision = 'a'.repeat(64);

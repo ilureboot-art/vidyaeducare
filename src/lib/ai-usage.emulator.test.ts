@@ -45,5 +45,23 @@ describe.skipIf(!enabled)('persisted AI usage enforcement', () => {
     const results = await Promise.allSettled([call('same_request_contention_1', 'ai_concurrent', 'doubt', generate), call('same_request_contention_1', 'ai_concurrent', 'doubt', generate)]);
     expect(results.some(r => r.status === 'fulfilled')).toBe(true); expect(generate).toHaveBeenCalledTimes(1);
     await expect(withAiUsage('doubt', { userDoubt: 'Changed' }, { token: 'ai_concurrent', requestId: 'same_request_contention_1' }, generate)).rejects.toThrow('changed');
+  }, 20000);
+  it('uses a separate paid Notes quota, replays cached output and denies excess reservations', async () => {
+    const token = 'ai_notes_rc2';
+    await db.doc(`users/${token}`).set({ status: 'Active' });
+    await db.doc(`aiAccess/${token}`).set({ notesGeneratorExpiresAt: '2099-01-01' });
+    const generate = vi.fn(async () => ({ title: 'Synthetic notes', sections: [] }));
+    const notes = (requestId: string) => withAiUsage('notes', { topic: 'Addition' }, { token, requestId }, generate);
+    for (const id of ['notes_quota_fixture_1', 'notes_quota_fixture_2']) {
+      await resetThrottle();
+      await notes(id);
+    }
+    await resetThrottle();
+    await expect(notes('notes_quota_fixture_3')).rejects.toThrow('fair-use');
+    await expect(notes('notes_quota_fixture_1')).resolves.toMatchObject({ title: 'Synthetic notes' });
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(await readAiUsage('notes', { token })).toMatchObject({ mode: 'PAID', remaining: 0 });
+    expect(await readAiUsage('doubt', { token })).toMatchObject({ mode: 'TRIAL', remaining: 5 });
   });
+
 });

@@ -15,11 +15,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDb } from "@/firebase";
-import { collection, getDocs, query, orderBy, limit, doc, getDoc } from "firebase/firestore";
+import { collection, getDocs, doc, getDoc } from "firebase/firestore";
 import UserLayout from "@/components/UserLayout";
 import { cn } from "@/lib/utils";
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
 type UserEntry = {
   id: string;
@@ -133,44 +131,9 @@ export default function LeaderboardPage() {
                 setSelectedTestId(testsList[0].id);
             }
 
-            // 2. Fetch leaderboard entries
-            const leaderboardRef = collection(db, "leaderboard");
-            const leaderboardSnap = await getDocs(leaderboardRef).catch(async (serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: leaderboardRef.path,
-                    operation: 'list',
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
-                throw serverError;
-            });
-
-            const parsedEntries: UserEntry[] = leaderboardSnap.docs.map(doc => {
-                const data = doc.data();
-                const parts = doc.id.split("-");
-                const studentId = data.studentId || parts[0] || "";
-                const testId = data.testId || parts[1] || "";
-                
-                // Fallback score and accuracy
-                const rawScore = data.score || 0;
-                const totalQuestions = data.totalQuestions || 30;
-                const accuracy = data.accuracy !== undefined ? data.accuracy : (rawScore / totalQuestions) * 100;
-
-                return {
-                    id: doc.id,
-                    studentId,
-                    testId,
-                    name: data.name || "Unknown Student",
-                    avatar: data.avatar || (data.name ? data.name.charAt(0) : "S"),
-                    score: rawScore,
-                    accuracy,
-                    totalQuestions,
-                    time: data.time || "00:00",
-                    createdAt: data.createdAt || data.date || new Date().toISOString(),
-                    accessType: data.accessType || 'LEGACY_REVIEW_REQUIRED',
-                    rankingEligible: data.rankingEligible === true,
-                    monthlyCashPrizeEligible: data.monthlyCashPrizeEligible === true,
-                };
-            });
+            const response = await fetch('/api/leaderboard/history');
+            if (!response.ok) throw new Error('Historical standings unavailable.');
+            const parsedEntries: UserEntry[] = (await response.json()).entries;
 
             setAllEntries(parsedEntries);
         } catch (error) {

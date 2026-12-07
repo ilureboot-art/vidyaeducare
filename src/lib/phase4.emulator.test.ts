@@ -3,7 +3,7 @@ import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { NextRequest } from 'next/server';
 const context = vi.hoisted(() => ({ db: null as Firestore | null, uid: 'p4-admin', allow: true }));
-vi.mock('@/firebase/admin-init', () => ({ get adminDb() { return context.db; } }));
+vi.mock('@/firebase/admin-init', () => ({ adminProjectId: "demo-vidya-phase4", get adminDb() { return context.db; } }));
 vi.mock('@/lib/server-auth', () => {
   class RequestAuthError extends Error { constructor(message: string, public status: number) { super(message); } }
   return { RequestAuthError, verifyRequester: async (_request: NextRequest, admin?: boolean) => {
@@ -11,6 +11,8 @@ vi.mock('@/lib/server-auth', () => {
     return { uid: context.uid };
   } };
 });
+import { POST as legacyMock } from '@/app/api/mock-test/route';
+import { POST as migrateLegacyKeys } from '@/app/api/admin/question-bank/legacy-key-migration/route';
 import { POST as quiz } from '@/app/api/quiz-clash/route';
 import { POST as expiry } from '@/app/api/admin/schedule/expiry-backfill/route';
 import { POST as utr } from '@/app/api/admin/payments/utr-migration/route';
@@ -61,6 +63,46 @@ describe.skipIf(!enabled)('phase 4 isolated release gates', () => {
     expect((await call({ action: 'start' })).status).toBe(403);
     context.uid = 'p4-admin';
   }, 20000);
+
+  it('rehearses private legacy keys and finalizes concurrent submissions once without awarding rank', async () => {
+    const fixture = { id: 'q1', text: { en: 'Fixture', mr: 'चाचणी' }, options: { en: ['A', 'B'], mr: ['अ', 'ब'] },
+      correctAnswer: { en: 'B', mr: 'ब' } };
+    await Promise.all([
+      db.doc('users/legacy-owner').set({ status: 'Active' }),
+      db.doc('students/legacy-student').set({ parentId: 'legacy-owner', name: 'Synthetic', academic: { board: 'SSC', standard: '4th' } }),
+      db.doc('testSets/legacy-set').set({ board: 'SSC', standard: '4th', subject: 'Science', questions: [fixture] }),
+      db.doc('testSets/legacy-invalid').set({ questions: [fixture, fixture] }),
+      db.doc('scheduledTests/legacy-schedule').set({ board: 'SSC', standard: '4th', dateTime: '2025-06-01T08:00:00Z',
+        duration: 15, subject: 'Science', testSetId: 'legacy-set', testSetName: 'Synthetic science' }),
+    ]);
+    const preview = await (await migrateLegacyKeys(request({ action: 'preview' }))).json();
+    expect(preview.proposed).toHaveLength(1);
+    expect(preview.conflicts).toMatchObject([{ sourceId: 'legacy-invalid' }]);
+    expect(JSON.stringify(preview)).not.toContain('correctAnswer');
+    const apply = () => migrateLegacyKeys(request({ action: 'apply', revision: preview.revision }));
+    expect((await apply()).status).toBe(403);
+    vi.stubEnv('ENABLE_V2_MIGRATIONS_EMULATOR', '1');
+    try {
+      expect((await (await apply()).json()).createdVersionIds).toHaveLength(1);
+      expect((await (await apply()).json()).replayed).toBe(true);
+    } finally { vi.unstubAllEnvs(); }
+
+    context.uid = 'legacy-owner';
+    const call = (body: object) => legacyMock(request({ studentId: 'legacy-student', testId: 'legacy-schedule', ...body }));
+    try {
+      const start = await (await call({ action: 'start' })).json();
+      expect(start.status).toBe('ACTIVE');
+      expect(start.questions[0]).not.toHaveProperty('correctAnswer');
+      expect((await call({ action: 'review' })).status).toBe(409);
+      const replies = await Promise.all([1, 2].map(() => call({ action: 'submit', revision: 0, answers: { q1: 0 }, score: 100 })));
+      for (const reply of replies) expect(await reply.json()).toMatchObject({ result: { rawScore: 0, rankingEligible: false, perTestCashPrizeEligible: false } });
+      expect((await db.doc('students/legacy-student').get()).get('stats.testsTaken')).toBe(1);
+      expect((await db.doc('leaderboard/legacy-student-legacy-schedule').get()).exists).toBe(false);
+      expect((await (await call({ action: 'review' })).json()).questions[0]).toMatchObject({ correctAnswer: fixture.correctAnswer });
+      context.uid = 'legacy-other';
+      expect((await call({ action: 'review' })).status).toBe(403);
+    } finally { context.uid = 'p4-admin'; }
+  }, 30000);
 
   it('detects missing expiry entries and keeps indexed backfills emulator-gated', async () => {
     const start = Date.now() - 900_010;

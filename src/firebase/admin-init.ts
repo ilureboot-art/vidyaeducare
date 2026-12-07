@@ -19,4 +19,5 @@ const adminDb: Firestore = getFirestore(adminApp, "vidyaeducaredatabase");
 const adminAuth: Auth = getAuth(adminApp);
 const adminStorage: Storage = getStorage(adminApp);
 
+export const adminProjectId = adminApp.options.projectId;
 export { adminDb, adminAuth, adminStorage };

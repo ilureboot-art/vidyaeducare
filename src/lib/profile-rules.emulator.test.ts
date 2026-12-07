@@ -57,6 +57,21 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     await expect(updateDoc(doc(owner, 'users/parent1'), { status: 'Active' })).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(setDoc(doc(other, 'wallets/parent2'), { balance: 0, coins: 0, reservedBalance: 500 })).rejects.toMatchObject({ code: 'permission-denied' });
   });
+  it('blocks legacy key reads and all client result and ranking writes', async () => {
+    const owner = client('parent1');
+    const master = client('cutover-master', 'admin@vidyaeducare.com');
+    for (const path of ['testSets/private', 'quizClashTournaments/private', 'legacyMockQuestionVersions/private', 'mockTestAttempts/private']) {
+      await adminDb.doc(path).set({ correctAnswer: 'fixture' });
+      await expect(getDoc(doc(owner, path))).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+    for (const path of ['legacyMockQuestionVersions/private', 'mockTestAttempts/private']) {
+      await expect(getDoc(doc(master, path))).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+    for (const path of ['testResults/forged', 'leaderboard/forged']) {
+      await expect(setDoc(doc(owner, path), { studentId: 'student1', score: 100 })).rejects.toMatchObject({ code: 'permission-denied' });
+    }
+    await expect(updateDoc(doc(owner, 'testResults/legacy-private'), { score: 100 })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
   it('allows boolean autoRenew only, denies subscription and commission forgery', async () => {
     const db = client('parent1');
     await updateDoc(doc(db, 'referbolt/parent1'), { autoRenew: true });

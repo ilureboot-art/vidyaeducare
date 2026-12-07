@@ -97,21 +97,6 @@ function ProfilePageContent() {
             try {
                 const mapping: Record<string, Set<string>> = {};
                 
-                // Query test sets
-                const testSetsCol = collection(db, "testSets");
-                const testSetsSnap = await getDocs(testSetsCol).catch(() => null);
-                if (testSetsSnap) {
-                    testSetsSnap.docs.forEach(docSnap => {
-                        const data = docSnap.data();
-                        if (data.standard && data.subject) {
-                            if (!mapping[data.standard]) {
-                                mapping[data.standard] = new Set();
-                            }
-                            mapping[data.standard].add(data.subject);
-                        }
-                    });
-                }
-
                 // Query scheduled tests
                 const scheduledCol = collection(db, "scheduledTests");
                 const scheduledSnap = await getDocs(scheduledCol).catch(() => null);
@@ -409,16 +394,7 @@ function ProfilePageContent() {
             return;
         }
 
-        const now = new Date();
-        const testDate = new Date(test.dateTime);
-        const duration = test.duration || 30;
-        const expiryDate = addMinutes(testDate, duration);
-        
-        // Upcoming tests cannot be attempted early. Paid students enter the
-        // competitive leaderboard only when they submit inside the live window.
-        const isLive = isAfter(now, testDate) && isBefore(now, expiryDate);
-        
-        router.push(`/mock-test?studentId=${selectedStudentForTest.id}&testId=${test.id}&isLive=${isLive}`);
+        router.push(`/mock-test?studentId=${encodeURIComponent(selectedStudentForTest.id)}&testId=${encodeURIComponent(test.id)}`);
     }
 
   if (isLoading) {

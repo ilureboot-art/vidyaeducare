@@ -23,3 +23,9 @@ Keep production financial settlement disabled until release authorization.
 Use pinned, checkpointed roster freezes for new monthly requirements. Verify
 the final header and page chain before ranking. See
 `docs/vidya-educare-release-candidate.md` for release flags and measured limits.
+
+Treat the legacy standings and score records as historical evidence. All new
+legacy scoring goes through the authenticated attempt API and remains
+noncompetitive. Keep the private-key and server-only scoring rules in place
+during rollback. Use the demo-only migration and acceptance procedures in
+`docs/vidya-educare-security-cutover-rc1.md`.

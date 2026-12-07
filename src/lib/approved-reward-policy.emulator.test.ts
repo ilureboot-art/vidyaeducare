@@ -2,9 +2,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initializeApp, deleteApp } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import { NextRequest } from 'next/server';
-import { academicSlotDates, scheduleSlots, APPROVED_REWARD_POLICY } from './academic-policy-v2';
-import { approveEvent, rewardDigest } from './assessment-competition-v2';
-import { approvedMonthlyRanking, freezeMonthlyRequirements } from './monthly-participation-v2';
+import { academicSlotDates, scheduleSlots, APPROVED_REWARD_POLICY, ACADEMIC_MEDIA } from './academic-policy-v2';
+import { approveEvent, competitionEntryId, rewardDigest } from './assessment-competition-v2';
+import { approvedMonthlyRanking, freezeMonthlyRequirements, startRosterFreeze, stepRosterFreeze } from './monthly-participation-v2';
+import { previewTestSettlement, settleTestRewards } from './assessment-settlement-v2';
 import { settleMonthlyReview } from './monthly-settlement-v2';
 
 const context = vi.hoisted(() => ({ db: null as Firestore | null, uid: 'policy-owner-a' }));
@@ -115,4 +116,109 @@ describe.skipIf(!enabled)('approved rewards in named Firestore', () => {
     await db.doc('students/live').update({ 'academic.medium': 'ENGLISH' });
     expect((await open(english[0])).status).toBe(409);
   }, 30000);
+  const paidCohorts = process.env.RUN_PAID_COHORT_LOAD === '1' ? [200, 1000, 5000, 10000] : [];
+  for (const [index, count] of paidCohorts.entries()) {
+    if (process.env.PAID_COHORT_SIZE && Number(process.env.PAID_COHORT_SIZE) !== count) continue;
+    it(`freezes and ranks ${count} synthetic paid students across equivalent variants`, async () => {
+      const standard = index + 6;
+      const approvalClock = Date.parse('2024-05-20T00:00:00Z');
+      const subjects = [`science-load-${standard}`, `maths-load-${standard}`];
+      const workloads = Object.fromEntries(ACADEMIC_MEDIA.map(medium => [medium, [] as { testId: string; eventId: string; startsAt: string; approvalRevision: string }[]]));
+      for (const subject of subjects) {
+        const plans = await Promise.all(ACADEMIC_MEDIA.map(medium => addPlan(medium, standard, subject)));
+        for (let i = 0; i < 2; i++) {
+          const variants = plans.map(plan => plan[i]);
+          const { eventId } = await approveEvent(db, 'fixture-admin', variants,
+            'Synthetic equivalence for isolated load measurement only.', approvalClock);
+          const approvalRevision = rewardDigest((await db.doc(`assessmentCompetitionEventsV2/${eventId}`).get()).data());
+          ACADEMIC_MEDIA.forEach((medium, variant) => workloads[medium].push({ testId: variants[variant], eventId, startsAt: slots[i].startsAt, approvalRevision }));
+        }
+      }
+      const seedStart = performance.now();
+      const writer = db.bulkWriter();
+      let writes = 0;
+      let retries = 0;
+      let writeFailures = 0;
+      writer.onWriteError(error => {
+        if (error.failedAttempts < 3 && [4, 8, 10, 14].includes(error.code)) { retries++; return true; }
+        return false;
+      });
+      const seed = (path: string, data: Record<string, unknown>) => {
+        writes++;
+        void writer.create(db.doc(path), data).catch(() => { writeFailures++; });
+      };
+      for (let i = 0; i < count; i++) {
+        const studentId = `load-${standard}-${i}`, parentId = `owner-${studentId}`, purchaseId = `paid-${studentId}`;
+        const medium = ACADEMIC_MEDIA[i % ACADEMIC_MEDIA.length];
+        const startsAt = '2024-04-01T00:00:00.000Z';
+        seed(`students/${studentId}`, { parentId, academic: { board: 'SSC', standard: `${standard}th`, medium }, createdAt: startsAt });
+        seed(`users/${parentId}`, { status: 'Active' });
+        seed(`wallets/${parentId}`, { balance: 100, reservedBalance: 0 });
+        seed(`transactions/${purchaseId}`, { user: parentId, type: 'Purchase', status: 'Completed', amount: -500, finalPrice: 500 });
+        seed(`studentEntitlements/${studentId}`, { parentId, productId: 'fixture', purchaseTransactionId: purchaseId, status: 'ACTIVE',
+          accessType: 'PAID_SUBSCRIPTION', startsAt, expiresAt: '2099-01-01T00:00:00.000Z' });
+        for (const test of workloads[medium]) {
+          const durationMs = 300000 + i;
+          const row = { studentId, parentId, medium, testId: test.testId, access: 'PAID', verifiedPaid: true, rankingEligible: true,
+            score: Math.max(20, 25 - i), max: 25, durationMs, rewardPolicy: APPROVED_REWARD_POLICY, accessPolicyVersion: 0,
+            competitionId: test.eventId, scheduledAt: test.startsAt };
+          seed(`academicResultsV2/${rewardDigest([studentId, test.testId])}`, row);
+          seed(`assessmentCompetitionEntriesV2/${competitionEntryId(test.eventId, studentId)}`, {
+            studentId, parentId, medium, testId: test.testId, eventId: test.eventId, approvalRevision: test.approvalRevision,
+          });
+          seed(`academicAttemptsV2/${rewardDigest([studentId, test.testId])}`, {
+            studentId, parentId, medium, testId: test.testId, competitionId: test.eventId, result: row,
+            policy: { access: 'PAID', verifiedPaid: true }, choices: Array.from({ length: 25 }, (_, choice) => choice < row.score ? 0 : 1),
+            startedAt: Date.parse(test.startsAt), deadline: Date.parse(test.startsAt) + 900000,
+            submittedAt: Date.parse(test.startsAt) + durationMs, status: 'SUBMITTED',
+          });
+        }
+        if ((i + 1) % 250 === 0) await writer.flush();
+      }
+      await writer.close();
+      expect(writeFailures).toBe(0);
+      const seedMs = performance.now() - seedStart;
+      const freezeStart = performance.now();
+      const pageLatencies: number[] = [];
+      let job = await startRosterFreeze(db, '2024-06', standard, 'fixture-admin', approvalClock, 200);
+      while (job.status !== 'COMPLETE') {
+        const tick = performance.now();
+        job = await stepRosterFreeze(db, '2024-06', standard, approvalClock);
+        pageLatencies.push(performance.now() - tick);
+      }
+      const freezeMs = performance.now() - freezeStart;
+      expect(job.scanned).toBe(count);
+      const rankingStart = performance.now();
+      const ranking = await db.runTransaction(tx => approvedMonthlyRanking(db, tx, '2024-06', undefined, standard), { readOnly: true });
+      const rankingMs = performance.now() - rankingStart;
+      expect(ranking.standards[0].blockers).toEqual([]);
+      expect(ranking.standards[0].participants).toHaveLength(count);
+      expect(ranking.standards[0].leadingCandidates[0]?.studentId).toBe(`load-${standard}-0`);
+      const firstTest = workloads[ACADEMIC_MEDIA[0]][0].testId;
+      const previewStart = performance.now();
+      const preview = await previewTestSettlement(db, firstTest);
+      const combinedRankingMs = performance.now() - previewStart;
+      expect(preview.scanned).toBe(count);
+      expect(preview.blockers).toEqual([]);
+      expect(preview.winners.reduce((sum, winner) => sum + winner.amountPaise, 0)).toBe(75_000);
+      const settleStart = performance.now();
+      await settleTestRewards(db, firstTest, 'fixture-finance', preview.revision!);
+      const perTestSettleMs = performance.now() - settleStart;
+      const monthlyStart = performance.now();
+      const fullReview = await db.runTransaction(tx => approvedMonthlyRanking(db, tx, '2024-06'), { readOnly: true });
+      await db.doc(`assessmentMonthlyReviewsV2/2024-06_${fullReview.revision}`).create({
+        ...fullReview, standards: fullReview.standards.map(({ participants, rankings, ...group }) => group), state: 'REVIEW_ONLY',
+      });
+      await settleMonthlyReview(db, '2024-06', standard, fullReview.revision, 'fixture-finance');
+      const monthlySettleMs = performance.now() - monthlyStart;
+      const sorted = pageLatencies.sort((a, b) => a - b);
+      const latency = (pct: number) => Math.round(sorted[Math.ceil(sorted.length * pct) - 1]);
+      console.log('PAID_COHORT_BENCH', JSON.stringify({ count, fixtureWrites: writes, fixtureRetries: retries, fixtureFailures: writeFailures,
+        attempts: count * 4, results: count * 4, competitionEntries: count * 4, combinedRankingMs: Math.round(combinedRankingMs),
+        perTestSettleMs: Math.round(perTestSettleMs), monthlySettleMs: Math.round(monthlySettleMs), seedMs: Math.round(seedMs), freezeMs: Math.round(freezeMs), rankingMs: Math.round(rankingMs),
+        freezeStudentsPerSecond: Math.round(count * 1000 / freezeMs), rankingStudentsPerSecond: Math.round(count * 1000 / rankingMs),
+        p50PageMs: latency(.5), p95PageMs: latency(.95), p99PageMs: latency(.99), rssMiBAtCompletion: Math.round(process.memoryUsage().rss / 1048576) }));
+    }, 900000);
+  }
+
 });

@@ -13,83 +13,56 @@ import { cn } from "@/lib/utils";
 import UserLayout from "@/components/UserLayout";
 import { PromotionShare } from "@/components/PromotionShare";
 
-const TRIAL_QUESTIONS = [
-    {
-        id: "trial-1",
-        text: { mr: "पृथ्वीचा एकमेव नैसर्गिक उपग्रह कोणता आहे?", en: "Which is the only natural satellite of Earth?" },
-        options: {
-            mr: ["मंगळ", "शुक्र", "चंद्र", "गुरु"],
-            en: ["Mars", "Venus", "Moon", "Jupiter"]
-        },
-        correctAnswer: { mr: "चंद्र", en: "Moon" }
-    },
-    {
-        id: "trial-2",
-        text: { mr: "भारताचे पहिले पंतप्रधान कोण होते?", en: "Who was the first Prime Minister of India?" },
-        options: {
-            mr: ["महात्मा गांधी", "जवाहरलाल नेहरू", "सरदार पटेल", "बी.आर. आंबेडकर"],
-            en: ["Mahatma Gandhi", "Jawaharlal Nehru", "Sardar Patel", "B.R. Ambedkar"]
-        },
-        correctAnswer: { mr: "जवाहरलाल नेहरू", en: "Jawaharlal Nehru" }
-    },
-    {
-        id: "trial-3",
-        text: { mr: "पाण्याचे रासायनिक सूत्र काय आहे?", en: "What is the chemical formula for water?" },
-        options: {
-            mr: ["CO2", "H2O", "O2", "NaCl"],
-            en: ["CO2", "H2O", "O2", "NaCl"]
-        },
-        correctAnswer: { mr: "H2O", en: "H2O" }
-    },
-    {
-        id: "trial-4",
-        text: { mr: "महाराष्ट्र राज्याची राजधानी कोणती आहे?", en: "What is the capital city of Maharashtra?" },
-        options: {
-            mr: ["पुणे", "नागपूर", "नाशिक", "मुंबई"],
-            en: ["Pune", "Nagpur", "Nashik", "Mumbai"]
-        },
-        correctAnswer: { mr: "मुंबई", en: "Mumbai" }
-    },
-    {
-        id: "trial-5",
-        text: { mr: "कोणता वायू जळण्यासाठी मदत करतो?", en: "Which gas is required for burning?" },
-        options: {
-            mr: ["नत्र", "प्राणवायू (ऑक्सिजन)", "कार्बन डायऑक्साइड", "हायड्रोजन"],
-            en: ["Nitrogen", "Oxygen", "Carbon Dioxide", "Hydrogen"]
-        },
-        correctAnswer: { mr: "प्राणवायू (ऑक्सिजन)", en: "Oxygen" }
-    }
-];
+import type { PublicQuestion } from '@/lib/server-test-engine';
 
 export default function TrialMockTestPage() {
     const [testState, setTestState] = useState<"in_progress" | "completed">("in_progress");
+    const [questions, setQuestions] = useState<PublicQuestion[]>([]);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState('');
+    useEffect(() => {
+        fetch('/api/mock-test/trial').then(async response => {
+            if (!response.ok) throw new Error();
+            setQuestions((await response.json()).questions);
+        }).catch(() => setError('Unable to load the trial. Refresh to retry.'));
+    }, []);
     const [currentIdx, setCurrentIdx] = useState(0);
     const [answers, setAnswers] = useState<Record<string, string>>({});
     const [score, setScore] = useState(0);
     const [timeLeft, setTimeLeft] = useState(300); // 5 minutes
 
     useEffect(() => {
-        if (testState !== "in_progress") return;
+        if (testState !== "in_progress" || !questions.length) return;
         if (timeLeft <= 0) {
-            handleSubmit();
+            if (!error) void handleSubmit();
             return;
         }
         const timer = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
         return () => clearInterval(timer);
-    }, [testState, timeLeft]);
+    }, [testState, timeLeft, questions.length]);
 
     const handleAnswer = (val: string) => {
-        setAnswers(prev => ({ ...prev, [TRIAL_QUESTIONS[currentIdx].id]: val }));
+        setAnswers(prev => ({ ...prev, [questions[currentIdx].id]: val }));
     };
 
-    const handleSubmit = () => {
-        let correct = 0;
-        TRIAL_QUESTIONS.forEach(q => {
-            if (answers[q.id] === q.correctAnswer.mr) correct++;
-        });
-        setScore(correct);
-        setTestState("completed");
+    const handleSubmit = async () => {
+        if (submitting) return;
+        setSubmitting(true);
+        setError('');
+        try {
+            const selections = Object.fromEntries(questions.flatMap(q => answers[q.id] === undefined ? [] : [[q.id, q.options.mr.indexOf(answers[q.id])]]));
+            const response = await fetch('/api/mock-test/trial', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(selections) });
+            if (!response.ok) throw new Error();
+            setScore((await response.json()).rawScore);
+            setTestState('completed');
+        } catch {
+            setError('Unable to score the trial. Submit again to retry.');
+        } finally {
+            setSubmitting(false);
+        }
     };
+
+    if (!questions.length) return <UserLayout><p role="status">{error || 'Loading trial questions…'}</p></UserLayout>;
 
     if (testState === "completed") {
         return (
@@ -122,8 +95,8 @@ export default function TrialMockTestPage() {
         );
     }
 
-    const currentQ = TRIAL_QUESTIONS[currentIdx];
-    const progress = ((currentIdx + 1) / TRIAL_QUESTIONS.length) * 100;
+    const currentQ = questions[currentIdx];
+    const progress = ((currentIdx + 1) / questions.length) * 100;
     const mins = Math.floor(timeLeft / 60);
     const secs = timeLeft % 60;
 
@@ -146,6 +119,7 @@ export default function TrialMockTestPage() {
                   imagePath="/promotions/mockarena.webp"
                 />
 
+                {error && <p role="alert">{error}</p>}
                 <Progress value={progress} className="h-3" />
 
                 <Card className="shadow-xl">
@@ -182,8 +156,8 @@ export default function TrialMockTestPage() {
                         >
                             Previous
                         </Button>
-                        {currentIdx === TRIAL_QUESTIONS.length - 1 ? (
-                            <Button onClick={handleSubmit} className="bg-accent hover:bg-accent/90 px-12 font-black">SUBMIT TEST</Button>
+                        {currentIdx === questions.length - 1 ? (
+                            <Button onClick={handleSubmit} disabled={submitting} className="bg-accent hover:bg-accent/90 px-12 font-black">SUBMIT TEST</Button>
                         ) : (
                             <Button onClick={() => setCurrentIdx(prev => prev + 1)} className="px-12 font-black">NEXT</Button>
                         )}

@@ -4,18 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 const rules = readFileSync(resolve(process.cwd(), 'firestore.rules'), 'utf8');
 
-describe('MockArena paid-only ranking safeguards', () => {
-  it('requires a paid student for leaderboard creation', () => {
-    expect(rules).toContain('function isPaidStudent(studentId)');
-    expect(rules).toContain('isPaidStudent(request.resource.data.studentId)');
-  });
-
-  it('requires immutable eligibility markers for leaderboard creation', () => {
-    expect(rules).toContain("request.resource.data.accessType == 'PAID_SUBSCRIPTION'");
-    expect(rules).toContain("request.resource.data.testWindowStatus == 'LIVE'");
-    expect(rules).toContain('request.resource.data.rankingEligible == true');
-    expect(rules).toContain('request.resource.data.perTestCashPrizeEligible == true');
-    expect(rules).toContain('request.resource.data.monthlyCashPrizeEligible == true');
+describe('Legacy MockArena score integrity', () => {
+  it.each(['testResults', 'leaderboard'])('denies all client writes to %s', collection => {
+    const block = rules.split(`match /${collection}/{id} {`)[1].split('    }')[0];
+    expect(block.match(/allow (?:write|create|update|delete)[^;]*;/g)).toEqual(['allow write: if false;']);
   });
 });
-

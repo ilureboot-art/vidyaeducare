@@ -10,7 +10,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth, useDb } from "@/firebase";
-import { collection, query, where, getDocs, doc, updateDoc, arrayUnion, runTransaction, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, getDocs } from "firebase/firestore";
 import type { QuizClashTournament } from "@/lib/quiz-clash-data";
 import type { StudentProfile } from "@/lib/student-data";
 import { Badge } from "@/components/ui/badge";
@@ -34,20 +34,10 @@ function QuizClashPageContent() {
   useEffect(() => {
     if (!db) return;
     const fetchTournaments = async () => {
-        const tourneyCol = collection(db, "quizClashTournaments");
-        const q = query(tourneyCol, where("status", "==", "scheduled"));
-
         try {
-            const querySnapshot = await getDocs(q).catch(async (serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: tourneyCol.path,
-                    operation: 'list',
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
-                throw serverError;
-            });
-            const tournamentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuizClashTournament));
-            setTournaments(tournamentList);
+            const response = await fetch('/api/quiz-clash/catalog');
+            if (!response.ok) throw new Error('Unable to load tournaments.');
+            setTournaments((await response.json()).tournaments);
         } catch (error) {
             console.warn("Quiz Clash fetch error handled.");
             setTournaments([]);

@@ -4,6 +4,7 @@ import { adminDb } from "@/firebase/admin-init";
 import {
   calculateAchievement,
   calculateSaleCommission,
+  commissionSaleShare,
   commissionRateForAchievement,
   getTrainingPeriod,
   IbaRemunerationPolicy,
@@ -489,61 +490,74 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, payoutId });
     }
     if (body.action === "UPDATE_SALE_STATUS") {
-      if (!body.saleId || !["CANCELLED", "REFUNDED"].includes(body.status))
-        return NextResponse.json(
-          { error: "Invalid sale status update." },
-          { status: 400 },
-        );
+      if (typeof body.saleId !== "string" || !body.saleId || body.saleId.includes("/") ||
+          !["CANCELLED", "REFUNDED"].includes(body.status)) {
+        return NextResponse.json({ error: "Invalid sale status update." }, { status: 400 });
+      }
+      // This action only supports a whole-sale status change.
+      if (["amount", "refundAmount", "refundAmountPaise", "partial"].some((field) => field in body)) {
+        return NextResponse.json({ error: "Partial refunds require finance review." }, { status: 422 });
+      }
       const ref = adminDb.collection("ibaSales").doc(body.saleId);
-      const current = await ref.get();
-      if (!current.exists)
-        return NextResponse.json({ error: "Sale not found." }, { status: 404 });
-      const linkedPayouts = await adminDb
-        .collection("ibaPayouts")
-        .where("saleIds", "array-contains", body.saleId)
-        .get();
-      const paidPayout = linkedPayouts.docs.find(
-        (doc) => doc.data().status === "PAID",
-      );
-      const batch = adminDb.batch();
-      batch.update(ref, {
-        status: body.status,
-        eligible: false,
-        ineligibilityReason: body.status,
-        updatedBy: admin.uid,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-      linkedPayouts.docs
-        .filter((doc) => doc.data().status !== "PAID")
-        .forEach((doc) =>
-          batch.update(doc.ref, {
+      const history = adminDb.collection("ibaPayoutHistory");
+      const adjustmentRef = history.doc(`sale-reversal-${ref.id}`);
+      const payouts = adminDb.collection("ibaPayouts").where("saleIds", "array-contains", ref.id);
+      const outcome = await adminDb.runTransaction(async (transaction) => {
+        const current = await transaction.get(ref);
+        if (!current.exists) return { status: 404, error: "Sale not found." };
+        const sale = current.data()!;
+        const adjustment = await transaction.get(adjustmentRef);
+        if (sale.status === body.status) {
+          return { status: 200, adjustmentRequired: adjustment.exists, replayed: true };
+        }
+        if (sale.status !== "COMPLETED" || adjustment.exists) {
+          return { status: 409, error: "Sale has already been changed. Finance review is required." };
+        }
+        const [linked, previousHistory] = await Promise.all([
+          transaction.get(payouts),
+          transaction.get(history.where("saleId", "==", ref.id)),
+        ]);
+        if (previousHistory.docs.some((entry) => entry.get("recordType") === "ADJUSTMENT_REQUIRED")) {
+          return { status: 409, error: "An existing adjustment requires finance review." };
+        }
+        const paid = linked.docs.filter((doc) => doc.get("status") === "PAID");
+        if (paid.length > 1) {
+          return { status: 409, error: "Multiple settled payouts require finance review." };
+        }
+        transaction.update(ref, {
+          status: body.status,
+          eligible: false,
+          ineligibilityReason: body.status,
+          updatedBy: admin.uid,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        for (const payout of linked.docs) {
+          if (payout.get("status") === "PAID") continue;
+          transaction.update(payout.ref, {
             status: "ON_HOLD",
-            remarks: `Sale ${body.saleId} was ${String(body.status).toLowerCase()}; recalculate payout.`,
+            remarks: "A linked sale was reversed. Recalculate this payout.",
             updatedBy: admin.uid,
             updatedAt: FieldValue.serverTimestamp(),
-          }),
-        );
-      if (paidPayout) {
-        const payout = paidPayout.data();
-        const sale = current.data()!;
-        const amount = -calculateSaleCommission(sale, Number(payout.commissionPercentage ?? 0));
-        batch.create(adminDb.collection("ibaPayoutHistory").doc(), {
-          ibaUid: sale.ibaUid,
-          payoutId: paidPayout.id,
-          saleId: body.saleId,
-          recordType: "ADJUSTMENT_REQUIRED",
-          reason: body.status,
-          adjustmentAmount: amount,
-          status: "PENDING_REVIEW",
-          changedBy: admin.uid,
-          changedAt: FieldValue.serverTimestamp(),
-        });
-      }
-      await batch.commit();
-      return NextResponse.json({
-        success: true,
-        adjustmentRequired: Boolean(paidPayout),
+          });
+        }
+        if (paid.length === 1) {
+          const payout = paid[0];
+          transaction.create(adjustmentRef, {
+            ibaUid: sale.ibaUid,
+            payoutId: payout.id,
+            saleId: ref.id,
+            recordType: "ADJUSTMENT_REQUIRED",
+            reason: body.status,
+            adjustmentAmount: -calculateSaleCommission(sale, Number(payout.get("commissionPercentage") ?? 0)),
+            status: "PENDING_REVIEW",
+            changedBy: admin.uid,
+            changedAt: FieldValue.serverTimestamp(),
+          });
+        }
+        return { status: 200, adjustmentRequired: paid.length === 1, replayed: false };
       });
+      const { status, ...result } = outcome;
+      return NextResponse.json({ ...result, success: status === 200 }, { status });
     }
     if (body.action === "UPDATE_PAYOUT") {
       if (
@@ -557,97 +571,93 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       const ref = adminDb.collection("ibaPayouts").doc(body.payoutId);
-      const current = await ref.get();
-      if (!current.exists)
-        return NextResponse.json(
-          { error: "Payout not found." },
-          { status: 404 },
-        );
-      if (current.data()?.status === "PAID")
-        return NextResponse.json(
-          {
-            error:
-              "A paid payout is immutable. Create an audited adjustment instead.",
-          },
-          { status: 409 },
-        );
-      if (
-        body.status === "PAID" &&
-        (!body.paymentReference || !body.payoutDate)
-      )
-        return NextResponse.json(
-          { error: "Payment reference and payout date are required." },
-          { status: 400 },
-        );
-      const batch = adminDb.batch();
-      batch.update(ref, {
-        status: body.status,
-        paymentReference: String(body.paymentReference || ""),
-        payoutDate: body.payoutDate
-          ? Timestamp.fromDate(new Date(body.payoutDate))
-          : null,
-        remarks: String(body.remarks || ""),
-        updatedBy: admin.uid,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
-      if (body.status === "PAID") {
-        for (const commissionId of current.data()?.matrimonialCommissionIds ||
-          []) {
-          batch.update(
-            adminDb.collection("ibaMatrimonialCommissions").doc(commissionId),
-            {
-              status: "PAID",
-              payoutReference: ref.id,
-              paidAt: FieldValue.serverTimestamp(),
-              updatedAt: FieldValue.serverTimestamp(),
-            },
-          );
-        }
+      const paidAt = new Date(body.payoutDate ?? "");
+      if (body.status === "PAID" && (!body.paymentReference || !Number.isFinite(paidAt.getTime()))) {
+        return NextResponse.json({ error: "Payment reference and a valid payout date are required." }, { status: 400 });
       }
-      if (body.status === "REJECTED") {
-        for (const commissionId of current.data()?.matrimonialCommissionIds ||
-          []) {
-          batch.update(
-            adminDb.collection("ibaMatrimonialCommissions").doc(commissionId),
-            {
-              payoutReference: FieldValue.delete(),
-              updatedAt: FieldValue.serverTimestamp(),
-            },
-          );
+      const result = await adminDb.runTransaction(async (transaction) => {
+        const current = await transaction.get(ref);
+        if (!current.exists) return { status: 404, error: "Payout not found." };
+        if (current.get("status") === "PAID") return { status: 409, error: "A paid payout is immutable." };
+        if (["APPROVED", "PAID"].includes(body.status)) {
+          const saleIds: string[] = current.get("saleIds") ?? [];
+          const sales = await Promise.all(saleIds.map((id) => transaction.get(adminDb.collection("ibaSales").doc(id))));
+          if (sales.some((sale) => sale.get("status") !== "COMPLETED" || sale.get("eligible") !== true)) {
+            return { status: 409, error: "A linked sale has changed. Recalculate this payout before approval." };
+          }
         }
-      }
-      batch.create(adminDb.collection("ibaPayoutHistory").doc(), {
-        ibaUid: current.data()?.ibaUid,
-        payoutId: ref.id,
-        recordType: "PAYOUT",
-        previousStatus: current.data()?.status,
-        newStatus: body.status,
-        paymentReference: String(body.paymentReference || ""),
-        remarks: String(body.remarks || ""),
-        changedBy: admin.uid,
-        changedAt: FieldValue.serverTimestamp(),
+        transaction.update(ref, {
+          status: body.status,
+          paymentReference: String(body.paymentReference || ""),
+          payoutDate: body.status === "PAID"
+            ? Timestamp.fromDate(paidAt)
+            : null,
+          remarks: String(body.remarks || ""),
+          updatedBy: admin.uid,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        if (body.status === "PAID") {
+          for (const commissionId of current.data()?.matrimonialCommissionIds ||
+            []) {
+            transaction.update(
+              adminDb.collection("ibaMatrimonialCommissions").doc(commissionId),
+              {
+                status: "PAID",
+                payoutReference: ref.id,
+                paidAt: FieldValue.serverTimestamp(),
+                updatedAt: FieldValue.serverTimestamp(),
+              },
+            );
+          }
+        }
+        if (body.status === "REJECTED") {
+          for (const commissionId of current.data()?.matrimonialCommissionIds ||
+            []) {
+            transaction.update(
+              adminDb.collection("ibaMatrimonialCommissions").doc(commissionId),
+              {
+                payoutReference: FieldValue.delete(),
+                updatedAt: FieldValue.serverTimestamp(),
+              },
+            );
+          }
+        }
+        transaction.create(adminDb.collection("ibaPayoutHistory").doc(), {
+          ibaUid: current.data()?.ibaUid,
+          payoutId: ref.id,
+          recordType: "PAYOUT",
+          previousStatus: current.data()?.status,
+          newStatus: body.status,
+          paymentReference: String(body.paymentReference || ""),
+          remarks: String(body.remarks || ""),
+          changedBy: admin.uid,
+          changedAt: FieldValue.serverTimestamp(),
+        });
+        const payoutMessages: Record<string, string> = {
+          PENDING_REVIEW: "Your IBA payout is pending management review.",
+          APPROVED: "Your IBA payout has been approved.",
+          PAID: "Your IBA payout has been marked as paid. Open Earnings to view the payment details.",
+          ON_HOLD: "Your IBA payout has been placed on hold for review.",
+          REJECTED: "Your IBA payout was rejected after management review.",
+        };
+        transaction.create(adminDb.collection("notifications").doc(), {
+          userId: current.data()?.ibaUid,
+          type: "iba_payout_updated",
+          message: payoutMessages[body.status],
+          status: "unread",
+          priority: ["ON_HOLD", "REJECTED"].includes(body.status) ? "high" : "normal",
+          actionUrl: "/iba/earnings",
+          entityType: "ibaPayout",
+          entityId: ref.id,
+          createdBy: admin.uid,
+          timestamp: FieldValue.serverTimestamp(),
+        });
+        return { status: 200 };
       });
-      const payoutMessages: Record<string, string> = {
-        PENDING_REVIEW: "Your IBA payout is pending management review.",
-        APPROVED: "Your IBA payout has been approved.",
-        PAID: "Your IBA payout has been marked as paid. Open Earnings to view the payment details.",
-        ON_HOLD: "Your IBA payout has been placed on hold for review.",
-        REJECTED: "Your IBA payout was rejected after management review.",
-      };
-      batch.create(adminDb.collection("notifications").doc(), {
-        userId: current.data()?.ibaUid,
-        type: "iba_payout_updated",
-        message: payoutMessages[body.status],
-        status: "unread",
-        priority: ["ON_HOLD", "REJECTED"].includes(body.status) ? "high" : "normal",
-        actionUrl: "/iba/earnings",
-        entityType: "ibaPayout",
-        entityId: ref.id,
-        createdBy: admin.uid,
-        timestamp: FieldValue.serverTimestamp(),
-      });
-      await batch.commit();
-      return NextResponse.json({ success: true });
+      return NextResponse.json(
+        result.status === 200 ? { success: true } : { error: result.error },
+        { status: result.status },
+      );
     }
     return NextResponse.json(
       { error: "Unknown management action." },

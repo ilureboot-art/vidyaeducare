@@ -18,10 +18,12 @@ import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
+import { saveIbaCommission } from "@/lib/save-iba-commission";
+
 export default function AdminStoreSettingsPage() {
   const { toast } = useToast();
   const db = useDb();
-  const { isResolved, isAdmin } = useAuth();
+  const { isResolved, isAdmin, user } = useAuth();
   
   const [storeConfig, setStoreConfig] = useState<StoreConfig | null>(null);
   const [academicConfig, setAcademicConfig] = useState<AcademicConfig | null>(null);
@@ -158,19 +160,19 @@ export default function AdminStoreSettingsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!storeConfig || !academicConfig || !db || isSaving) return;
+    if (!storeConfig || !academicConfig || !db || !user || isSaving) return;
     
     setIsSaving(true);
     const storeRef = doc(db, "configs", "store");
     const academicRef = doc(db, "configs", "academic");
 
     try {
-        await setDoc(storeRef, storeConfig).catch(async (e) => {
-            errorEmitter.emit('permission-error', new FirestorePermissionError({
-                path: storeRef.path,
-                operation: 'update',
-                requestResourceData: storeConfig
-            }));
+        const { ibaCommissionRate, freeIbaCommissionRate, ibaPrimarySplitPercentage, ...otherSettings } = storeConfig;
+        await setDoc(storeRef, otherSettings, { merge: true });
+        await saveIbaCommission(await user.getIdToken(), {
+            paidRate: ibaCommissionRate ?? 10,
+            freeRate: freeIbaCommissionRate ?? 5,
+            primaryShare: ibaPrimarySplitPercentage ?? 50,
         });
 
         await setDoc(academicRef, academicConfig).catch(async (e) => {
@@ -183,7 +185,7 @@ export default function AdminStoreSettingsPage() {
 
         toast({ title: "Configurations Saved!", description: "System settings have been updated successfully." });
     } catch (err) {
-        console.error("Save error:", err);
+        toast({ title: "Configuration save failed", description: String(err), variant: "destructive" });
     } finally {
         setIsSaving(false);
     }

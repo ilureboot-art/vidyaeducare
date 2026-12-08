@@ -83,7 +83,8 @@ describe('commission defaults and overrides', () => {
 
   it('respects captured rates and zero overrides while preserving historical defaults', () => {
     expect(calculateSaleCommission({ baseAmount: 100, rateOverride: 20, splitFactor: 0.75 }, 10)).toBe(15);
-    expect(calculateSaleCommission({ baseAmount: 100, splitFactor: 0 }, 10)).toBe(0);
+    expect(calculateSaleCommission({ baseAmount: 100, splitFactor: 0 }, 10)).toBe(10);
+    expect(calculateSaleCommission({ baseAmount: 100, splitFactor: 0, rateOverride: null }, 10)).toBe(0);
     expect(calculateSaleCommission({ baseAmount: 100, rateOverride: 0 }, 10)).toBe(0);
     expect(calculateSaleCommission({ baseAmount: 100, splitFactor: 0.5 }, 10)).toBe(5);
   });

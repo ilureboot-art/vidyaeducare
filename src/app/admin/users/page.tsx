@@ -1,6 +1,7 @@
 
 "use client";
 
+import { saveIbaCommission } from "@/lib/save-iba-commission";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Table,
@@ -22,7 +23,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
 import { format } from 'date-fns';
 import { useDb, useAuth } from "@/firebase";
-import { collection, doc, updateDoc, getDocs, getDoc, query, where, orderBy, limit, onSnapshot, deleteField, addDoc } from "firebase/firestore";
+import { collection, doc, updateDoc, getDocs, getDoc, query, where, orderBy, limit, onSnapshot } from "firebase/firestore";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import type { StudentProfile } from "@/lib/student-data";
 import { type StoreConfig } from "@/lib/store-config";
@@ -274,43 +275,16 @@ export default function UserManagementPage() {
       if (!db || !selectedParent || !user) return;
       setIsSavingBenefits(true);
       
-      const userDocRef = doc(db, "users", selectedParent.id);
-      
-      // Validation limits: rates cannot exceed 100%
       const finalMockLimit = isOverrideMockLimit ? Math.max(0, Math.floor(Number(mockLimitVal))) : null;
-      const finalCommission = isOverrideCommission ? Math.min(100, Math.max(0, Number(commissionVal))) : null;
-      const finalDiscount = isOverrideDiscount ? Math.min(100, Math.max(0, Number(discountVal))) : null;
-
-      const updateData: any = {};
-      updateData.mock_test_limit = isOverrideMockLimit ? finalMockLimit : deleteField();
-      updateData.commission_rate = isOverrideCommission ? finalCommission : deleteField();
-      updateData.discount_rate = isOverrideDiscount ? finalDiscount : deleteField();
+      const finalCommission = isOverrideCommission ? Number(commissionVal) : null;
+      const finalDiscount = isOverrideDiscount ? Number(discountVal) : null;
 
       try {
-          await updateDoc(userDocRef, updateData).catch(async (e) => {
-              const permissionError = new FirestorePermissionError({
-                  path: userDocRef.path,
-                  operation: 'update',
-                  requestResourceData: updateData,
-              } satisfies SecurityRuleContext);
-              errorEmitter.emit('permission-error', permissionError);
-              throw e;
-          });
-
-          // Write audit log with timestamp & admin ID
-          const auditLogRef = collection(db, "auditLogs");
-          await addDoc(auditLogRef, {
-              adminId: user.uid,
-              adminEmail: user.email || "",
-              targetUserId: selectedParent.id,
-              targetUserName: selectedParent.name,
-              action: "UPDATE_USER_BENEFITS",
-              timestamp: new Date().toISOString(),
-              changes: {
-                  mock_test_limit: isOverrideMockLimit ? finalMockLimit : "Default",
-                  commission_rate: isOverrideCommission ? finalCommission : "Default",
-                  discount_rate: isOverrideDiscount ? finalDiscount : "Default"
-              }
+          await saveIbaCommission(await user.getIdToken(), {
+              ibaUid: selectedParent.id,
+              rate: finalCommission,
+              mockLimit: finalMockLimit,
+              discountRate: finalDiscount,
           });
 
           toast({ title: "Privileges Saved!", description: "User specific benefits have been updated and logged." });

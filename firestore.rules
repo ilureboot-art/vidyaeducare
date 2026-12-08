@@ -60,8 +60,17 @@ service cloud.firestore {
       allow write: if false;
     }
     match /configs/{document=**} {
-      allow read: if true; 
-      allow write: if configurationAdmin();
+      allow read: if true;
+      allow create: if configurationAdmin() && (document != /store ||
+        !request.resource.data.keys().hasAny(['ibaCommissionRate', 'freeIbaCommissionRate', 'ibaPrimarySplitPercentage']));
+      allow update: if configurationAdmin() && (document != /store ||
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ibaCommissionRate', 'freeIbaCommissionRate', 'ibaPrimarySplitPercentage']));
+      allow delete: if configurationAdmin() && document != /store;
+    }
+
+    match /ibaCommissionConfigHistory/{id} {
+      allow read: if configurationAdmin();
+      allow write: if false;
     }
 
     // --- USER PROFILE & ACCESS ---
@@ -69,12 +78,14 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow get: if isOwner(uid) || isAdmin();
       // Registration uses the authenticated server endpoint (Admin SDK).
-      allow create: if configurationAdmin();
-      allow update: if isAdmin() || (isOwner(uid) &&
+      allow create: if configurationAdmin() && !('commission_rate' in request.resource.data);
+      allow update: if (isAdmin() || isOwner(uid)) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['commission_rate']) &&
+        (isAdmin() || (isOwner(uid) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'referredBy', 'referralRewardStatus', 'purchasedMockTest', 'commission_rate', 'accountStatus', 'subscriptionStatus',
           'remunerationEligibilityStatus', 'managementApprovalStatus', 'mockTestSubscription', 'role', 'permissions', 'isAdmin'
-        ]));
+        ])));
       allow delete: if isAdmin();
     }
 

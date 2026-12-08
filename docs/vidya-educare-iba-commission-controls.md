@@ -27,28 +27,31 @@ matrimonial commission component of historical payouts. Instant
 commissions retain legacy calculation precision and store the rate and
 share as additive ledger fields. Weekly commissions retain paise rounding.
 
-Production promotion is blocked. Existing store settings apply a client
-write under Firestore authorization. The new split's range validation at
-checkout falls back on malformed stored values, while configuration
-writes still need authoritative validation and auditable changes.
-Existing individual benefits writes and audit inserts are separate
-operations. Server-side transactional configuration and audit coverage
-is required before release.
+## Financial safety hardening
 
-A direct rollback to the current production revision can ignore an
-override on a sale written by this candidate. Establish a verified
-snapshot-aware rollback revision before enabling new sale snapshots.
-Verify that baseline and candidate calculate the same payouts and
-reversals for historical documents. Exercise simultaneous refund
-requests and require an idempotent adjustment record. The existing
-refund handler reads state before a batch write and uses an
-automatically generated audit identifier, so it cannot ensure one
-adjustment per sale under concurrent retry.
+The separate snapshot compatibility branch changes payout readers and
+reversal handling only. It leaves checkout and commission controls at
+the Education Only production baseline. For a legacy sale the existing
+weekly policy and legacy split fallback apply. For a new sale the presence
+of the rate snapshot field distinguishes an intentional zero split.
 
-The branch changes neither Firestore rules nor indexes. Source review
-found existing role-gated access for store configuration and benefits,
-and no additional indexed queries in the checkout or payout diff.
-Verify the deployed named database rules, live policy mode and index
-inventory, and reconcile legacy checkout and payout fixtures before
-production promotion. Do not execute live purchases, payouts, refunds
-or migrations for acceptance testing.
+The candidate routes rate and split changes through a role-checked server
+endpoint. The account or store update and previous/new values are committed
+with an immutable audit document keyed by operation ID. Updated rules
+prevent browser clients from directly changing the commission fields.
+
+Whole-sale reversals use a transaction and deterministic adjustment
+document. A repeat request returns the existing outcome. Payment status
+and sale reversal use transactional reads of shared documents, and a
+reversed sale blocks approval or payment of its stale payout. This path
+records a review adjustment for a paid payout and never debits a wallet.
+Partial refunds are rejected for manual review until a partial refund
+ledger and allocation policy are defined. Existing conflicting history
+is flagged for finance review and left intact.
+
+Before release, confirm the deployed named-database rules and the indexes
+used by the live payout workload. Verify a snapshot-compatible rollback
+build in production before introducing new sale snapshots. Coordinate any
+later rules deployment and application rollout so the direct-write block
+and server controls take effect together. Reconcile pending and settled
+payouts using sanitized fixtures before authorizing any production change.

@@ -54,4 +54,14 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     const unverified = client('fakeadmin', 'admin@vidyaeducare.com', false);
     await expect(getDoc(doc(unverified, 'students/student1'))).rejects.toMatchObject({ code: 'permission-denied' });
   });
+  it('requires server writes for commission values and audit events', async () => {
+    const admin = client('real-admin', 'admin@vidyaeducare.com');
+    await adminDb.doc('configs/store').set({ ibaCommissionRate: 10, unrelated: true });
+    await updateDoc(doc(admin, 'configs/store'), { unrelated: false });
+    await expect(updateDoc(doc(admin, 'configs/store'), { ibaCommissionRate: 15 })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(admin, 'configs/store'), { ibaPrimarySplitPercentage: 70 })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(admin, 'users/parent1'), { commission_rate: 0 })).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(setDoc(doc(admin, 'ibaCommissionConfigHistory/forged'), { adminId: 'real-admin' })).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
 });

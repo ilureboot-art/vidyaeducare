@@ -146,8 +146,18 @@ export function ibaReferralShares(hasPrimary: boolean, hasSecondary: boolean, pr
   return { primary: primary / 100, secondary: (100 - primary) / 100 };
 }
 
+export function commissionSaleShare(sale: { rateOverride?: unknown; splitFactor?: unknown }): number {
+  // Historical payouts treated a missing or zero split as an unsplit sale.
+  // New snapshot records distinguish an intentional zero share.
+  return Number('rateOverride' in sale ? sale.splitFactor ?? 1 : sale.splitFactor || 1);
+}
+
 export function calculateSaleCommission(sale: { baseAmount?: unknown; rateOverride?: unknown; splitFactor?: unknown }, defaultRate: number) {
-  return calculateCommission(Number(sale.baseAmount ?? 0), ibaCommissionPercentage(sale.rateOverride) ?? defaultRate, Number(sale.splitFactor ?? 1));
+  return calculateCommission(
+    Number(sale.baseAmount ?? 0),
+    ibaCommissionPercentage(sale.rateOverride) ?? defaultRate,
+    commissionSaleShare(sale),
+  );
 }
 
 export function addCalendarMonths(date: Date, months: number): Date {

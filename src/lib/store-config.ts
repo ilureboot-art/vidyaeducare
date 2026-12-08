@@ -53,6 +53,7 @@ export type StoreConfig = {
     autoApproveDeposits: boolean;
     ibaCommissionRate: number;
     freeIbaCommissionRate?: number;
+    ibaPrimarySplitPercentage?: number;
     aiDoubtSolverPrice: number;
     aiNotesGeneratorPrice: number;
     grantFreeAiToolsWithMockArena: boolean;
@@ -133,6 +134,7 @@ export const defaultStoreConfig: StoreConfig = {
     autoApproveDeposits: false,
     ibaCommissionRate: 10, // Fixed at 10% as requested
     freeIbaCommissionRate: 5,
+    ibaPrimarySplitPercentage: 50,
     aiDoubtSolverPrice: 750,
     aiNotesGeneratorPrice: 750,
     grantFreeAiToolsWithMockArena: false,

@@ -3,6 +3,8 @@ import {
   addCalendarMonths,
   calculateAchievement,
   calculateCommission,
+  calculateSaleCommission,
+  ibaReferralShares,
   commissionRateForAchievement,
   countEligibleSales,
   defaultIbaRemunerationPolicy,
@@ -68,5 +70,21 @@ describe("IBA remuneration calculations", () => {
     const range = getIndiaWeekRange(new Date("2026-09-13T20:00:00Z"));
     expect(range.start.toISOString()).toBe("2026-09-13T18:30:00.000Z");
     expect(range.endExclusive.toISOString()).toBe("2026-09-20T18:30:00.000Z");
+  });
+});
+
+describe('commission defaults and overrides', () => {
+  it('complements the split and gives a single referrer the full share', () => {
+    expect(ibaReferralShares(true, true, undefined)).toEqual({ primary: 0.5, secondary: 0.5 });
+    expect(ibaReferralShares(true, true, 75)).toEqual({ primary: 0.75, secondary: 0.25 });
+    expect(ibaReferralShares(false, true, 75)).toEqual({ primary: 0, secondary: 1 });
+    expect(ibaReferralShares(true, true, -1)).toEqual({ primary: 0.5, secondary: 0.5 });
+  });
+
+  it('respects captured rates and zero overrides while preserving historical defaults', () => {
+    expect(calculateSaleCommission({ baseAmount: 100, rateOverride: 20, splitFactor: 0.75 }, 10)).toBe(15);
+    expect(calculateSaleCommission({ baseAmount: 100, splitFactor: 0 }, 10)).toBe(0);
+    expect(calculateSaleCommission({ baseAmount: 100, rateOverride: 0 }, 10)).toBe(0);
+    expect(calculateSaleCommission({ baseAmount: 100, splitFactor: 0.5 }, 10)).toBe(5);
   });
 });

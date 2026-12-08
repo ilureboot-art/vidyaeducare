@@ -20,3 +20,44 @@ describe('paid subscription referral reward',()=>{
  it('does not overdraw a premium renewal wallet',async()=>{state.docs.set('referbolt/referrer',{isSubscribed:true,cycleProgress:2,cycleGoal:3,cyclesCompleted:3,totalReferrals:11,totalCommissions:0,autoRenew:false});expect((await buy()).status).toBe(200);expect(state.docs.get('wallets/referrer').balance).toBe(35);expect(state.docs.get('referbolt/referrer').isSubscribed).toBe(false);});
  it('rejects invalid, self and duplicate IBA codes before writes',async()=>{expect((await buy({referralCode:'invalid'})).status).toBe(500);expect((await buy({referralCode:'refbuyer'})).status).toBe(500);expect((await buy({referralCode:'refabc',referralCode2:'REFABC'})).status).toBe(400);expect(state.docs.get('wallets/buyer').balance).toBe(1000);});
 });
+
+describe('IBA commission controls', () => {
+  const addSecondary = () => {
+    state.docs.set('users/secondary', { status: 'Active', commission_rate: 8 });
+    state.docs.set('wallets/secondary', { balance: 0, coins: 0, referralCode: 'REFSECOND' });
+  };
+
+  it('applies the configured split and individual rates without changing the referral bonus', async () => {
+    addSecondary();
+    state.docs.get('configs/store').ibaPrimarySplitPercentage = 75;
+    state.docs.get('users/referrer').commission_rate = 20;
+    expect((await buy({ referralCode2: 'REFSECOND' })).status).toBe(200);
+    expect(state.docs.get('wallets/referrer').balance).toBe(40);
+    expect(state.docs.get('wallets/secondary').balance).toBe(2);
+    expect(state.docs.get('referralRewardClaims/buyer')).toMatchObject({ amountEach: 5, status: 'CREDITED' });
+  });
+
+  it('keeps a 50/50 split without admin configuration', async () => {
+    addSecondary();
+    expect((await buy({ referralCode2: 'REFSECOND' })).status).toBe(200);
+    expect(state.docs.get('wallets/referrer').balance).toBe(30);
+    expect(state.docs.get('wallets/secondary').balance).toBe(4);
+  });
+  it('captures the selected share and individual rate when a weekly policy applies', async () => {
+    addSecondary();
+    state.docs.get('configs/store').ibaPrimarySplitPercentage = 100;
+    state.docs.get('users/referrer').commission_rate = 20;
+    state.docs.set('ibaRemunerationPolicies/active', {
+      active: true, status: 'PUBLISHED', effectiveFrom: '2020-01-01', version: 1,
+      weeklySalesTarget: 25, standardCommissionPercentage: 10, reducedCommissionPercentage: 5,
+      minimumAchievementPercentage: 80, payoutFrequency: 'WEEKLY', paidActiveIbaRequired: false,
+    });
+    expect((await buy({ referralCode2: 'REFSECOND' })).status).toBe(200);
+    const sales = [...state.docs.entries()].filter(([key]) => key.startsWith('ibaSales/')).map(([, sale]) => sale);
+    expect(sales).toEqual([
+      expect.objectContaining({ ibaUid: 'referrer', splitFactor: 1, rateOverride: 20 }),
+      expect.objectContaining({ ibaUid: 'secondary', splitFactor: 0, rateOverride: 8 }),
+    ]);
+  });
+
+});

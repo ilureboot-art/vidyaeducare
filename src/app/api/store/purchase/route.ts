@@ -5,7 +5,7 @@ import { activationClaimId } from '@/lib/student-entitlement';
 import { FieldValue } from 'firebase-admin/firestore';
 import { defaultStoreConfig, StoreConfig, MockTestPackage, ReferboltSubscription } from '@/lib/store-config';
 import { resolveReferralCode } from '@/lib/referral-code';
-import { IbaRemunerationPolicy, getIndiaWeekRange } from '@/lib/iba-remuneration';
+import { IbaRemunerationPolicy, getIndiaWeekRange, ibaCommissionPercentage, ibaReferralShares } from '@/lib/iba-remuneration';
 
 export async function POST(request: NextRequest) {
   try {
@@ -394,64 +394,34 @@ export async function POST(request: NextRequest) {
 
       // Handle IBA Commissions
       if (priceDetails.ibaUid || priceDetails.ibaUid2) {
-        const paidCommissionRate = storeConfig.ibaCommissionRate ?? 10;
-        const freeCommissionRate = storeConfig.freeIbaCommissionRate ?? 5;
-
-        // If both are present, split 50%-50%. Otherwise, the active one gets 100% of the commission.
-        const isSplit = !!(priceDetails.ibaUid && priceDetails.ibaUid2);
-        const splitFactor = isSplit ? 0.5 : 1.0;
-
-        if (priceDetails.ibaUid && ibaWalletDoc) {
-          const ibaWalletRef = adminDb.collection('wallets').doc(priceDetails.ibaUid);
-          if (ibaWalletDoc.exists) {
-            const ibaCurrentBalance = ibaWalletDoc.data()?.balance || 0;
-            const ibaData = ibaUserDoc?.data();
-            const isIbaPaid = Boolean(ibaUserDoc?.exists && ibaData?.purchasedMockTest === true);
-            let rate = isIbaPaid ? paidCommissionRate : freeCommissionRate;
-            let isCustomRate = false;
-            if (ibaUserDoc && ibaUserDoc.exists && ibaData && typeof ibaData.commission_rate === 'number') {
-              rate = ibaData.commission_rate;
-              isCustomRate = true;
-            }
-            if (activePolicy) {
-              createPolicySale(transaction, purchaseTxRef.id, priceDetails.ibaUid, 'PRIMARY', uid, selectedProduct.name, priceDetails.basePrice, priceDetails.finalPrice, splitFactor, isIbaPaid, activePolicy, purchaseTime);
-            } else {
-              const amountForIba = priceDetails.basePrice * (rate / 100) * splitFactor;
-              queueWallet(ibaWalletRef, { balance: ibaCurrentBalance + amountForIba });
-              const ibaTxRef = adminDb.collection('transactions').doc();
-              transaction.set(ibaTxRef, {
-                user: priceDetails.ibaUid, amount: amountForIba, date: FieldValue.serverTimestamp(),
-                description: `Commission from student purchase${isSplit ? " (50% Primary IBA Split)" : ""}${isCustomRate ? " [Custom rate: " + rate + "%]" : isIbaPaid ? " [Paid rate: " + paidCommissionRate + "%]" : " [Free rate: " + freeCommissionRate + "%]"}`,
-                status: 'Completed', type: 'deposit'
-              });
-            }
-          }
-        }
-
-        if (priceDetails.ibaUid2 && ibaWalletDoc2) {
-          const ibaWalletRef2 = adminDb.collection('wallets').doc(priceDetails.ibaUid2);
-          if (ibaWalletDoc2.exists) {
-            const ibaCurrentBalance2 = ibaWalletDoc2.data()?.balance || 0;
-            const ibaData2 = ibaUserDoc2?.data();
-            const isIbaPaid2 = Boolean(ibaUserDoc2?.exists && ibaData2?.purchasedMockTest === true);
-            let rate2 = isIbaPaid2 ? paidCommissionRate : freeCommissionRate;
-            let isCustomRate2 = false;
-            if (ibaUserDoc2 && ibaUserDoc2.exists && ibaData2 && typeof ibaData2.commission_rate === 'number') {
-              rate2 = ibaData2.commission_rate;
-              isCustomRate2 = true;
-            }
-            if (activePolicy) {
-              createPolicySale(transaction, purchaseTxRef.id, priceDetails.ibaUid2, 'SECONDARY', uid, selectedProduct.name, priceDetails.basePrice, priceDetails.finalPrice, splitFactor, isIbaPaid2, activePolicy, purchaseTime);
-            } else {
-              const amountForIba2 = priceDetails.basePrice * (rate2 / 100) * splitFactor;
-              queueWallet(ibaWalletRef2, { balance: ibaCurrentBalance2 + amountForIba2 });
-              const ibaTxRef2 = adminDb.collection('transactions').doc();
-              transaction.set(ibaTxRef2, {
-                user: priceDetails.ibaUid2, amount: amountForIba2, date: FieldValue.serverTimestamp(),
-                description: `Commission from student purchase${isSplit ? " (50% Secondary IBA Split)" : ""}${isCustomRate2 ? " [Custom rate: " + rate2 + "%]" : isIbaPaid2 ? " [Paid rate: " + paidCommissionRate + "%]" : " [Free rate: " + freeCommissionRate + "%]"}`,
-                status: 'Completed', type: 'deposit'
-              });
-            }
+        const paidCommissionRate = ibaCommissionPercentage(storeConfig.ibaCommissionRate) ?? 10;
+        const freeCommissionRate = ibaCommissionPercentage(storeConfig.freeIbaCommissionRate) ?? 5;
+        const primary = priceDetails.ibaUid;
+        const secondary = priceDetails.ibaUid2;
+        const shares = ibaReferralShares(Boolean(primary), Boolean(secondary), storeConfig.ibaPrimarySplitPercentage);
+        const referrals = [
+          { uid: primary, wallet: ibaWalletDoc, user: ibaUserDoc, position: 'PRIMARY' as const, share: shares.primary },
+          { uid: secondary, wallet: ibaWalletDoc2, user: ibaUserDoc2, position: 'SECONDARY' as const, share: shares.secondary },
+        ];
+        for (const referral of referrals) {
+          if (!referral.uid || !referral.wallet?.exists) continue;
+          const profile = referral.user?.data();
+          const paid = profile?.purchasedMockTest === true;
+          const override = ibaCommissionPercentage(profile?.commission_rate);
+          if (activePolicy) {
+            createPolicySale(transaction, purchaseTxRef.id, referral.uid, referral.position, uid, selectedProduct.name,
+              priceDetails.basePrice, priceDetails.finalPrice, referral.share, override, paid, activePolicy, purchaseTime);
+          } else {
+            const rate = override ?? (paid ? paidCommissionRate : freeCommissionRate);
+            const amount = priceDetails.basePrice * (rate / 100) * referral.share;
+            if (amount === 0) continue;
+            queueWallet(adminDb.collection('wallets').doc(referral.uid), { balance: (referral.wallet.data()?.balance || 0) + amount });
+            transaction.set(adminDb.collection('transactions').doc(), {
+              user: referral.uid, amount, date: FieldValue.serverTimestamp(),
+              ibaCommissionRate: rate, ibaCommissionShare: referral.share,
+              description: `Commission from student purchase (${referral.position}, ${referral.share * 100}% share, ${rate}% rate)`,
+              status: 'Completed', type: 'deposit',
+            });
           }
         }
       }
@@ -762,6 +732,7 @@ function createPolicySale(
   baseAmount: number,
   paidAmount: number,
   splitFactor: number,
+  rateOverride: number | null,
   paidActive: boolean,
   policy: IbaRemunerationPolicy,
   soldAt: Date,
@@ -771,7 +742,7 @@ function createPolicySale(
   const saleRef = adminDb.collection('ibaSales').doc(`${purchaseTransactionId}_${referralPosition.toLowerCase()}`);
   transaction.create(saleRef, {
     purchaseTransactionId, ibaUid, buyerUid, referralPosition, productName,
-    baseAmount, paidAmount, splitFactor, soldAt: FieldValue.serverTimestamp(),
+    baseAmount, paidAmount, splitFactor, rateOverride, soldAt: FieldValue.serverTimestamp(),
     weekStart: week.start, weekEndExclusive: week.endExclusive,
     status: 'COMPLETED', duplicate: false, eligible,
     ineligibilityReason: eligible ? null : 'PAID_ACTIVE_IBA_REQUIRED',

@@ -136,6 +136,20 @@ export function calculateCommission(salesAmount: number, rate: number, splitFact
   return roundMoney(salesAmount * rate / 100 * splitFactor);
 }
 
+export function ibaCommissionPercentage(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+}
+
+export function ibaReferralShares(hasPrimary: boolean, hasSecondary: boolean, primaryPercentage: unknown) {
+  if (!hasPrimary || !hasSecondary) return { primary: Number(hasPrimary), secondary: Number(hasSecondary) };
+  const primary = ibaCommissionPercentage(primaryPercentage) ?? 50;
+  return { primary: primary / 100, secondary: (100 - primary) / 100 };
+}
+
+export function calculateSaleCommission(sale: { baseAmount?: unknown; rateOverride?: unknown; splitFactor?: unknown }, defaultRate: number) {
+  return calculateCommission(Number(sale.baseAmount ?? 0), ibaCommissionPercentage(sale.rateOverride) ?? defaultRate, Number(sale.splitFactor ?? 1));
+}
+
 export function addCalendarMonths(date: Date, months: number): Date {
   const result = new Date(date.getTime());
   const day = result.getUTCDate();

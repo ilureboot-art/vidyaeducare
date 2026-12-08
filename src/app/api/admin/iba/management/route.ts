@@ -3,7 +3,7 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { adminDb } from "@/firebase/admin-init";
 import {
   calculateAchievement,
-  calculateCommission,
+  calculateSaleCommission,
   commissionRateForAchievement,
   getTrainingPeriod,
   IbaRemunerationPolicy,
@@ -342,17 +342,10 @@ export async function POST(request: NextRequest) {
         achievement,
         policy as IbaRemunerationPolicy,
       );
-      const salesCommissionAmount = eligible.reduce((sum, doc) => {
-        const sale = doc.data();
-        return (
-          sum +
-          calculateCommission(
-            Number(sale.baseAmount),
-            rate,
-            Number(sale.splitFactor || 1),
-          )
-        );
-      }, 0);
+      const salesCommissionAmount = eligible.reduce(
+        (sum, doc) => sum + calculateSaleCommission(doc.data(), rate),
+        0,
+      );
       const matrimonialCommissionAmount = matrimonialEligible.reduce(
         (sum, doc) => sum + Number(doc.data().commissionAmount || 0),
         0,
@@ -442,7 +435,7 @@ export async function POST(request: NextRequest) {
           (sum, doc) =>
             sum +
             Number(doc.data().baseAmount || 0) *
-              Number(doc.data().splitFactor || 1),
+              Number(doc.data().splitFactor ?? 1),
           0,
         ),
         achievementPercentage: achievement,
@@ -533,11 +526,7 @@ export async function POST(request: NextRequest) {
       if (paidPayout) {
         const payout = paidPayout.data();
         const sale = current.data()!;
-        const amount = -calculateCommission(
-          Number(sale.baseAmount || 0),
-          Number(payout.commissionPercentage || 0),
-          Number(sale.splitFactor || 1),
-        );
+        const amount = -calculateSaleCommission(sale, Number(payout.commissionPercentage ?? 0));
         batch.create(adminDb.collection("ibaPayoutHistory").doc(), {
           ibaUid: sale.ibaUid,
           payoutId: paidPayout.id,

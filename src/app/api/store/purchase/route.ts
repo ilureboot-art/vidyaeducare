@@ -419,6 +419,7 @@ export async function POST(request: NextRequest) {
             transaction.set(adminDb.collection('transactions').doc(), {
               user: referral.uid, amount, date: FieldValue.serverTimestamp(),
               ibaCommissionRate: rate, ibaCommissionShare: referral.share,
+              purchaseTransactionId: purchaseTxRef.id,
               description: `Commission from student purchase (${referral.position}, ${referral.share * 100}% share, ${rate}% rate)`,
               status: 'Completed', type: 'deposit',
             });

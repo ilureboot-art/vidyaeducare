@@ -148,6 +148,8 @@ service cloud.firestore {
     match /referralRewardClaims/{uid} { allow read: if isOwner(uid) || financeAdmin(); allow write: if false; }
     match /paymentUtrClaims/{id} { allow read, write: if false; }
     match /adminBulkPreviews/{id} { allow read, write: if false; }
+    match /partialRefundRequests/{id} { allow read, write: if false; }
+    match /partialRefundReviewTotals/{id} { allow read, write: if false; }
     match /adminAuditLogs/{id} { allow read: if financeAdmin(); allow write: if false; }
 
     match /testSets/{id} {

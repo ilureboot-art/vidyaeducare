@@ -496,7 +496,7 @@ export async function POST(request: NextRequest) {
       }
       // This action only supports a whole-sale status change.
       if (["amount", "refundAmount", "refundAmountPaise", "partial"].some((field) => field in body)) {
-        return NextResponse.json({ error: "Partial refunds require finance review." }, { status: 422 });
+        return NextResponse.json({ error: "Partial refunds require finance review. Open Payment Reports → Partial refund review.", reviewPath: "/admin/payments/reports" }, { status: 422 });
       }
       const ref = adminDb.collection("ibaSales").doc(body.saleId);
       const history = adminDb.collection("ibaPayoutHistory");

@@ -23,8 +23,6 @@ import {
   Puzzle,
   Trophy,
   BriefcaseBusiness,
-  Mic2,
-  HeartHandshake,
   Gift,
 } from "lucide-react";
 import {
@@ -50,12 +48,6 @@ const adminNavItems = [
     href: "/admin/iba-management",
     label: "IBA Management",
     icon: BriefcaseBusiness,
-  },
-  { href: "/admin/storyteller", label: "StoryTeller AI", icon: Mic2 },
-  {
-    href: "/admin/consultancy",
-    label: "Life & Relationship",
-    icon: HeartHandshake,
   },
   { href: "/admin/transactions", label: "Transactions", icon: CreditCard },
   { href: "/admin/payments/reports", label: "Payment Reports", icon: BarChart3 },

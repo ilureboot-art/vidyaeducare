@@ -31,9 +31,6 @@ import {
   HelpCircle,
   Wallet,
   Loader2,
-  Mic2,
-  Play,
-  HeartHandshake,
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -86,21 +83,6 @@ export default function HomePage() {
   const [promotionalMessage, setPromotionalMessage] = useState<string | null>(
     null,
   );
-  const [storyteller, setStoryteller] = useState<any>({
-    enabled: false,
-    reelPrice: 19,
-    tagline: "Turn Your Story into an AI Audio Reel",
-    demoEnabled: false,
-    demoAssetPath: "",
-  });
-
-  useEffect(() => {
-    fetch("/api/storyteller/config")
-      .then((r) => r.json())
-      .then((d) => d.config && setStoryteller(d.config))
-      .catch(() => undefined);
-  }, []);
-
   useEffect(() => {
     const fetchPromoMessage = async () => {
       if (!db) return;
@@ -691,110 +673,6 @@ export default function HomePage() {
             </div>
           )}
         </section>
-
-        <section className="rounded-[2rem] border p-6 md:p-10 grid md:grid-cols-2 gap-8 items-center">
-          <div className="space-y-4">
-            <Badge>LOGIN REQUIRED</Badge>
-            <h2 className="text-4xl font-black flex items-center gap-3">
-              <HeartHandshake className="text-primary" />
-              Life & Relationship Consultancy
-            </h2>
-            <p className="text-xl text-muted-foreground">
-              Independent Matrimonial Bureau and non-clinical Counselling
-              Services with protected contact information and Admin-controlled
-              policies.
-            </p>
-            <Button asChild>
-              <Link
-                href={user ? "/consultancy" : "/login?returnTo=/consultancy"}
-              >
-                Open Consultancy
-              </Link>
-            </Button>
-          </div>
-          <div className="rounded-2xl bg-muted p-6">
-            <p className="font-bold">Privacy by design</p>
-            <p className="text-sm text-muted-foreground mt-2">
-              Mutual interest or meeting consent never automatically reveals
-              phone, email or address. Contact release requires both payments,
-              verification and Admin approval.
-            </p>
-          </div>
-        </section>
-
-        <section className="rounded-[2rem] bg-gradient-to-br from-primary/10 via-background to-accent/10 border p-6 md:p-10 grid md:grid-cols-2 gap-8 items-center">
-            <div className="space-y-4">
-              <Badge>ALL USER-GENERATED REELS PAID</Badge>
-              <h2 className="text-4xl font-black flex items-center gap-3">
-                <Mic2 className="text-primary" />
-                StoryTeller AI
-              </h2>
-              <p className="text-xl text-muted-foreground">
-                {storyteller.tagline}
-              </p>
-              <p className="text-3xl font-black text-primary">
-                ₹{storyteller.reelPrice} / Reel
-              </p>
-              {!storyteller.enabled && <p className="text-sm text-muted-foreground">Demo available to listen to. Paid reel generation is currently unavailable.</p>}
-              <div className="flex flex-wrap gap-3">
-                {storyteller.demoEnabled && storyteller.demoAssetPath && (
-                  <Button variant="outline" asChild>
-                    <Link href="/storyteller#storyteller-demo">
-                      <Play /> Watch Demo
-                    </Link>
-                  </Button>
-                )}
-                {storyteller.enabled && <Button asChild>
-                  <Link
-                    href={
-                      user ? "/storyteller" : "/login?returnTo=/storyteller"
-                    }
-                  >
-                    Create Your Reel – ₹{storyteller.reelPrice}
-                  </Link>
-                </Button>}
-              </div>
-              <PromotionShare
-                title="Vidya Educare StoryTeller AI demo"
-                description="See how a story becomes an audio reel with narration, story-aware sound design and a fixed cover. Creating your own reel requires login and payment."
-                path={storyteller.demoEnabled && storyteller.demoAssetPath ? "/storyteller#storyteller-demo" : "/storyteller"}
-                imagePath="/promotions/storyteller-ai.webp"
-              />
-            </div>
-            <div className="rounded-2xl border bg-card p-6">
-              {storyteller.demoEnabled && storyteller.demoAssetPath ? (
-                <div className="space-y-4">
-                  <p className="font-black">{storyteller.demoTitle || "StoryTeller AI Demo"}</p>
-                  <audio
-                    className="w-full"
-                    controls
-                    controlsList="nodownload"
-                    onContextMenu={(event) => event.preventDefault()}
-                    preload="metadata"
-                    src={storyteller.demoAssetPath}
-                  />
-                  <p className="text-sm text-muted-foreground">
-                    {storyteller.demoDescription || "Listen to a story transformed into an immersive audio reel."}
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <p className="font-black">STORY → SOUND DESIGN → AUDIO REEL</p>
-                  <p className="text-muted-foreground">
-                    Story → narration → sound design → audio reel with a fixed cover.
-                  </p>
-                  <Button variant="outline" asChild>
-                    <Link href="/storyteller">
-                      <Play /> Explore StoryTeller
-                    </Link>
-                  </Button>
-                  <p className="text-sm text-muted-foreground">
-                    The fixed demo will appear here automatically when Admin publishes it.
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
 
         {/* Standard Features grid */}
         <section className="space-y-12">

@@ -9,8 +9,6 @@ import {
   BrainCircuit,
   Puzzle,
   ScrollText,
-  Mic2,
-  HeartHandshake,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/firebase";
@@ -19,8 +17,6 @@ const navItems = [
   { href: "/profile", label: "Students", icon: Users },
   { href: "/ai-tutor", label: "AI Solver", icon: BrainCircuit },
   { href: "/ai-notes", label: "QuickNotes", icon: ScrollText },
-  { href: "/storyteller", label: "StoryTeller", icon: Mic2 },
-  { href: "/consultancy", label: "Consultancy", icon: HeartHandshake },
   { href: "/quiz-clash", label: "Quiz Clash", icon: Puzzle },
   { href: "/store", label: "Store", icon: Store },
   { href: "/wallet", label: "Wallet", icon: Wallet },
@@ -43,7 +39,7 @@ export function Navbar() {
 
   return (
     <div className="fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 p-2 z-50 shadow-[0_-5px_15px_-3px_rgba(0,0,0,0.05)]">
-      <nav className="container mx-auto grid grid-cols-4 sm:grid-cols-8 gap-1 max-w-3xl">
+      <nav className="container mx-auto grid grid-cols-3 sm:grid-cols-6 gap-1 max-w-3xl">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive =

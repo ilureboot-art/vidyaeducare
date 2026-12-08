@@ -278,12 +278,10 @@ export default function UserManagementPage() {
       
       // Validation limits: rates cannot exceed 100%
       const finalMockLimit = isOverrideMockLimit ? Math.max(0, Math.floor(Number(mockLimitVal))) : null;
-      const finalCommission = isOverrideCommission ? Math.min(100, Math.max(0, Number(commissionVal))) : null;
       const finalDiscount = isOverrideDiscount ? Math.min(100, Math.max(0, Number(discountVal))) : null;
 
       const updateData: any = {};
       updateData.mock_test_limit = isOverrideMockLimit ? finalMockLimit : deleteField();
-      updateData.commission_rate = isOverrideCommission ? finalCommission : deleteField();
       updateData.discount_rate = isOverrideDiscount ? finalDiscount : deleteField();
 
       try {
@@ -308,7 +306,6 @@ export default function UserManagementPage() {
               timestamp: new Date().toISOString(),
               changes: {
                   mock_test_limit: isOverrideMockLimit ? finalMockLimit : "Default",
-                  commission_rate: isOverrideCommission ? finalCommission : "Default",
                   discount_rate: isOverrideDiscount ? finalDiscount : "Default"
               }
           });
@@ -320,8 +317,6 @@ export default function UserManagementPage() {
               const next = { ...prev };
               if (isOverrideMockLimit) next.mock_test_limit = finalMockLimit;
               else delete next.mock_test_limit;
-              if (isOverrideCommission) next.commission_rate = finalCommission;
-              else delete next.commission_rate;
               if (isOverrideDiscount) next.discount_rate = finalDiscount;
               else delete next.discount_rate;
               return next;
@@ -670,7 +665,7 @@ export default function UserManagementPage() {
                                   <div className="flex items-center justify-between">
                                       <Label className="font-bold text-xs uppercase text-muted-foreground">Commission Rate</Label>
                                       <Switch 
-                                        id="override-commission-rate"
+                                        id="override-commission-rate" disabled
                                         checked={isOverrideCommission} 
                                         onCheckedChange={(checked) => {
                                             setIsOverrideCommission(checked);
@@ -685,7 +680,7 @@ export default function UserManagementPage() {
                                       <Input 
                                         id="commission-rate-input"
                                         type="number" 
-                                        disabled={!isOverrideCommission}
+                                        readOnly
                                         value={isOverrideCommission ? commissionVal : (parentUserData?.purchasedMockTest === true ? (storeConfig?.ibaCommissionRate ?? 10) : (storeConfig?.freeIbaCommissionRate ?? 5))}
                                         onChange={(e) => setCommissionVal(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
                                       />

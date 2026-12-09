@@ -1,0 +1,13 @@
+# Phase 1M Science checkpoint · 9 December 2026
+
+Verified base: eafdf4fe6f999e2ab82fe74acdd5ee0a65e88f52. The restricted Phase 1L archive matched its expected SHA-256 and passed ZIP integrity checks.
+
+Force and Pressure (chapter 11, printed pages 96–105) and Motion and Types of Motion (chapter 12, printed pages 106–111) each added 50 Marathi and 50 English drafts. Both official editions were checked. The concurrent validator built two separate chapter checkpoints from the authored content. The restricted review bundle has 100 bilingual candidate families, independent source references and private answer keys. Independent recalculation checked 16 variants in Force and Pressure and eight in Motion. The other 176 received source-based and structural checks. The questions use described scenarios rather than missing diagram references. Formal equivalence, independent conceptual science review, comprehensive unmatched-content review and human academic or language approval remain pending.
+
+Standard 6 Science is at eight of thirteen chapter banks, 400 Marathi and 400 English drafts, and 14 tests per language. Exact remaining chapters from the official index are 5 Disaster Management, 8 Beyond the Sky, 9 From Diet to Health, 10 Into the Magical World of Magnets, and 13 Gifts of Nature. This leaves 250 items and six tests per language. The approved Science allocation is unchanged. The Science annual schedules remain partial.
+
+All 78 prior tests were preserved. Eight new tests give 86 populated drafts across two complete and six partial annual schedules. There are 2,150 scheduled and 950 unscheduled regular IDs. The combined regular inventory is 3,100, with 1,550 drafts per language across 31 bilingual chapter banks. The separate 27 Marathi FREE Practice drafts were preserved. No existing question was revised, replaced or independently dispositioned. The prior Patterns calibration and eight Standard 4 Mathematics revisions remain intact. The 1,016 flagged Standard 4 items remain unreviewed individually.
+
+The existing allocation, selection and registry tests passed. The regular importer registry contains 3,944 proposed aliases, including all 3,690 prior bindings and 254 additions with 400 validated references. The textbook inventory remains 175 PDFs, 34 verified titles and 141 unresolved titles.
+
+The mission did not complete Science. The limiting stage was bilingual writing and item-level source checking. Authoring and editorial stages were not separately timed. The accompanying machine timings concern validation and packaging over authored input. Other subject missions remain pending. No production import, deployment, publication, rankings, settlement or external communication occurred.

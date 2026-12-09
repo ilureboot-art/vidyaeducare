@@ -1,0 +1,68 @@
+[
+  {
+    "scope": "existing",
+    "slots": 78,
+    "metrics": {
+      "learning_outcome_id": {
+        "stable": 1148,
+        "academic": 1274
+      },
+      "common_concept_id": {
+        "stable": 1148,
+        "academic": 1274
+      },
+      "question_construct": {
+        "stable": 410,
+        "academic": 458
+      },
+      "difficulty": {
+        "stable": 150,
+        "academic": 150
+      }
+    },
+    "difficulty_histograms": {
+      "stable": {
+        "EASY": 1010,
+        "MEDIUM": 924,
+        "HARD": 16
+      },
+      "academic": {
+        "EASY": 1022,
+        "MEDIUM": 912,
+        "HARD": 16
+      }
+    }
+  },
+  {
+    "scope": "new",
+    "slots": 8,
+    "metrics": {
+      "learning_outcome_id": {
+        "stable": 152,
+        "academic": 200
+      },
+      "common_concept_id": {
+        "stable": 152,
+        "academic": 200
+      },
+      "question_construct": {
+        "stable": 152,
+        "academic": 200
+      },
+      "difficulty": {
+        "stable": 16,
+        "academic": 16
+      }
+    },
+    "difficulty_histograms": {
+      "stable": {
+        "EASY": 152,
+        "MEDIUM": 48
+      },
+      "academic": {
+        "MEDIUM": 56,
+        "EASY": 144
+      }
+    }
+  }
+]

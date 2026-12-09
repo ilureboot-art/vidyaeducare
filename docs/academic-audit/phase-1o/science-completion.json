@@ -1,0 +1,233 @@
+{
+  "status": "DRAFT_CONTENT_COMPLETE",
+  "media": [
+    {
+      "medium": "MARATHI",
+      "questions": 650,
+      "tests": 20,
+      "scheduled": 500,
+      "reserve": 150,
+      "difficulty_labels": {
+        "EASY": 455,
+        "MEDIUM": 195
+      },
+      "cognitive_labels": {
+        "UNDERSTANDING": 29,
+        "REASONING": 160,
+        "APPLICATION": 227,
+        "COMPARISON": 5,
+        "ERROR_IDENTIFICATION": 6,
+        "DATA_INTERPRETATION": 201,
+        "KNOWLEDGE": 1,
+        "PROBLEM_SOLVING": 21
+      },
+      "chapter_coverage": [
+        {
+          "chapter": 1,
+          "questions": 50,
+          "distinct_outcomes": 36,
+          "distinct_concepts": 36,
+          "distinct_constructs": 0
+        },
+        {
+          "chapter": 2,
+          "questions": 50,
+          "distinct_outcomes": 18,
+          "distinct_concepts": 18,
+          "distinct_constructs": 0
+        },
+        {
+          "chapter": 3,
+          "questions": 50,
+          "distinct_outcomes": 12,
+          "distinct_concepts": 12,
+          "distinct_constructs": 0
+        },
+        {
+          "chapter": 4,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 0
+        },
+        {
+          "chapter": 5,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 6,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 7,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 8,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 9,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 10,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 11,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 12,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 13,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        }
+      ]
+    },
+    {
+      "medium": "ENGLISH",
+      "questions": 650,
+      "tests": 20,
+      "scheduled": 500,
+      "reserve": 150,
+      "difficulty_labels": {
+        "EASY": 455,
+        "MEDIUM": 195
+      },
+      "cognitive_labels": {
+        "UNDERSTANDING": 29,
+        "REASONING": 160,
+        "APPLICATION": 227,
+        "COMPARISON": 5,
+        "ERROR_IDENTIFICATION": 6,
+        "DATA_INTERPRETATION": 201,
+        "KNOWLEDGE": 1,
+        "PROBLEM_SOLVING": 21
+      },
+      "chapter_coverage": [
+        {
+          "chapter": 1,
+          "questions": 50,
+          "distinct_outcomes": 36,
+          "distinct_concepts": 36,
+          "distinct_constructs": 0
+        },
+        {
+          "chapter": 2,
+          "questions": 50,
+          "distinct_outcomes": 18,
+          "distinct_concepts": 18,
+          "distinct_constructs": 0
+        },
+        {
+          "chapter": 3,
+          "questions": 50,
+          "distinct_outcomes": 12,
+          "distinct_concepts": 12,
+          "distinct_constructs": 0
+        },
+        {
+          "chapter": 4,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 0
+        },
+        {
+          "chapter": 5,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 6,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 7,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 8,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 9,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 10,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 11,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 12,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        },
+        {
+          "chapter": 13,
+          "questions": 50,
+          "distinct_outcomes": 25,
+          "distinct_concepts": 25,
+          "distinct_constructs": 25
+        }
+      ]
+    }
+  ]
+}

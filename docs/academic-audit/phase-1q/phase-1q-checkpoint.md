@@ -1,0 +1,11 @@
+# Phase 1Q Mathematics checkpoint · 9 December 2026
+
+Verified base: cf149cf60470ba650adf2a978d25a4bf2c11d0b5. The Phase 1P archive matched the supplied SHA-256 and passed ZIP integrity checks.
+
+Ratio and Proportion (chapter 7, printed pages 50–56) and Equations (chapter 9, pages 65–74) each added fifty Marathi and fifty English drafts. Both official Balbharati editions were checked. The existing pipeline checked source identity, pagination, unique IDs, options, answer-key relationships and duplicate screens. Independent numerical recalculation covered 88 Ratio and Proportion variants and 72 Equations variants. The remaining forty received textbook-based conceptual and structural checks. The restricted reviewer package holds 100 candidate bilingual families. No staging records were promoted. All twelve prior crosswalk entries remain valid.
+
+Mathematics now has nine of nineteen bilingual chapter banks, 450 drafts per language and ten of twenty annual tests per language. Ten banks, 1,000 drafts and twenty tests remain. The approved allocation remains unchanged. The four new tests are DRAFT and all 102 previous selections were preserved exactly. The 1,300 Science questions, key records and 40 tests matched the Phase 1O dossier; Science remains DRAFT_CONTENT_COMPLETE.
+
+The combined inventory is 4,000 regular drafts, 2,000 per language, across forty bilingual chapter banks, plus 27 separate Marathi FREE Practice drafts. The 106 populated tests are spread across four complete and four partial schedules. There are 2,650 scheduled and 1,350 unscheduled regular IDs. Complete schedules hold 700 reserves; items unscheduled within partial schedules are tracked separately. Allocation, selector and registry checks passed. Proposed aliases total 5,102, preserving all 4,848 prior bindings with 400 new relationships checked.
+
+No earlier items were revised, replaced or individually adjudicated during this checkpoint. The 1,016 Standard 4 Mathematics flags remain open. Production destination and human academic, language and formal bilingual equivalence approvals remain pending. Existing textbook applicability evidence and the unsent request were preserved. The chapter mission remains partial because bilingual drafting and source review limited this checkpoint to two banks. No production activity or external outreach occurred.

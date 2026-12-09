@@ -57,7 +57,16 @@ service cloud.firestore {
     // Public for system consistency (Pricing, Bank Details, Academic Rules)
     match /configs/{document=**} {
       allow read: if true; 
-      allow write: if configurationAdmin();
+      allow create: if configurationAdmin() && (document != /store ||
+        !request.resource.data.keys().hasAny(['ibaCommissionRate', 'freeIbaCommissionRate', 'ibaPrimarySplitPercentage']));
+      allow update: if configurationAdmin() && (document != /store ||
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ibaCommissionRate', 'freeIbaCommissionRate', 'ibaPrimarySplitPercentage']));
+      allow delete: if configurationAdmin() && document != /store;
+    }
+
+    match /ibaCommissionConfigHistory/{id} {
+      allow read: if configurationAdmin();
+      allow write: if false;
     }
 
     // --- USER PROFILE & ACCESS ---
@@ -65,12 +74,14 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow get: if isOwner(uid) || isAdmin();
       // Registration uses the authenticated server endpoint (Admin SDK).
-      allow create: if configurationAdmin();
-      allow update: if isAdmin() || (isOwner(uid) &&
+      allow create: if configurationAdmin() && !('commission_rate' in request.resource.data);
+      allow update: if (isAdmin() || isOwner(uid)) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['commission_rate']) &&
+        (isAdmin() || (isOwner(uid) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
           'referredBy', 'referralRewardStatus', 'purchasedMockTest', 'commission_rate', 'accountStatus', 'status', 'subscriptionStatus',
           'remunerationEligibilityStatus', 'managementApprovalStatus', 'mockTestSubscription', 'role', 'permissions', 'isAdmin'
-        ]));
+        ])));
       allow delete: if isAdmin();
     }
 
@@ -134,6 +145,8 @@ service cloud.firestore {
     match /referralRewardClaims/{uid} { allow read: if isOwner(uid) || financeAdmin(); allow write: if false; }
     match /paymentUtrClaims/{id} { allow read, write: if false; }
     match /adminBulkPreviews/{id} { allow read, write: if false; }
+    match /partialRefundRequests/{id} { allow read, write: if false; }
+    match /partialRefundReviewTotals/{id} { allow read, write: if false; }
     match /adminAuditLogs/{id} { allow read: if financeAdmin(); allow write: if false; }
 
     match /testSets/{id} {
@@ -250,7 +263,7 @@ service cloud.firestore {
     match /{collection}/{allPaths=**} {
       allow read: if isMaster() && !(collection in [
         'legacyKeyMigrationPages', 'legacyMockQuestionVersions', 'mockTestAttempts', 'quizClashPrivateSets', 'quizClashAttempts', 'quizClashEnrollments', 'aiUsageCounters', 'aiUsageRequests', 'questionRepairVersions', 'paymentMigrations', 'academicQuestionsV2', 'academicAssessmentsV2', 'assessmentCompetitionEventsV2', 'assessmentCompetitionEntriesV2', 'assessmentMonthlyRequirementsV2', 'assessmentRosterJobsV2', 'academicAttemptsV2',
-        'academicResultsV2', 'assessmentExpiryQueueV2', 'assessmentRewardSettlementsV2', 'assessmentRewardGrantsV2', 'assessmentMonthlyReviewsV2', 'assessmentMonthlySettlementsV2', 'assessmentMonthlyAccessV2', 'academicCurriculumV2', 'academicSubjectPoliciesV2'
+        'academicResultsV2', 'assessmentExpiryQueueV2', 'assessmentRewardSettlementsV2', 'assessmentRewardGrantsV2', 'assessmentMonthlyReviewsV2', 'assessmentMonthlySettlementsV2', 'assessmentMonthlyAccessV2', 'academicCurriculumV2', 'academicSubjectPoliciesV2', 'partialRefundRequests', 'partialRefundReviewTotals'
       ]);
     }
   }

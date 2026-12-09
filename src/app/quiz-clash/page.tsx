@@ -10,7 +10,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth, useDb } from "@/firebase";
-import { collection, query, where, getDocs, doc, updateDoc, arrayUnion, runTransaction, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, updateDoc, arrayUnion } from "firebase/firestore";
 import type { QuizClashTournament } from "@/lib/quiz-clash-data";
 import type { StudentProfile } from "@/lib/student-data";
 import { Badge } from "@/components/ui/badge";
@@ -47,7 +47,7 @@ function QuizClashPageContent() {
                 throw serverError;
             });
             const tournamentList = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuizClashTournament));
-            setTournaments(tournamentList);
+            setTournaments(tournamentList.filter(t => t.type === 'Practice' && t.entryFee === 0 && t.prizePool === 0));
         } catch (error) {
             console.warn("Quiz Clash fetch error handled.");
             setTournaments([]);
@@ -84,44 +84,8 @@ function QuizClashPageContent() {
     if (!user || !db) return;
 
     try {
-        if (tournament.type === 'Pro') {
-            runTransaction(db, async (transaction) => {
-                const userWalletRef = doc(db, "wallets", user.uid);
-                const tournamentRef = doc(db, "quizClashTournaments", tournament.id);
-
-                const userWalletDoc = await transaction.get(userWalletRef);
-                if (!userWalletDoc.exists() || userWalletDoc.data().balance < tournament.entryFee) {
-                    throw new Error("Insufficient wallet balance.");
-                }
-
-                const newBalance = userWalletDoc.data().balance - tournament.entryFee;
-                transaction.update(userWalletRef, { balance: newBalance });
-
-                transaction.update(tournamentRef, { 
-                    registeredUsers: arrayUnion(user.uid),
-                    prizePool: (tournament.prizePool || 0) + tournament.entryFee,
-                });
-
-                const purchaseTxRef = doc(collection(db, "transactions"));
-                transaction.set(purchaseTxRef, {
-                    user: user.uid,
-                    amount: -tournament.entryFee,
-                    date: serverTimestamp(),
-                    description: `Entry Fee for Quiz Clash: ${tournament.title}`,
-                    status: "Completed",
-                    type: "Purchase",
-                });
-            }).then(() => {
-                toast({ title: "Registration Successful!", description: `You have been registered for ${tournament.title}.` });
-                setIsRegistering(null);
-                router.push(`/quiz-clash/play?tournamentId=${tournament.id}&studentId=${studentId}`);
-            }).catch(async (serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: 'quiz-clash-registration-transaction',
-                    operation: 'write',
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
-            });
+        if (tournament.type !== 'Practice' || tournament.entryFee !== 0 || tournament.prizePool !== 0) {
+            throw new Error("Paid or monetary tournaments are suspended under V8.0.");
         } else {
             const tournamentRef = doc(db, "quizClashTournaments", tournament.id);
             updateDoc(tournamentRef, {
@@ -159,15 +123,15 @@ function QuizClashPageContent() {
         <h1 className="text-4xl font-bold text-primary flex items-center justify-center gap-3">
           <Puzzle className="w-10 h-10" /> Quiz Clash
         </h1>
-        <p className="text-muted-foreground mt-2">Compete in live quiz tournaments and win big!</p>
+        <p className="text-muted-foreground mt-2">Free academic quizzes. Learn and earn recognition.</p>
       </div>
 
       <Card>
         <CardHeader><CardTitle>How It Works</CardTitle></CardHeader>
         <CardContent className="text-sm text-muted-foreground space-y-2 text-center md:text-left">
-            <p>1. Register a student for an upcoming tournament. Pro Clashes require an entry fee.</p>
+            <p>1. Register a student for an upcoming tournament. Participation is free.</p>
             <p>2. Compete in a live time-bound challenge.</p>
-            <p>3. Performance and earnings are automatically synced to the student profile.</p>
+            <p>3. Academic performance is recorded in the student profile.</p>
         </CardContent>
       </Card>
 

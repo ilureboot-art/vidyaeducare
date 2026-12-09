@@ -1,0 +1,11 @@
+# Phase 1P Mathematics checkpoint · 9 December 2026
+
+Verified base: 22f93cb33312d190fe4d665af1954292e3f8fafd. The uploaded Phase 1O archive passed the expected SHA-256 and integrity checks.
+
+Standard 6 Mathematics added GCD and LCM (chapter 5, pages 33–42) and Fractions (chapter 6, pages 43–49). Each bank has 50 Marathi and 50 English drafts with references to its official Balbharati edition. The GCD and LCM bank promoted all twelve eligible staging records once, with a restricted identifier crosswalk. The two banks comprise 200 variants admitted to the regular inventory: 188 newly authored and 12 promoted. Independent integer or rational recalculation checked 180 variants, including all twelve staging records. The other twenty received source-based conceptual and structural checks. The two banks include 100 candidate bilingual families. Human language approval, academic approval and formal bilingual equivalence remain pending.
+
+Mathematics now has seven of nineteen bilingual banks (350 drafts per language) and eight of twenty annual draft tests per language. The twelve remaining banks need 1,200 variants and 24 tests. No existing question was individually resolved, revised or replaced. The prior Patterns calibration and the 1,016 open Standard 4 flags were preserved.
+
+All 98 previous test selections were preserved exactly. Four new tests bring the total to 102, across four complete and four partial annual schedules. The regular banks contain 3,800 items across 38 bilingual chapters, with 1,900 items per language. There are 2,550 scheduled regular IDs and 1,250 currently unscheduled, including 700 permanent reserves in complete schedules. The 27 Marathi FREE Practice drafts remain separate. All 1,300 Science questions and keys and all forty Science draft tests matched the Phase 1O dossier, preserving DRAFT_CONTENT_COMPLETE. Allocation, selection and registry suites passed. The proposed registry increased to 4,848 aliases, including all 4,579 prior bindings with 424 validated extension references.
+
+Bilingual authoring and review remained the limiting work. The Mathematics mission, other subject work and applicability evidence work remain open. No production import, publication, rankings, settlement, deployment or external communication occurred.

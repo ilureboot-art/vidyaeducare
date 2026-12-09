@@ -1,0 +1,1724 @@
+[
+  {
+    "subject": "MH-06-math",
+    "medium": "MARATHI",
+    "status": "APPROVED_ALLOCATION",
+    "question_positions": 500,
+    "double_chapters": [
+      "BAL-601060004:CH:15"
+    ],
+    "evidence": [
+      {
+        "chapter_id": "BAL-601060004:CH:15",
+        "source": "https://ebooks.ebalbharati.in/pdfs/601060004.pdf",
+        "printed_pages": [
+          108
+        ],
+        "reason": "Perimeter and Area is the owner-approved double allocation."
+      }
+    ],
+    "slots": [
+      {
+        "slot": 1,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-601060004:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 2,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-601060004:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 3,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-601060004:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 4,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-601060004:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 5,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-601060004:CH:5"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 6,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-601060004:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 7,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-601060004:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 8,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-601060004:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 9,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-601060004:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 10,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-601060004:CH:10"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 11,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-601060004:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 12,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-601060004:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 13,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-601060004:CH:13"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 14,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-601060004:CH:14"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 15,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-601060004:CH:15"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 16,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-601060004:CH:15"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 17,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-601060004:CH:16"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 18,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-601060004:CH:17"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 19,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-601060004:CH:18"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 20,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-601060004:CH:19"
+        ],
+        "questions": 25,
+        "seconds": 900
+      }
+    ]
+  },
+  {
+    "subject": "MH-06-science",
+    "medium": "MARATHI",
+    "status": "FORMULA_ALLOCATION_ACADEMIC_REVIEW_PENDING",
+    "question_positions": 500,
+    "double_chapters": [
+      "BAL-601050012:CH:2",
+      "BAL-601050012:CH:3",
+      "BAL-601050012:CH:6",
+      "BAL-601050012:CH:7",
+      "BAL-601050012:CH:9",
+      "BAL-601050012:CH:11",
+      "BAL-601050012:CH:12"
+    ],
+    "evidence": [
+      {
+        "chapter_id": "BAL-601050012:CH:2",
+        "source": "https://ebooks.ebalbharati.in/pdfs/601050012.pdf",
+        "printed_pages": [
+          12,
+          17
+        ],
+        "reason": "Measure length using appropriate metric units and separately interpret temperature scales and instruments."
+      },
+      {
+        "chapter_id": "BAL-601050012:CH:3",
+        "source": "https://ebooks.ebalbharati.in/pdfs/601050012.pdf",
+        "printed_pages": [
+          23,
+          26
+        ],
+        "reason": "Select physical methods for heterogeneous mixtures, and separately reason about recovery from a dissolved solution."
+      },
+      {
+        "chapter_id": "BAL-601050012:CH:6",
+        "source": "https://ebooks.ebalbharati.in/pdfs/601050012.pdf",
+        "printed_pages": [
+          52,
+          55
+        ],
+        "reason": "Assess particle behavior and state changes separately from density comparisons and applications."
+      },
+      {
+        "chapter_id": "BAL-601050012:CH:7",
+        "source": "https://ebooks.ebalbharati.in/pdfs/601050012.pdf",
+        "printed_pages": [
+          59,
+          62
+        ],
+        "reason": "Assess kinds and roles of light separately from reflection and the relation of incident and reflected angles."
+      },
+      {
+        "chapter_id": "BAL-601050012:CH:9",
+        "source": "https://ebooks.ebalbharati.in/pdfs/601050012.pdf",
+        "printed_pages": [
+          79,
+          83
+        ],
+        "reason": "Assess food preparation and dietary variety separately from nutrient and deficiency reasoning."
+      },
+      {
+        "chapter_id": "BAL-601050012:CH:11",
+        "source": "https://ebooks.ebalbharati.in/pdfs/601050012.pdf",
+        "printed_pages": [
+          97,
+          102
+        ],
+        "reason": "Distinguish types of force and assess how contact area changes pressure in a controlled comparison."
+      },
+      {
+        "chapter_id": "BAL-601050012:CH:12",
+        "source": "https://ebooks.ebalbharati.in/pdfs/601050012.pdf",
+        "printed_pages": [
+          107,
+          110
+        ],
+        "reason": "Distinguish reference-dependent observations from classification of paths in different motions."
+      }
+    ],
+    "slots": [
+      {
+        "slot": 1,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-601050012:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 2,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-601050012:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 3,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-601050012:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 4,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-601050012:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 5,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-601050012:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 6,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-601050012:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 7,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-601050012:CH:5"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 8,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-601050012:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 9,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-601050012:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 10,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-601050012:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 11,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-601050012:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 12,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-601050012:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 13,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-601050012:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 14,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-601050012:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 15,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-601050012:CH:10"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 16,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-601050012:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 17,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-601050012:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 18,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-601050012:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 19,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-601050012:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 20,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-601050012:CH:13"
+        ],
+        "questions": 25,
+        "seconds": 900
+      }
+    ]
+  },
+  {
+    "subject": "MH-04-world",
+    "medium": "MARATHI",
+    "status": "APPROVED_FORMULA_ALLOCATION",
+    "question_positions": 500,
+    "double_chapters": [],
+    "evidence": [],
+    "slots": [
+      {
+        "slot": 1,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-401000868:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 2,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-401000868:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 3,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-401000868:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 4,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-401000868:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 5,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-401000868:CH:5"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 6,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-401000868:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 7,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-401000868:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 8,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-401000868:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 9,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-401000868:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 10,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-401000868:CH:10",
+          "BAL-401000868:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 11,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-401000868:CH:12",
+          "BAL-401000868:CH:13"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 12,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-401000869:CH:1",
+          "BAL-401000869:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 13,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-401000869:CH:3",
+          "BAL-401000869:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 14,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-401000869:CH:5",
+          "BAL-401000869:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 15,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-401000869:CH:7",
+          "BAL-401000869:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 16,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-401000869:CH:9",
+          "BAL-401000869:CH:10"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 17,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-401000869:CH:11",
+          "BAL-401000869:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 18,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-401000869:CH:13",
+          "BAL-401000869:CH:14"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 19,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-401000869:CH:15",
+          "BAL-401000869:CH:16"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 20,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-401000869:CH:17",
+          "BAL-401000869:CH:18"
+        ],
+        "questions": 25,
+        "seconds": 900
+      }
+    ]
+  },
+  {
+    "subject": "MH-04-math",
+    "medium": "MARATHI",
+    "status": "APPROVED_POPULATED_DRAFT",
+    "question_positions": 500,
+    "double_chapters": [
+      "BAL-401060004:CH:1",
+      "BAL-401060004:CH:3",
+      "BAL-401060004:CH:4",
+      "BAL-401060004:CH:8",
+      "BAL-401060004:CH:9",
+      "BAL-401060004:CH:11"
+    ],
+    "evidence": [],
+    "slots": [
+      {
+        "slot": 1,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-401060004:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 2,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-401060004:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 3,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-401060004:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 4,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-401060004:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 5,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-401060004:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 6,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-401060004:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 7,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-401060004:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 8,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-401060004:CH:5"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 9,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-401060004:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 10,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-401060004:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 11,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-401060004:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 12,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-401060004:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 13,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-401060004:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 14,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-401060004:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 15,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-401060004:CH:10"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 16,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-401060004:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 17,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-401060004:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 18,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-401060004:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 19,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-401060004:CH:13"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 20,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-401060004:CH:14"
+        ],
+        "questions": 25,
+        "seconds": 900
+      }
+    ]
+  },
+  {
+    "subject": "MH-06-math",
+    "medium": "ENGLISH",
+    "status": "APPROVED_ALLOCATION",
+    "question_positions": 500,
+    "double_chapters": [
+      "BAL-603060004:CH:15"
+    ],
+    "evidence": [
+      {
+        "chapter_id": "BAL-603060004:CH:15",
+        "source": "https://ebooks.ebalbharati.in/pdfs/603060004.pdf",
+        "printed_pages": [
+          108
+        ],
+        "reason": "Perimeter and Area is the owner-approved double allocation."
+      }
+    ],
+    "slots": [
+      {
+        "slot": 1,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-603060004:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 2,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-603060004:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 3,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-603060004:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 4,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-603060004:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 5,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-603060004:CH:5"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 6,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-603060004:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 7,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-603060004:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 8,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-603060004:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 9,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-603060004:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 10,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-603060004:CH:10"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 11,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-603060004:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 12,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-603060004:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 13,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-603060004:CH:13"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 14,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-603060004:CH:14"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 15,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-603060004:CH:15"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 16,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-603060004:CH:15"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 17,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-603060004:CH:16"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 18,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-603060004:CH:17"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 19,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-603060004:CH:18"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 20,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-603060004:CH:19"
+        ],
+        "questions": 25,
+        "seconds": 900
+      }
+    ]
+  },
+  {
+    "subject": "MH-06-science",
+    "medium": "ENGLISH",
+    "status": "FORMULA_ALLOCATION_ACADEMIC_REVIEW_PENDING",
+    "question_positions": 500,
+    "double_chapters": [
+      "BAL-603050012:CH:2",
+      "BAL-603050012:CH:3",
+      "BAL-603050012:CH:6",
+      "BAL-603050012:CH:7",
+      "BAL-603050012:CH:9",
+      "BAL-603050012:CH:11",
+      "BAL-603050012:CH:12"
+    ],
+    "evidence": [
+      {
+        "chapter_id": "BAL-603050012:CH:2",
+        "source": "https://ebooks.ebalbharati.in/pdfs/603050012.pdf",
+        "printed_pages": [
+          12,
+          17
+        ],
+        "reason": "Measure length using appropriate metric units and separately interpret temperature scales and instruments."
+      },
+      {
+        "chapter_id": "BAL-603050012:CH:3",
+        "source": "https://ebooks.ebalbharati.in/pdfs/603050012.pdf",
+        "printed_pages": [
+          23,
+          26
+        ],
+        "reason": "Select physical methods for heterogeneous mixtures, and separately reason about recovery from a dissolved solution."
+      },
+      {
+        "chapter_id": "BAL-603050012:CH:6",
+        "source": "https://ebooks.ebalbharati.in/pdfs/603050012.pdf",
+        "printed_pages": [
+          52,
+          55
+        ],
+        "reason": "Assess particle behavior and state changes separately from density comparisons and applications."
+      },
+      {
+        "chapter_id": "BAL-603050012:CH:7",
+        "source": "https://ebooks.ebalbharati.in/pdfs/603050012.pdf",
+        "printed_pages": [
+          59,
+          62
+        ],
+        "reason": "Assess kinds and roles of light separately from reflection and the relation of incident and reflected angles."
+      },
+      {
+        "chapter_id": "BAL-603050012:CH:9",
+        "source": "https://ebooks.ebalbharati.in/pdfs/603050012.pdf",
+        "printed_pages": [
+          79,
+          83
+        ],
+        "reason": "Assess food preparation and dietary variety separately from nutrient and deficiency reasoning."
+      },
+      {
+        "chapter_id": "BAL-603050012:CH:11",
+        "source": "https://ebooks.ebalbharati.in/pdfs/603050012.pdf",
+        "printed_pages": [
+          97,
+          102
+        ],
+        "reason": "Distinguish types of force and assess how contact area changes pressure in a controlled comparison."
+      },
+      {
+        "chapter_id": "BAL-603050012:CH:12",
+        "source": "https://ebooks.ebalbharati.in/pdfs/603050012.pdf",
+        "printed_pages": [
+          107,
+          110
+        ],
+        "reason": "Distinguish reference-dependent observations from classification of paths in different motions."
+      }
+    ],
+    "slots": [
+      {
+        "slot": 1,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-603050012:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 2,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-603050012:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 3,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-603050012:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 4,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-603050012:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 5,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-603050012:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 6,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-603050012:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 7,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-603050012:CH:5"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 8,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-603050012:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 9,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-603050012:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 10,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-603050012:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 11,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-603050012:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 12,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-603050012:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 13,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-603050012:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 14,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-603050012:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 15,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-603050012:CH:10"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 16,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-603050012:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 17,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-603050012:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 18,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-603050012:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 19,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-603050012:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 20,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-603050012:CH:13"
+        ],
+        "questions": 25,
+        "seconds": 900
+      }
+    ]
+  },
+  {
+    "subject": "MH-04-world",
+    "medium": "ENGLISH",
+    "status": "APPROVED_FORMULA_ALLOCATION",
+    "question_positions": 500,
+    "double_chapters": [],
+    "evidence": [],
+    "slots": [
+      {
+        "slot": 1,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-403000868:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 2,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-403000868:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 3,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-403000868:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 4,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-403000868:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 5,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-403000868:CH:5"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 6,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-403000868:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 7,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-403000868:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 8,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-403000868:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 9,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-403000868:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 10,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-403000868:CH:10",
+          "BAL-403000868:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 11,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-403000868:CH:12",
+          "BAL-403000868:CH:13"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 12,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-403000869:CH:1",
+          "BAL-403000869:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 13,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-403000869:CH:3",
+          "BAL-403000869:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 14,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-403000869:CH:5",
+          "BAL-403000869:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 15,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-403000869:CH:7",
+          "BAL-403000869:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 16,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-403000869:CH:9",
+          "BAL-403000869:CH:10"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 17,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-403000869:CH:11",
+          "BAL-403000869:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 18,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-403000869:CH:13",
+          "BAL-403000869:CH:14"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 19,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-403000869:CH:15",
+          "BAL-403000869:CH:16"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 20,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-403000869:CH:17",
+          "BAL-403000869:CH:18"
+        ],
+        "questions": 25,
+        "seconds": 900
+      }
+    ]
+  },
+  {
+    "subject": "MH-04-math",
+    "medium": "ENGLISH",
+    "status": "APPROVED_POPULATED_DRAFT",
+    "question_positions": 500,
+    "double_chapters": [
+      "BAL-403060004:CH:1",
+      "BAL-403060004:CH:3",
+      "BAL-403060004:CH:4",
+      "BAL-403060004:CH:8",
+      "BAL-403060004:CH:9",
+      "BAL-403060004:CH:11"
+    ],
+    "evidence": [],
+    "slots": [
+      {
+        "slot": 1,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-403060004:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 2,
+        "month": 6,
+        "chapter_ids": [
+          "BAL-403060004:CH:1"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 3,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-403060004:CH:2"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 4,
+        "month": 7,
+        "chapter_ids": [
+          "BAL-403060004:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 5,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-403060004:CH:3"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 6,
+        "month": 8,
+        "chapter_ids": [
+          "BAL-403060004:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 7,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-403060004:CH:4"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 8,
+        "month": 9,
+        "chapter_ids": [
+          "BAL-403060004:CH:5"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 9,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-403060004:CH:6"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 10,
+        "month": 10,
+        "chapter_ids": [
+          "BAL-403060004:CH:7"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 11,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-403060004:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 12,
+        "month": 11,
+        "chapter_ids": [
+          "BAL-403060004:CH:8"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 13,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-403060004:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 14,
+        "month": 12,
+        "chapter_ids": [
+          "BAL-403060004:CH:9"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 15,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-403060004:CH:10"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 16,
+        "month": 1,
+        "chapter_ids": [
+          "BAL-403060004:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 17,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-403060004:CH:11"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 18,
+        "month": 2,
+        "chapter_ids": [
+          "BAL-403060004:CH:12"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 19,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-403060004:CH:13"
+        ],
+        "questions": 25,
+        "seconds": 900
+      },
+      {
+        "slot": 20,
+        "month": 3,
+        "chapter_ids": [
+          "BAL-403060004:CH:14"
+        ],
+        "questions": 25,
+        "seconds": 900
+      }
+    ]
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "run_batch": 0.589,
+  "verify": 0.03,
+  "calibrate_patterns": 0.025,
+  "populate": 0.232,
+  "checkpoint": 0.065,
+  "registry": 0.106
+}

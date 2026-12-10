@@ -1,0 +1,21 @@
+import {describe,it,expect} from 'vitest';
+import {monthlyTopperPreview} from './mockarena-monthly-recognition-v12';
+const row={studentId:'a',score:45,max:50,durationMs:1000,requiredCount:2,completedCount:2,eligible:true};
+const base={month:'2026-06',standard:4,revision:'r1',rosterVerified:true,monthClosed:true,blockers:[],participants:[row]};
+describe('monthly recognition',()=>{
+ it('recognizes eligible student',()=>expect(monthlyTopperPreview(base).winner?.studentId).toBe('a'));
+ it('excludes exactly 80 percent',()=>expect(monthlyTopperPreview({...base,participants:[{...row,score:40}]}).winner).toBeNull());
+ it('includes low valid scores in aggregate',()=>expect(monthlyTopperPreview({...base,participants:[{...row,score:41}]}).winner).not.toBeNull());
+ it('excludes missing test',()=>expect(monthlyTopperPreview({...base,participants:[{...row,score:25,max:25,completedCount:1}]}).winner).toBeNull());
+ it('excludes ineligible student',()=>expect(monthlyTopperPreview({...base,participants:[{...row,eligible:false}]}).winner).toBeNull());
+ it('ranks by percentage',()=>expect(monthlyTopperPreview({...base,participants:[row,{...row,studentId:'b',score:46}]}).winner?.studentId).toBe('b'));
+ it('breaks tie by time',()=>expect(monthlyTopperPreview({...base,participants:[row,{...row,studentId:'b',durationMs:999}]}).winner?.studentId).toBe('b'));
+ it('blocks exact tie',()=>expect(monthlyTopperPreview({...base,participants:[row,{...row,studentId:'b'}]}).winner).toBeNull());
+ it('blocks unverified roster',()=>expect(monthlyTopperPreview({...base,rosterVerified:false}).winner).toBeNull());
+ it('blocks open month',()=>expect(monthlyTopperPreview({...base,monthClosed:false}).winner).toBeNull());
+ it('preserves upstream blockers',()=>expect(monthlyTopperPreview({...base,blockers:['REVIEW']}).winner).toBeNull());
+ it('rejects duplicate students',()=>expect(()=>monthlyTopperPreview({...base,participants:[row,row]})).toThrow());
+ it('rejects April',()=>expect(()=>monthlyTopperPreview({...base,month:'2027-04'})).toThrow());
+ it('rejects invalid max',()=>expect(()=>monthlyTopperPreview({...base,participants:[{...row,max:51}]})).toThrow());
+ it('noncash candidate only',()=>expect(monthlyTopperPreview(base)).toMatchObject({monetaryValuePaise:0,redeemable:false,certificateIssued:false}));
+});

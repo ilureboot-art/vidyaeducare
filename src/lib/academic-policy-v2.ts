@@ -15,7 +15,10 @@ export function scheduleSlots(startYear:number) {
  return Array.from({length:20},(_,i)=>{const m=5+Math.floor(i/2);return {sequence:i+1,year:startYear+Math.floor(m/12),month:m%12+1,monthlyTestNumber:i%2+1};});
 }
 export function accessMode(languageCode:string|null, override?:Access):Access {
- return override ?? (['mr','en','hi'].includes(languageCode??'')?'FREE':'PAID');
+ // V12.1: only Marathi and Hindi language subjects are free.
+ // Retain the parameter for caller compatibility; legacy overrides cannot bypass this policy.
+ void override;
+ return ['mr','hi'].includes(languageCode??'')?'FREE':'PAID';
 }
 export function above80(score:number,max:number):boolean {
  return Number.isFinite(score)&&Number.isFinite(max)&&max>0&&score>=0&&score<=max&&score*5>max*4;

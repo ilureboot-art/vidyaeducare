@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {createHash} from 'node:crypto';
+import {MEDIA,prepareQuestionReview,type Medium} from '@/lib/quizclash-question-review-v12';
 import {adminDb} from '@/firebase/admin-init';
 import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {quizClashCalendar} from '@/lib/quizclash-calendar-v12';
@@ -23,25 +24,31 @@ export async function POST(request:NextRequest){
  const ref=adminDb.collection('quizClashAttemptsV12').doc(id),prior=(await tx.get(ref)).data();
  const now=Date.now(),start=Date.parse(expected.startsAt),end=Date.parse(expected.endsAt);
  if(prior&&(prior.studentId!==b.studentId||prior.parentId!==uid||prior.eventId!==b.eventId))throw new Invalid('Attempt unavailable');
+ const medium=prior?.medium??student.academic?.language;
+ if(!MEDIA.includes(medium as Medium)||!Array.isArray(event.mediums)||!event.mediums.includes(medium))throw new Invalid('Approved medium unavailable');
  if(b.action==='register'){
  if(prior)return {registered:true};
  if(now>=start)throw new Invalid('Registration closed');
- tx.create(ref,{studentId:b.studentId,parentId:uid,eventId:b.eventId,status:'REGISTERED',registeredAt:now});
+ tx.create(ref,{studentId:b.studentId,parentId:uid,eventId:b.eventId,status:'REGISTERED',medium,questionRevision:event.questionRevision,registeredAt:now});
  return {registered:true};
  }
  if(!prior)throw new Invalid('Registration required');
  if(prior.status==='FINALIZED'){if(b.action==='submit')return {status:'FINALIZED',result:prior.result};throw new Invalid('Attempt finalized');}
  const bank=(await tx.get(adminDb.collection('quizClashPrivateQuestionsV12').doc(b.eventId))).data();
- if(!bank||bank.revision!==event.questionRevision||typeof bank.revision!=='string'||!bank.revision||!Array.isArray(bank.questions))throw new Invalid('Question bank unavailable');
- const q=bank.questions.map((x:any)=>({id:x.id,optionCount:Array.isArray(x.options)?x.options.length:0,correctIndex:x.correctIndex}));
+ if(!bank||bank.revision!==event.questionRevision||prior.questionRevision!==bank.revision||bank.eventId!==b.eventId||bank.year!==event.academicStartYear||!Array.isArray(bank.variants))throw new Invalid('Question bank unavailable');
+ const rebuilt=prepareQuestionReview(bank.year,b.eventId,bank.sourceRevision,bank.variants);
+ if(rebuilt.revision!==bank.revision)throw new Invalid('Question revision mismatch');
+ const variant=rebuilt.variants.find(v=>v.medium===medium);
+ if(!variant)throw new Invalid('Approved medium unavailable');
+ const questions=variant.questions;
+ const q=questions.map(x=>({id:x.id,optionCount:x.options.length,correctIndex:x.correctIndex}));
  validateQuizQuestions(q);
- if(bank.questions.some((x:any)=>typeof x.prompt!=='string'||!x.prompt.trim()||!x.options.every((o:unknown)=>typeof o==='string')))throw new Invalid('Invalid questions');
  if(b.action==='start'){
  if(now<start||now>=end)throw new Invalid('Event not live');
  const state=prior.status==='REGISTERED'?startQuiz(q,now,start,end):prior.state as QuizState;
  if(prior.status==='REGISTERED')tx.update(ref,{status:'ACTIVE',state,questionRevision:bank.revision});
  else if(prior.status!=='ACTIVE'||prior.questionRevision!==bank.revision)throw new Invalid('Attempt unavailable');
- return {status:'ACTIVE',state,questions:bank.questions.map((x:any)=>({id:x.id,prompt:x.prompt,options:x.options}))};
+ return {status:'ACTIVE',state,medium,questions:questions.map(x=>({id:x.id,prompt:x.prompt,options:x.options}))};
  }
  if(prior.status!=='ACTIVE'||prior.questionRevision!==bank.revision)throw new Invalid('Attempt unavailable');
  const state=prior.state as QuizState;
@@ -50,7 +57,7 @@ export async function POST(request:NextRequest){
  }
  const final=finalizeQuiz(q,state,now);
  tx.update(ref,{status:'FINALIZED',state:final.state,result:final.result});
- tx.create(adminDb.collection('quizClashResultsV12').doc(id),{studentId:b.studentId,eventId:b.eventId,standard:event.standard,...final.result});
+ tx.create(adminDb.collection('quizClashResultsV12').doc(id),{studentId:b.studentId,eventId:b.eventId,standard:event.standard,medium,questionRevision:bank.revision,...final.result});
  return {status:'FINALIZED',result:final.result};
  });
  return NextResponse.json(result,{headers});

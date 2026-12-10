@@ -10,6 +10,11 @@ export async function GET(request:NextRequest){
  try{
  const {uid}=await verifyRequester(request);
  const studentId=request.nextUrl.searchParams.get('studentId')??'';
+ if(request.nextUrl.searchParams.get('view')==='students'){
+ const profiles=await adminDb.collection('students').where('parentId','==',uid).limit(101).get();
+ if(profiles.size>100)return NextResponse.json({error:'Student list exceeds limit'},{status:409,headers});
+ return NextResponse.json({students:profiles.docs.filter(d=>d.data().archived!==true).map(d=>({id:d.id,name:typeof d.data().name==='string'?d.data().name:'Student'}))},{headers});
+ }
  if(!/^[A-Za-z0-9_-]{1,100}$/.test(studentId))return NextResponse.json({error:'Student selection required'},{status:400,headers});
  const student=(await adminDb.collection('students').doc(studentId).get()).data();
  if(!student||student.parentId!==uid||student.archived===true)return NextResponse.json({error:'Student unavailable'},{status:404,headers});

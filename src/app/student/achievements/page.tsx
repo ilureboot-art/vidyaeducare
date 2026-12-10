@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
+import {QuizClashStudentV12} from '@/components/quizclash-student-v12';
 import {StudentRankingV12} from '@/components/student-ranking-v12';
 import {StudentPerformanceV12} from '@/components/student-performance-v12';
 import {useAuth} from '@/firebase';
@@ -36,5 +37,5 @@ function StudentSelector({getToken}:{getToken:()=>Promise<string>}){
  if(error)return <p role="alert">{error}</p>;
  if(!students)return <p role="status">Loading students…</p>;
  if(!students.length)return <p>No active student profiles.</p>;
- return <section className="mx-auto max-w-5xl p-4"><label htmlFor="achievement-student">Select student</label><select id="achievement-student" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Choose student</option>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>{selected&&<div key={selected}><StudentPerformanceV12 studentId={selected} getToken={getToken}/><StudentRankingV12 studentId={selected} getToken={getToken}/><Dashboard studentId={selected} getToken={getToken}/></div>}</section>;
+ return <section className="mx-auto max-w-5xl p-4"><label htmlFor="achievement-student">Select student</label><select id="achievement-student" value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Choose student</option>{students.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>{selected&&<div key={selected}><StudentPerformanceV12 studentId={selected} getToken={getToken}/><StudentRankingV12 studentId={selected} getToken={getToken}/><QuizClashStudentV12 studentId={selected} getToken={getToken}/><Dashboard studentId={selected} getToken={getToken}/></div>}</section>;
 }

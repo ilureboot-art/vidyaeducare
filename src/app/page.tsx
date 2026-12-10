@@ -59,9 +59,9 @@ const features = [
   },
   {
     icon: Trophy,
-    title: "Win Prizes",
+    title: "Academic Recognition",
     description:
-      "Compete on live leaderboards in MockArena sessions and win real cash rewards for top scores.",
+      "Practice curriculum-aligned questions and track academic progress.",
   },
   {
     icon: Users,
@@ -188,7 +188,7 @@ export default function HomePage() {
     const url = window.location.origin;
     const faqUrl = `${url}#faq`;
     const template =
-      promotionalMessage || defaultStoreConfig.promotionalMessage || "";
+      "Vidya EduCare | Standards 4–10. Planned V12.1: Marathi and Hindi mock tests free; English and other applicable subjects paid. Free QuizClash for registered students. New subscription benefits are subject to rollout. {share_url}";
     const message = template
       .replace(/{share_url}/g, url)
       .replace(/{faq_url}/g, faqUrl);
@@ -221,8 +221,7 @@ export default function HomePage() {
               Vidya <span className="text-accent">EduCare</span>
             </h1>
             <p className="text-xl md:text-2xl text-muted-foreground font-medium leading-relaxed">
-              Empowering students with cutting-edge AI tools and rewarding
-              academic excellence with real-time prizes.
+              Build academic confidence with curriculum-aligned practice and AI learning tools.
             </p>
 
             {user ? (
@@ -290,16 +289,26 @@ export default function HomePage() {
                 </div>
                 <div>
                   <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">
-                    Active Prize Pool
+                    Academic Focus
                   </p>
-                  <p className="text-2xl font-black text-primary">₹2,500.00+</p>
+                  <p className="text-2xl font-black text-primary">Standards 4–10</p>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Live Status Bar */}
+        <section id="mockarena-plans" className="space-y-6">
+<h2 className="text-3xl font-bold text-primary">MockArena — revised learning plans</h2>
+<p className="text-sm text-muted-foreground">Planned V12.1 benefits. Availability and pricing are subject to verified rollout; check the store before purchase.</p>
+<div className="grid gap-4 md:grid-cols-2">
+<Card><CardHeader><CardTitle>Free plan</CardTitle></CardHeader><CardContent>Marathi and Hindi language tests where applicable; basic performance reports.</CardContent></Card>
+<Card><CardHeader><CardTitle>Paid plan</CardTitle></CardHeader><CardContent>All applicable subjects including English; planned chapter, topic and concept analysis. Annual ₹7,700 + GST or six months ₹3,850 + GST. Both AI tools free for the first month after eligible subscription activation.</CardContent></Card>
+</div>
+<p>AI Doubt Solver and AI Notes Generator: planned standalone price ₹750 + GST each per month. QuizClash: planned free entry for all registered students, two competitions per standard per month, 25 questions in 15 minutes at 7 PM IST. No cash award activation announced.</p>
+<PromotionShare title="Vidya Educare — MockArena learning plans" description="Planned V12.1: Marathi and Hindi tests free; all other applicable subjects paid. Both AI tools free for one month with eligible MockArena subscription. Free QuizClash for registered students. Subject to verified rollout." path="/#mockarena-plans" />
+</section>
+{/* Live Status Bar */}
         <div className="bg-primary p-4 rounded-full flex flex-col md:flex-row items-center justify-center gap-4 md:gap-12 shadow-xl border border-white/20">
           <div className="flex items-center gap-2 text-white">
             <CheckCircle2 className="w-5 h-5 fill-white text-primary" />
@@ -565,7 +574,7 @@ export default function HomePage() {
                             {student.accuracy.toFixed(0)}% Accuracy
                           </Badge>
                           <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
-                            {student.score} / 30 Correct
+                            {student.score} Correct
                           </p>
                         </div>
                       </div>
@@ -706,8 +715,7 @@ export default function HomePage() {
               <Quote className="w-20 h-20 text-primary opacity-10" />
               <h2 className="text-4xl md:text-5xl font-black text-primary tracking-tight leading-tight italic">
                 &quot;Our mission is to democratize elite academic coaching and
-                bridge the gap between academic effort and financial
-                reward.&quot;
+                support academic progress through practice and feedback.&quot;
               </h2>
               <div className="pt-6 border-t-4 border-primary/5">
                 <p className="text-3xl font-black text-primary tracking-tight uppercase">
@@ -767,10 +775,7 @@ export default function HomePage() {
                     a robust referral-based passive income engine.
                   </p>
                   <p className="mt-4">
-                    <b>Benefits:</b> Students win cash rewards for excellence
-                    (MockArena & Quiz Clash); Parents get a productive learning
-                    environment; Associates (IBAs) start a zero-investment
-                    professional business.
+                    <b>Benefits:</b> Students practise and track learning progress; parents gain insight into academic development.
                   </p>
                 </AccordionContent>
               </AccordionItem>
@@ -804,10 +809,7 @@ export default function HomePage() {
                   How do MockArena rewards work?
                 </AccordionTrigger>
                 <AccordionContent className="text-muted-foreground text-lg font-medium leading-relaxed pb-6">
-                  Participate in live curriculum-aligned sessions. Achieve an{" "}
-                  <b>80% accuracy minimum</b> and rank in the top 5 participants
-                  to win instant cash prizes (up to ₹250 per session) credited
-                  directly to your parent wallet.
+                  The revised policy focuses on academic recognition, not cash prizes. New recognition features are subject to rollout.
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem
@@ -818,10 +820,7 @@ export default function HomePage() {
                   What is Quiz Clash and its rewards?
                 </AccordionTrigger>
                 <AccordionContent className="text-muted-foreground text-lg font-medium leading-relaxed pb-6">
-                  Quiz Clash features high-stakes live tournaments.{" "}
-                  <b>Pro Clashes</b> use entry fees to form a prize pool, where
-                  80% is shared among the top 4 performers (40%, 30%, 20%, 10%).{" "}
-                  <b>Practice Clashes</b> are free for preparation.
+                  The planned QuizClash format is free for registered paid and unpaid students, with two standard-wise competitions per month. Cash awards are not active under the revised policy.
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem
@@ -838,7 +837,7 @@ export default function HomePage() {
                     with others.
                   </p>
                   <p className="mt-4">
-                    <b>Income:</b> Earn a <b>10% commission</b> on every
+                    <b>Income:</b> Commission is subject to applicable approved rates on each
                     MockArena subscription purchased using your code.
                     Commissions are instantly credited to your wallet upon sale
                     approval.
@@ -873,12 +872,12 @@ export default function HomePage() {
             <h2 className="text-5xl md:text-7xl font-black tracking-tighter uppercase italic leading-none">
               Ready to start your <br />
               <span className="text-primary bg-white px-6 inline-block mt-4 rounded-2xl transform -rotate-1">
-                winning streak?
+                learning journey?
               </span>
             </h2>
             <p className="text-accent-foreground font-bold text-2xl max-w-3xl mx-auto opacity-95">
               Join the national community of goal-oriented students competing
-              and winning rewards every single day.
+              and developing academic skills.
             </p>
             <div className="mt-8 flex gap-6 justify-center flex-wrap">
               <Button

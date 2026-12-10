@@ -18,7 +18,7 @@ export function permissionForAdminPath(path: string): AdminPermission {
   if (/\/payments|\/transactions|\/iba|\/reward-eligibility|\/referral-rewards|\/approval-inbox/.test(path)) return 'payments';
   if (/\/audit/.test(path)) return 'audit';
   if (/\/roles|\/admin-management/.test(path)) return 'roles';
-  if (/\/schedule|\/question-bank|\/leaderboard/.test(path)) return 'academic';
+  if (/\/schedule|\/question-bank|\/leaderboard|\/certificates/.test(path)) return 'academic';
   if (/\/support|\/chat/.test(path)) return 'support';
   return 'configuration';
 }

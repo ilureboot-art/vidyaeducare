@@ -38,6 +38,7 @@ import { useAuthService } from "@/firebase";
 import { signOut } from "firebase/auth";
 
 const adminNavItems = [
+  { href: "/admin/certificates", label: "Certificate Management", icon: Trophy },
   { href: "/admin/referral-rewards", label: "Referral Rewards", icon: Gift },
   { href: "/admin/page-instructions", label: "Page Instructions", icon: BookCopy },
   { href: "/admin/analytics", label: "Dashboard", icon: LayoutDashboard },

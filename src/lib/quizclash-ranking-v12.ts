@@ -1,0 +1,18 @@
+export type QuizResult = {studentId:string;eventId:string;standard:number;medium:string;score:number;durationMs:number;finalized:boolean;valid:boolean};
+export function rankQuizResults(rows:readonly QuizResult[], event:{id:string;standard:number;approvedMedia:readonly string[];equivalenceApproved:boolean}) {
+ if(!event.id.trim() || !Number.isInteger(event.standard)||event.standard<4||event.standard>10) throw Error('Invalid event');
+ if(!event.approvedMedia.length || event.approvedMedia.some(m=>!['MARATHI','ENGLISH','SEMI_ENGLISH'].includes(m)) || new Set(event.approvedMedia).size!==event.approvedMedia.length) throw Error('Invalid media');
+ if(event.approvedMedia.length>1&&!event.equivalenceApproved) throw Error('Equivalence approval required');
+ const seen=new Set<string>();
+ for(const r of rows){
+  if(!r.studentId.trim()||seen.has(r.studentId)||r.eventId!==event.id||r.standard!==event.standard||!event.approvedMedia.includes(r.medium)) throw Error('Invalid or duplicate result scope');
+  if(!Number.isInteger(r.score)||r.score<0||r.score>25||!Number.isInteger(r.durationMs)||r.durationMs<0||r.durationMs>900000) throw Error('Invalid result values');
+  seen.add(r.studentId);
+ }
+ const eligible=rows.filter(r=>r.finalized&&r.valid&&r.score>20).sort((a,b)=>b.score-a.score||a.durationMs-b.durationMs||a.studentId.localeCompare(b.studentId));
+ let rank=0;
+ return eligible.map((r,i)=>{
+  if(i===0||r.score!==eligible[i-1].score||r.durationMs!==eligible[i-1].durationMs) rank=i+1;
+  return {...r,rank,cashSettlementEnabled:false as const};
+ });
+}

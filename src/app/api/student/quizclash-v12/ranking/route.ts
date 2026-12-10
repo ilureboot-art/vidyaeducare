@@ -17,9 +17,13 @@ export async function GET(request:NextRequest){
  if(!s||s.parentId!==uid||s.archived===true||!a||a.parentId!==uid||a.studentId!==studentId||a.eventId!==eventId||a.status!=='FINALIZED')return null;
  const r=(await tx.get(adminDb.collection('quizClashRankingsV12').doc(eventId))).data();
  if(!r||!['PROVISIONAL','FINAL'].includes(r.status)||!Array.isArray(r.ranked))return null;
- const o=(await tx.get(adminDb.collection('quizClashObjectionsV12').doc(id))).data();
+ if(typeof r.revision!=='string'||!/^[a-f0-9]{64}$/.test(r.revision))return null;
+ const revisionId=createHash('sha256').update(JSON.stringify([eventId,studentId,r.revision])).digest('hex');
+ const current=(await tx.get(adminDb.collection('quizClashObjectionsV12').doc(revisionId))).data();
+ const legacy=(await tx.get(adminDb.collection('quizClashObjectionsV12').doc(id))).data();
+ const o=current??(legacy?.revision===r.revision?legacy:undefined);
  const rows=r.ranked.map(x=>({rank:x.rank,medium:x.medium,score:x.score,durationMs:x.durationMs,isSelf:x.studentId===studentId}));
- return {eventId,status:r.status,rows,ownScore:a.result?.score??null,canObject:r.status==='PROVISIONAL'&&Date.now()<r.objectionClosesAtMs&&!o,objection:o?{status:o.status,reason:o.reason,reviewReason:o.reviewReason??null}:null};
+ return {eventId,revision:r.revision,serverNow:Date.now(),objectionClosesAtMs:r.objectionClosesAtMs??null,status:r.status,rows,ownScore:a.result?.score??null,canObject:r.status==='PROVISIONAL'&&Date.now()<r.objectionClosesAtMs&&!o,objection:o?{status:o.status,reason:o.reason,reviewReason:o.reviewReason??null}:null};
  },{readOnly:true});
  return NextResponse.json(data??{error:'Ranking unavailable'},{status:data?200:404,headers});
  }catch(e){return NextResponse.json({error:e instanceof RequestAuthError?e.message:'Unable to load ranking'},{status:e instanceof RequestAuthError?e.status:500,headers});}

@@ -1,5 +1,6 @@
 "use client";
 
+import { QuizClashQuestionManagementV12 } from "@/components/quizclash-question-management-v12";
 import { QuizClashAdminCalendarV12 } from "@/components/quizclash-admin-calendar-v12";
 import React, { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -212,6 +213,7 @@ export default function AdminQuizClashPage() {
     return (
         <div className="space-y-6">
             <QuizClashAdminCalendarV12 getToken={getCalendarToken}/>
+            <QuizClashQuestionManagementV12 getToken={getCalendarToken}/>
             <div className="flex items-center justify-between">
                 <h1 className="text-3xl font-bold flex items-center gap-2"><Puzzle/> Quiz Clash Management</h1>
                 <Button variant="outline" size="sm" onClick={() => fetchData(true)} disabled={isRefreshing}>

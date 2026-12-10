@@ -413,6 +413,7 @@ function ProfilePageContent() {
                 <div className="h-2 bg-primary w-full" />
                 <CardHeader>
                     <CardTitle className="text-2xl flex items-center gap-2"><User className="text-primary" /> Parent Account</CardTitle>
+                    <Link href="/student/achievements" className="inline-flex w-fit rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent focus-visible:outline focus-visible:outline-2">Academic achievements, XP, badges and certificates</Link>
                     <CardDescription>Primary profile for managing student subscriptions and wallet.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">

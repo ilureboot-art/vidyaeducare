@@ -1,5 +1,6 @@
 "use client";
 
+import { QuizClashAdminCalendarV12 } from "@/components/quizclash-admin-calendar-v12";
 import React, { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -33,6 +34,7 @@ export default function AdminQuizClashPage() {
     const { toast } = useToast();
     const db = useDb();
     const { user } = useAuth();
+    const getCalendarToken = useCallback(async () => { if (!user) throw Error("Authentication required"); return user.getIdToken(); }, [user]);
     const [privateQuestions, setPrivateQuestions] = useState('');
     const [endsAt, setEndsAt] = useState('');
     const [tournaments, setTournaments] = useState<QuizClashTournament[] | null>(null);
@@ -209,6 +211,7 @@ export default function AdminQuizClashPage() {
 
     return (
         <div className="space-y-6">
+            <QuizClashAdminCalendarV12 getToken={getCalendarToken}/>
             <div className="flex items-center justify-between">
                 <h1 className="text-3xl font-bold flex items-center gap-2"><Puzzle/> Quiz Clash Management</h1>
                 <Button variant="outline" size="sm" onClick={() => fetchData(true)} disabled={isRefreshing}>

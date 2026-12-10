@@ -88,7 +88,11 @@ export async function POST(request: NextRequest) {
         return { saved: true };
       }
       return { deadline: state.deadline, serverNow: now, choices: state.choices,
-        questions: questions.map(({ text, options }) => ({ text, options })) };
+        questions: questions.map(({ text, options }) => {
+          if (typeof text !== 'string' || !Array.isArray(options) || options.length !== 4 ||
+              !options.every(option => typeof option === 'string')) throw new TestEngineError('Invalid assessment question.', 409);
+          return { text, options: [...options] };
+        }) };
     });
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

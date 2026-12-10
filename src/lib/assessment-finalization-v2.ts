@@ -1,6 +1,6 @@
 import type { DocumentData, DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore';
 import { competitive, perTestCash, scoreAssessment } from './assessment-v2';
-import { recognitionEventKey } from './recognition-certificate-v12';
+import { recognitionEventKey, certificateKey, newVerificationCode, type CertificateScope } from './recognition-certificate-v12';
 
 export function writeAssessmentResult(
   tx: Transaction, attempt: DocumentReference, state: DocumentData, answers: number[], now: number,
@@ -41,6 +41,13 @@ export function writeAssessmentResult(
       badge: ['BRONZE','BRONZE','SILVER','GOLD','PLATINUM'][marks.score - 21],
       createdAt: result.completedAt, redeemable: false, resultId: attempt.id,
     });
+    if (marks.score === 25) {
+      const scope: CertificateScope = {studentId, type:'PERFECT_SCORE', standard, scopeId:eventId};
+      const certificateId = certificateKey(scope);
+      const verificationCode = newVerificationCode();
+      tx.create(db.collection('academicCertificatesV12').doc(certificateId), {...scope, verificationCode, issuedAt:result.completedAt, status:'ACTIVE', resultId:attempt.id});
+      tx.create(db.collection('academicCertificateVerificationV12').doc(verificationCode), {certificateId});
+    }
   }
   tx.delete(db.doc(`assessmentExpiryQueueV2/${attempt.id}`));
   return result;

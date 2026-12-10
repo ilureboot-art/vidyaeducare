@@ -1,5 +1,6 @@
 import type { DocumentData, DocumentReference, Firestore, Transaction } from 'firebase-admin/firestore';
 import { competitive, perTestCash, scoreAssessment } from './assessment-v2';
+import { recognitionEventKey } from './recognition-certificate-v12';
 
 export function writeAssessmentResult(
   tx: Transaction, attempt: DocumentReference, state: DocumentData, answers: number[], now: number,
@@ -29,6 +30,18 @@ export function writeAssessmentResult(
   const db = attempt.firestore;
   tx.update(attempt, { result, choices: answers });
   tx.create(db.doc(`academicResultsV2/${attempt.id}`), result);
+  if (result.rankingEligible && access === 'PAID' && verifiedPaid && marks.max === 25 &&
+      Number.isInteger(marks.score) && marks.score >= 21 && marks.score <= 25 &&
+      Number.isInteger(standard) && standard >= 4 && standard <= 10 &&
+      typeof competitionId === 'string' && /^[a-f0-9]{64}$/.test(competitionId)) {
+    const eventId = competitionId;
+    const id = recognitionEventKey(studentId, eventId);
+    tx.create(db.collection('academicRecognitionV12').doc(id), {
+      studentId, eventId, standard, score: marks.score, xp: (marks.score - 20) * 10,
+      badge: ['BRONZE','BRONZE','SILVER','GOLD','PLATINUM'][marks.score - 21],
+      createdAt: result.completedAt, redeemable: false, resultId: attempt.id,
+    });
+  }
   tx.delete(db.doc(`assessmentExpiryQueueV2/${attempt.id}`));
   return result;
 }

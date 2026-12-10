@@ -1,0 +1,33 @@
+import {describe,it,expect} from 'vitest';
+import {annualCertificateEvidence,type AnnualMonthEvidence} from './annual-certificate-evidence-v12';
+import {recognitionHistory,type RecognitionHistoryRow} from './recognition-history-v12';
+const closed=Date.parse('2027-04-01T00:15:00+05:30');
+const months=():AnnualMonthEvidence[]=>Array.from({length:10},(_,i)=>({month:String(2026+Math.floor((i+5)/12))+'-'+String((i+5)%12+1).padStart(2,'0'),revision:'r'+i,blockers:[],participants:[{studentId:'a',score:23,max:25,durationMs:100,requiredCount:1,completedCount:1,eligible:true,reason:null}]}));
+const preview=(m=months(),now=closed)=>annualCertificateEvidence(2026,4,m,'revision',now);
+describe('annual evidence',()=>{
+ it('accepts June through March',()=>expect(preview().proposedChampion?.studentId).toBe('a'));
+ it('rejects nine months',()=>expect(()=>preview(months().slice(0,9))).toThrow());
+ it('rejects out of order months',()=>expect(()=>preview(months().reverse())).toThrow());
+ it('blocks before year closure',()=>expect(preview(months(),closed-1).proposedChampion).toBeNull());
+ it('excludes missed participation',()=>{const m=months().map((v,i)=>i? v:{...v,participants:[]});expect(preview(m).proposedChampion).toBeNull();});
+ it('includes low monthly scores in annual aggregate',()=>{const m=months().map((v,i)=>i?v:{...v,participants:v.participants.map(r=>({...r,score:15,eligible:false,reason:'SCORE_NOT_ABOVE_80'}))});expect(preview(m).proposedChampion?.studentId).toBe('a');});
+ it('excludes exactly 80 percent annual score',()=>expect(preview(months().map(v=>({...v,participants:v.participants.map(r=>({...r,score:20,reason:'SCORE_NOT_ABOVE_80'}))}))).proposedChampion).toBeNull());
+ it('blocks unresolved evidence',()=>expect(preview(months().map((v,i)=>i?v:{...v,blockers:['Roster incomplete']})).proposedChampion).toBeNull());
+ it('rejects duplicate monthly participant',()=>expect(()=>preview(months().map(v=>({...v,participants:[...v.participants,...v.participants]})))).toThrow());
+});
+const history=():RecognitionHistoryRow[]=>['BRONZE','BRONZE','SILVER','GOLD','PLATINUM'].map((badge,i)=>({studentId:'a',eventId:'e'+i,standard:4,score:21+i,xp:10*(i+1),badge,createdAt:'2026-06-15T00:00:00Z'}));
+describe('recognition history and XP',()=>{
+ it('aggregates 150 XP',()=>expect(recognitionHistory('a',history()).totalXp).toBe(150));
+ it('counts badges',()=>expect(recognitionHistory('a',history()).badges).toEqual({BRONZE:2,SILVER:1,GOLD:1,PLATINUM:1}));
+ it('counts five achievements',()=>expect(recognitionHistory('a',history()).achievementCount).toBe(5));
+ it('rejects duplicate events',()=>expect(()=>recognitionHistory('a',[history()[0],history()[0]])).toThrow());
+ it('rejects other owner',()=>expect(()=>recognitionHistory('b',history())).toThrow());
+ it('rejects inflated XP',()=>expect(()=>recognitionHistory('a',[{...history()[0],xp:999}])).toThrow());
+ it('rejects incorrect badge',()=>expect(()=>recognitionHistory('a',[{...history()[0],badge:'PLATINUM'}])).toThrow());
+ it('rejects 80 percent',()=>expect(()=>recognitionHistory('a',[{...history()[0],score:20,xp:0}])).toThrow());
+ it('rejects invalid date',()=>expect(()=>recognitionHistory('a',[{...history()[0],createdAt:'invalid'}])).toThrow());
+ it('rejects invalid standard',()=>expect(()=>recognitionHistory('a',[{...history()[0],standard:11}])).toThrow());
+ it('never enables redemption',()=>expect(recognitionHistory('a',history()).redeemable).toBe(false));
+ it('supports empty history',()=>expect(recognitionHistory('a',[]).totalXp).toBe(0));
+ it('omits student ID from history output',()=>expect(recognitionHistory('a',history()).history[0]).not.toHaveProperty('studentId'));
+});

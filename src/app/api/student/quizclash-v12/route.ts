@@ -5,6 +5,7 @@ import {adminDb} from '@/firebase/admin-init';
 import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {quizClashCalendar} from '@/lib/quizclash-calendar-v12';
 import {startQuiz,saveQuizAnswer,finalizeQuiz,validateQuizQuestions,type QuizState} from '@/lib/quizclash-assessment-v12';
+import {resolveContentLanguage} from '@/lib/unified-bilingual-academic-v1';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 class Invalid extends Error {}
@@ -26,10 +27,14 @@ export async function POST(request:NextRequest){
  if(prior&&(prior.studentId!==b.studentId||prior.parentId!==uid||prior.eventId!==b.eventId))throw new Invalid('Attempt unavailable');
  const medium=prior?.medium??student.academic?.language;
  if(!MEDIA.includes(medium as Medium)||!Array.isArray(event.mediums)||!event.mediums.includes(medium))throw new Invalid('Approved medium unavailable');
+ const mapping=event.languageMapping;
+ if(!mapping||!['MR','EN'].includes(mapping.language)||!/^[a-f0-9]{64}$/.test(mapping.revision))throw new Invalid('Published bilingual mapping required');
+ const language=resolveContentLanguage(medium,'QuizClash',b.eventId,{product:'QuizClash',scopeId:b.eventId,language:mapping.language,revision:mapping.revision,approved:true});
+ if(prior&&(prior.contentLanguage!==language||prior.languageMappingRevision!==mapping.revision))throw new Invalid('Attempt language revision mismatch');
  if(b.action==='register'){
  if(prior)return {registered:true};
  if(now>=start)throw new Invalid('Registration closed');
- tx.create(ref,{studentId:b.studentId,parentId:uid,eventId:b.eventId,status:'REGISTERED',medium,questionRevision:event.questionRevision,registeredAt:now});
+ tx.create(ref,{studentId:b.studentId,parentId:uid,eventId:b.eventId,status:'REGISTERED',medium,contentLanguage:language,languageMappingRevision:mapping.revision,questionRevision:event.questionRevision,registeredAt:now});
  return {registered:true};
  }
  if(!prior)throw new Invalid('Registration required');
@@ -40,6 +45,8 @@ export async function POST(request:NextRequest){
  if(rebuilt.revision!==bank.revision)throw new Invalid('Question revision mismatch');
  const variant=rebuilt.variants.find(v=>v.medium===medium);
  if(!variant)throw new Invalid('Approved medium unavailable');
+ const base=rebuilt.variants.find(v=>v.medium===(language==='MR'?'Marathi':'English'));
+ if(!base||bank.languageMapping?.revision!==mapping.revision||bank.languageMapping?.language!==mapping.language||JSON.stringify(base.questions)!==JSON.stringify(variant.questions))throw new Invalid('Bilingual bank mismatch');
  const questions=variant.questions;
  const q=questions.map(x=>({id:x.id,optionCount:x.options.length,correctIndex:x.correctIndex}));
  validateQuizQuestions(q);
@@ -48,7 +55,7 @@ export async function POST(request:NextRequest){
  const state=prior.status==='REGISTERED'?startQuiz(q,now,start,end):prior.state as QuizState;
  if(prior.status==='REGISTERED')tx.update(ref,{status:'ACTIVE',state,questionRevision:bank.revision});
  else if(prior.status!=='ACTIVE'||prior.questionRevision!==bank.revision)throw new Invalid('Attempt unavailable');
- return {status:'ACTIVE',state,medium,questions:questions.map(x=>({id:x.id,prompt:x.prompt,options:x.options}))};
+ return {status:'ACTIVE',state,medium,contentLanguage:language,questions:questions.map(x=>({id:x.id,prompt:x.prompt,options:x.options}))};
  }
  if(prior.status!=='ACTIVE'||prior.questionRevision!==bank.revision)throw new Invalid('Attempt unavailable');
  const state=prior.state as QuizState;
@@ -57,7 +64,7 @@ export async function POST(request:NextRequest){
  }
  const final=finalizeQuiz(q,state,now);
  tx.update(ref,{status:'FINALIZED',state:final.state,result:final.result});
- tx.create(adminDb.collection('quizClashResultsV12').doc(id),{studentId:b.studentId,eventId:b.eventId,standard:event.standard,medium,questionRevision:bank.revision,...final.result});
+ tx.create(adminDb.collection('quizClashResultsV12').doc(id),{studentId:b.studentId,eventId:b.eventId,standard:event.standard,medium,contentLanguage:language,languageMappingRevision:mapping.revision,questionRevision:bank.revision,...final.result});
  return {status:'FINALIZED',result:final.result};
  });
  return NextResponse.json(result,{headers});

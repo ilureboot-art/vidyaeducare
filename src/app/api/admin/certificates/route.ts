@@ -17,7 +17,8 @@ export async function GET(request:NextRequest){
  query=query.orderBy(FieldPath.documentId());
  if(cursor)query=query.startAfter(cursor);
  const snapshot=await query.limit(51).get();
- const docs=snapshot.docs.slice(0,50);
- return NextResponse.json({items:docs.map(d=>{const r=d.data();return {id:d.id,studentId:r.studentId,standard:r.standard,type:r.type,status:r.status,issuedAt:r.issuedAt,revokedAt:r.revokedAt??null,revokedBy:r.revokedBy??null,revocationReason:r.revocationReason??null};}),nextCursor:snapshot.size>50?docs[49].id:null},{headers:{'Cache-Control':'no-store'}});
+ const page=snapshot.docs.slice(0,50);
+ const docs=page.filter(d=>d.data().recordKind!=='CHAMPION_LOCK');
+ return NextResponse.json({items:docs.map(d=>{const r=d.data();return {id:d.id,studentId:r.studentId,standard:r.standard,type:r.type,status:r.status,issuedAt:r.issuedAt,revokedAt:r.revokedAt??null,revokedBy:r.revokedBy??null,revocationReason:r.revocationReason??null};}),nextCursor:snapshot.size>50?page[49].id:null},{headers:{'Cache-Control':'no-store'}});
  }catch(error){if(error instanceof RequestAuthError)return NextResponse.json({error:error.message},{status:error.status});return NextResponse.json({error:'Unable to list certificates'},{status:500});}
 }

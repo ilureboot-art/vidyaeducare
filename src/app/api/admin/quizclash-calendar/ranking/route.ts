@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {adminDb} from '@/firebase/admin-init';
 import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {buildAcademicRanking} from '@/lib/quizclash-ranking-persistence-v12';
+import {buildRevisedRanking} from '@/lib/quizclash-revised-ranking-v12';
 import {quizClashCalendar} from '@/lib/quizclash-calendar-v12';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -13,7 +14,7 @@ export async function POST(request:NextRequest){
  const actor=await verifyRequester(request,true);
  if(!actor.permissions.includes('academic'))return NextResponse.json({error:'Academic permission required'},{status:403,headers});
  const b=await request.json();
- if(typeof b.eventId!=='string'||!/^QC-20\d{2}-\d{2}-\d{2}-STD(?:[4-9]|10)$/.test(b.eventId)||!['preview','publish','finalize'].includes(b.action))return NextResponse.json({error:'Invalid ranking scope'},{status:400,headers});
+ if(typeof b.eventId!=='string'||!/^QC-20\d{2}-\d{2}-\d{2}-STD(?:[4-9]|10)$/.test(b.eventId)||!['preview','publish','finalize','revise'].includes(b.action))return NextResponse.json({error:'Invalid ranking scope'},{status:400,headers});
  const result=await adminDb.runTransaction(async tx=>{
  const event=(await tx.get(adminDb.collection('quizClashEventsV12').doc(b.eventId))).data();
  const expected=event&&Number.isInteger(event.academicStartYear)?quizClashCalendar(event.academicStartYear).find(e=>e.id===b.eventId):null;
@@ -38,6 +39,23 @@ export async function POST(request:NextRequest){
  const now=Date.now();
  let snapshot;
  try{snapshot=buildAcademicRanking({id:b.eventId,standard:event.standard,questionRevision:event.questionRevision,endsAt:event.endsAt,equivalenceApproved:true},rows,now);}catch{throw new Conflict('Ranking blocked by incomplete or invalid attempts');}
+ if(b.action==='revise'){
+ if(!prior||prior.status!=='PROVISIONAL'||prior.revision!==snapshot.revision||b.revision!==prior.revision||typeof b.correctedRevision!=='string'||!/^[a-f0-9]{64}$/.test(b.correctedRevision))throw new Conflict('Invalid revision request');
+ const id=createHash('sha256').update(JSON.stringify([b.eventId,b.correctedRevision])).digest('hex');
+ const stageRef=adminDb.collection('quizClashCorrectionStagesV12').doc(id);
+ const stage=(await tx.get(stageRef)).data();
+ const key=(await tx.get(adminDb.collection('quizClashCorrectedKeysV12').doc(b.eventId))).data();
+ const corrected=await tx.get(adminDb.collection('quizClashCorrectedResultsV12').where('stageId','==',id).limit(201));
+ const objections=await tx.get(adminDb.collection('quizClashObjectionsV12').where('eventId','==',b.eventId).limit(501));
+ if(!stage||stage.status!=='STAGED'||stage.eventId!==b.eventId||stage.originalRankingRevision!==prior.revision||stage.revision!==b.correctedRevision||stage.registeredCount!==rows.length||stage.count!==corrected.size||corrected.size>200||!key||key.status!=='APPROVED'||key.correctedRevision!==stage.revision||key.rankingRevision!==prior.revision||key.requestedBy===key.approvedBy||key.academicAccuracyVerified!==true||key.crossMediumEquivalenceVerified!==true||objections.size>500||objections.docs.some(d=>d.data().revision!==prior.revision||!['REJECTED','CORRECTION_REQUIRED'].includes(d.data().status)))throw new Conflict('Correction evidence or objection review incomplete');
+ const corrections=corrected.docs.map(d=>{const v=d.data();if(v.eventId!==b.eventId||v.stageId!==id||v.status!=='STAGED'||d.id!==createHash('sha256').update(JSON.stringify([id,v.studentId])).digest('hex'))throw new Conflict('Invalid correction record');return v as Parameters<typeof buildRevisedRanking>[2][number];});
+ const revised=buildRevisedRanking({id:b.eventId,standard:event.standard,questionRevision:event.questionRevision,endsAt:event.endsAt,equivalenceApproved:true},rows,corrections,b.correctedRevision,now);
+ // Archive candidate only; activation requires revision-aware student objection and finalization readers.
+ tx.create(adminDb.collection('quizClashRankingRevisionsV12').doc(prior.revision),{...prior,archivedAtMs:now});
+ tx.create(adminDb.collection('quizClashRankingRevisionsV12').doc(revised.revision),{...revised,status:'STAGED',stageId:id,createdBy:actor.uid});
+ tx.update(stageRef,{status:'RANKING_STAGED',rankingRevision:revised.revision});
+ return {...revised,status:'STAGED',objectionClosesAtMs:null};
+ }
  if(b.action==='finalize'){
  if(!prior||prior.revision!==snapshot.revision||b.revision!==snapshot.revision)throw new Conflict('Ranking revision mismatch');
  if(prior.status==='FINAL')return {status:'FINAL',...snapshot};

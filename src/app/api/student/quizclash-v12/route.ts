@@ -1,0 +1,58 @@
+import {NextRequest,NextResponse} from 'next/server';
+import {createHash} from 'node:crypto';
+import {adminDb} from '@/firebase/admin-init';
+import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
+import {quizClashCalendar} from '@/lib/quizclash-calendar-v12';
+import {startQuiz,saveQuizAnswer,finalizeQuiz,validateQuizQuestions,type QuizState} from '@/lib/quizclash-assessment-v12';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+class Invalid extends Error {}
+export async function POST(request:NextRequest){
+ const headers={'Cache-Control':'private, no-store'};
+ try{
+ const {uid}=await verifyRequester(request);
+ const b=await request.json();
+ if(typeof b.studentId!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(b.studentId)||typeof b.eventId!=='string'||!/^QC-20\d{2}-\d{2}-\d{2}-STD[4-9]$|^QC-20\d{2}-\d{2}-\d{2}-STD10$/.test(b.eventId)||!['register','start','save','submit'].includes(b.action))throw new Invalid('Invalid request');
+ const id=createHash('sha256').update(JSON.stringify([b.eventId,b.studentId])).digest('hex');
+ const result=await adminDb.runTransaction(async tx=>{
+ const student=(await tx.get(adminDb.collection('students').doc(b.studentId))).data();
+ if(!student||student.parentId!==uid||student.archived===true)throw new Invalid('Student unavailable');
+ const event=(await tx.get(adminDb.collection('quizClashEventsV12').doc(b.eventId))).data();
+ const expected=event&&Number.isInteger(event.academicStartYear)?quizClashCalendar(event.academicStartYear).find(e=>e.id===b.eventId):null;
+ if(!event||!expected||event.status!=='PUBLISHED'||event.standard!==expected.standard||event.startsAt!==expected.startsAt||event.endsAt!==expected.endsAt||event.entryFeePaise!==0||event.requiresPaidSubscription!==false||event.questionCount!==25||student.academic?.board!=='SSC'||String(student.academic?.standard)!==String(event.standard))throw new Invalid('Event unavailable');
+ const ref=adminDb.collection('quizClashAttemptsV12').doc(id),prior=(await tx.get(ref)).data();
+ const now=Date.now(),start=Date.parse(expected.startsAt),end=Date.parse(expected.endsAt);
+ if(prior&&(prior.studentId!==b.studentId||prior.parentId!==uid||prior.eventId!==b.eventId))throw new Invalid('Attempt unavailable');
+ if(b.action==='register'){
+ if(prior)return {registered:true};
+ if(now>=start)throw new Invalid('Registration closed');
+ tx.create(ref,{studentId:b.studentId,parentId:uid,eventId:b.eventId,status:'REGISTERED',registeredAt:now});
+ return {registered:true};
+ }
+ if(!prior)throw new Invalid('Registration required');
+ if(prior.status==='FINALIZED'){if(b.action==='submit')return {status:'FINALIZED',result:prior.result};throw new Invalid('Attempt finalized');}
+ const bank=(await tx.get(adminDb.collection('quizClashPrivateQuestionsV12').doc(b.eventId))).data();
+ if(!bank||bank.revision!==event.questionRevision||typeof bank.revision!=='string'||!bank.revision||!Array.isArray(bank.questions))throw new Invalid('Question bank unavailable');
+ const q=bank.questions.map((x:any)=>({id:x.id,optionCount:Array.isArray(x.options)?x.options.length:0,correctIndex:x.correctIndex}));
+ validateQuizQuestions(q);
+ if(bank.questions.some((x:any)=>typeof x.prompt!=='string'||!x.prompt.trim()||!x.options.every((o:unknown)=>typeof o==='string')))throw new Invalid('Invalid questions');
+ if(b.action==='start'){
+ if(now<start||now>=end)throw new Invalid('Event not live');
+ const state=prior.status==='REGISTERED'?startQuiz(q,now,start,end):prior.state as QuizState;
+ if(prior.status==='REGISTERED')tx.update(ref,{status:'ACTIVE',state,questionRevision:bank.revision});
+ else if(prior.status!=='ACTIVE'||prior.questionRevision!==bank.revision)throw new Invalid('Attempt unavailable');
+ return {status:'ACTIVE',state,questions:bank.questions.map((x:any)=>({id:x.id,prompt:x.prompt,options:x.options}))};
+ }
+ if(prior.status!=='ACTIVE'||prior.questionRevision!==bank.revision)throw new Invalid('Attempt unavailable');
+ const state=prior.state as QuizState;
+ if(b.action==='save'){
+ const next=saveQuizAnswer(q,state,now,b.revision,b.questionId,b.optionIndex);tx.update(ref,{state:next});return {status:'ACTIVE',state:next};
+ }
+ const final=finalizeQuiz(q,state,now);
+ tx.update(ref,{status:'FINALIZED',state:final.state,result:final.result});
+ tx.create(adminDb.collection('quizClashResultsV12').doc(id),{studentId:b.studentId,eventId:b.eventId,standard:event.standard,...final.result});
+ return {status:'FINALIZED',result:final.result};
+ });
+ return NextResponse.json(result,{headers});
+ }catch(e){return NextResponse.json({error:e instanceof RequestAuthError||e instanceof Invalid?e.message:'Unable to process assessment'},{status:e instanceof RequestAuthError?e.status:e instanceof Invalid?409:500,headers});}
+}

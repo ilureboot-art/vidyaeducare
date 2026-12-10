@@ -275,11 +275,18 @@ service cloud.firestore {
 
     match /quizClashSourceRegistryV12/{allPaths=**} { allow read, write: if false; }
 
+    match /academicLanguageMappingsV1/{allPaths=**} { allow read, write: if false; }
+    match /quizClashCorrectedKeysV12/{allPaths=**} { allow read, write: if false; }
+    match /quizClashCorrectedResultsV12/{allPaths=**} { allow read, write: if false; }
+    match /quizClashCorrectionStagesV12/{allPaths=**} { allow read, write: if false; }
+    match /quizClashCorrectionAuditV12/{allPaths=**} { allow read, write: if false; }
+    match /quizClashRankingRevisionsV12/{allPaths=**} { allow read, write: if false; }
+
     // --- MASTER OVERRIDE ---
     match /{collection}/{allPaths=**} {
       allow read: if isMaster() && !(collection in [
         'legacyKeyMigrationPages', 'legacyMockQuestionVersions', 'mockTestAttempts', 'quizClashPrivateSets', 'quizClashAttempts', 'quizClashEnrollments', 'aiUsageCounters', 'aiUsageRequests', 'questionRepairVersions', 'paymentMigrations', 'academicQuestionsV2', 'academicAssessmentsV2', 'assessmentCompetitionEventsV2', 'assessmentCompetitionEntriesV2', 'assessmentMonthlyRequirementsV2', 'assessmentRosterJobsV2', 'academicAttemptsV2',
-        'academicResultsV2', 'assessmentExpiryQueueV2', 'assessmentRewardSettlementsV2', 'assessmentRewardGrantsV2', 'assessmentMonthlyReviewsV2', 'assessmentMonthlySettlementsV2', 'assessmentMonthlyAccessV2', 'academicCurriculumV2', 'academicSubjectPoliciesV2', 'partialRefundRequests', 'partialRefundReviewTotals', 'academicRecognitionV12', 'academicCertificatesV12', 'academicCertificateVerificationV12', 'quizClashEventsV12', 'quizClashPrivateQuestionsV12', 'quizClashAttemptsV12', 'quizClashResultsV12', 'quizClashExpiryQueueV12', 'quizClashRankingsV12', 'quizClashObjectionsV12', 'quizClashQuestionApprovalsV12', 'quizClashSourceRegistryV12'
+        'academicResultsV2', 'assessmentExpiryQueueV2', 'assessmentRewardSettlementsV2', 'assessmentRewardGrantsV2', 'assessmentMonthlyReviewsV2', 'assessmentMonthlySettlementsV2', 'assessmentMonthlyAccessV2', 'academicCurriculumV2', 'academicSubjectPoliciesV2', 'partialRefundRequests', 'partialRefundReviewTotals', 'academicRecognitionV12', 'academicCertificatesV12', 'academicCertificateVerificationV12', 'quizClashEventsV12', 'quizClashPrivateQuestionsV12', 'quizClashAttemptsV12', 'quizClashResultsV12', 'quizClashExpiryQueueV12', 'quizClashRankingsV12', 'quizClashObjectionsV12', 'quizClashQuestionApprovalsV12', 'quizClashSourceRegistryV12', 'academicLanguageMappingsV1', 'quizClashCorrectedKeysV12', 'quizClashCorrectedResultsV12', 'quizClashCorrectionStagesV12', 'quizClashCorrectionAuditV12', 'quizClashRankingRevisionsV12'
       ]);
     }
   }

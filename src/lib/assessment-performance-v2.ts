@@ -1,11 +1,25 @@
 import type { DocumentData } from 'firebase-admin/firestore';
 
+function publicRewardPolicy(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const source = value as Record<string, unknown>;
+  const keys = ['policyVersion', 'approvedOn', 'mediumRewardPool', 'monthlyParticipationMode',
+    'requiredParticipationPercent', 'negativeMarking', 'correctAnswerMarks', 'incorrectAnswerMarks',
+    'unansweredAnswerMarks', 'questionsPerTest', 'testDurationSeconds', 'cashThresholdPercent',
+    'cashThresholdOperator', 'monthlyRankingScope', 'monthlyTieBreaker', 'timeZone'] as const;
+  return Object.fromEntries(keys.flatMap(key => {
+    const field = source[key];
+    return typeof field === 'string' || typeof field === 'boolean' ||
+      (typeof field === 'number' && Number.isFinite(field)) ? [[key, field]] : [];
+  }));
+}
+
 export function publicAssessmentResult(result: DocumentData) {
   return {
     testId: result.testId, standard: result.standard, correct: result.correct,
     incorrect: result.incorrect, unanswered: result.unanswered, score: result.score, max: result.max,
     percentage: result.percentage, accuracy: result.accuracy, seconds: result.seconds,
-    completedAt: result.completedAt, rewardPolicy: result.rewardPolicy, competitionId: result.competitionId, rankingEligible: result.rankingEligible, cashEligible: result.cashEligible,
+    completedAt: result.completedAt, rewardPolicy: publicRewardPolicy(result.rewardPolicy), competitionId: result.competitionId, rankingEligible: result.rankingEligible, cashEligible: result.cashEligible,
   };
 }
 

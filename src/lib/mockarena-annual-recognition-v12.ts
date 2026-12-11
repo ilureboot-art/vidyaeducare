@@ -10,8 +10,8 @@ export function annualRecognitionPreview(input:{startYear:number;standard:number
  if(!input.yearClosed)blockers.push('YEAR_NOT_CLOSED');
  if(!input.requirementsVerified)blockers.push('REQUIREMENTS_NOT_VERIFIED');
  const completed=input.participants.filter(r=>r.requiredCount>0&&r.completedCount===r.requiredCount);
- const ranked=completed.filter(r=>r.eligible&&BigInt(r.score)*5n>BigInt(r.max)*4n);
- const compare=(a:AnnualMeritRow,b:AnnualMeritRow)=>{const d=BigInt(b.score)*BigInt(a.max)-BigInt(a.score)*BigInt(b.max);return d>0n?1:d<0n?-1:a.durationMs-b.durationMs;};
+ const ranked=completed.filter(r=>r.eligible&&BigInt(r.score)*BigInt(5)>BigInt(r.max)*BigInt(4));
+ const compare=(a:AnnualMeritRow,b:AnnualMeritRow)=>{const d=BigInt(b.score)*BigInt(a.max)-BigInt(a.score)*BigInt(b.max);return d>BigInt(0)?1:d<BigInt(0)?-1:a.durationMs-b.durationMs;};
  ranked.sort(compare);
  const exactTie=ranked.length>1&&compare(ranked[0],ranked[1])===0;
  const candidate=(type:string,studentId:string)=>({type,studentId,key:JSON.stringify([type,input.startYear,input.standard,studentId])});

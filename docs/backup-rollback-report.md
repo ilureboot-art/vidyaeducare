@@ -3,3 +3,6 @@
 GitHub main comparison base: 19847fea0b6522b93b3149b33d9057346148751f. This is not proof of active Firebase build or a database backup.
 
 Before merge, authorized Firebase operator must verify project vidyaeducare, backend studio, region us-central1, named database vidyaeducaredatabase, active build and source SHA, GitHub binding and rollout settings, environment and secret references, deployed rules/indexes, recoverable backup/export and previous healthy build. Record identifiers and timestamps without secrets. Confirm rollback of both application and rules separately, preserving intervening legitimate financial writes. No backup, restore, rules deployment or rollout executed. Keep PR #31 draft until gates pass.
+
+## Owner-approved revised policy — 2026-12-11
+Owner reports one unpaid student and no financial transactions; not independently verified. Defer paid PITR, scheduled backup and one-time export. No destructive migration or student deletion. Preserve existing wallet architecture, APIs, deposit/withdrawal approvals, balance calculation, purchase workflow and transaction history. Other modules may be improved with compatibility tests. Retain source rules and previous healthy application build; verify live rules and rollback controls before cutover. This revision does not certify production deployment or waive remaining technical acceptance gates.

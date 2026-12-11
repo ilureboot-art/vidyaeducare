@@ -9,6 +9,7 @@ import { competitionEntryId, rewardDigest } from '@/lib/assessment-competition-v
 import { assessmentDeadline, assessmentPolicy, scoreAssessment } from '@/lib/assessment-v2';
 import { assessmentPerformance, publicAssessmentResult } from '@/lib/assessment-performance-v2';
 import { writeAssessmentResult } from '@/lib/assessment-finalization-v2';
+import { serializeStudentAssessment } from '@/lib/assessment-student-serialization-v2';
 import type { DraftQuestion } from '@/lib/question-import-v2';
 
 export async function POST(request: NextRequest) {
@@ -42,6 +43,7 @@ export async function POST(request: NextRequest) {
         let deadline: number;
         try { deadline = assessmentDeadline(test.startsAt, now); }
         catch { throw new TestEngineError('Assessment session is closed.', 409); }
+        serializeStudentAssessment(test.questions, Array(25).fill(-1), deadline, now);
         const entitlement = (await tx.get(adminDb.doc(`studentEntitlements/${studentId}`))).data();
         const order = entitlement?.purchaseTransactionId
           ? (await tx.get(adminDb.doc(`transactions/${validId(entitlement.purchaseTransactionId)}`))).data() : null;
@@ -77,7 +79,7 @@ export async function POST(request: NextRequest) {
         tx.create(adminDb.doc(`assessmentExpiryQueueV2/${id}`), { deadline });
       }
       const questions: DraftQuestion[] = state.questions;
-      if (!Array.isArray(questions) || questions.length !== 25) throw new TestEngineError('Invalid assessment question count.', 409);
+      const publicState = serializeStudentAssessment(questions, state.choices, state.deadline, now);
       const expired = now >= state.deadline;
       if (action === 'submit' || expired) {
         const answers = expired ? state.choices : choices;
@@ -88,12 +90,7 @@ export async function POST(request: NextRequest) {
         tx.update(attempt, { choices });
         return { saved: true };
       }
-      return { deadline: state.deadline, serverNow: now, choices: state.choices,
-        questions: questions.map(({ text, options }) => {
-          if (typeof text !== 'string' || !text.trim() || !Array.isArray(options) || options.length !== 4 ||
-              !options.every(option => typeof option === 'string')) throw new TestEngineError('Invalid assessment question.', 409);
-          return { text, options: [...options] };
-        }) };
+      return publicState;
     });
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

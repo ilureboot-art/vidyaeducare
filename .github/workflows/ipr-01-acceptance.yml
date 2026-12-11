@@ -1,0 +1,44 @@
+name: IPR-01 release acceptance
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [release/vidya-educare-v12-stable-01]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    if: github.event_name == 'push' || github.head_ref == 'release/vidya-educare-v12-stable-01'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Record candidate
+        run: |
+          mkdir -p acceptance-logs
+          git rev-parse HEAD | tee acceptance-logs/commit.txt
+      - name: Locked install
+        run: npm ci 2>&1 | tee acceptance-logs/install.txt
+        shell: bash
+      - name: TypeScript
+        run: npm run typecheck 2>&1 | tee acceptance-logs/typecheck.txt
+        shell: bash
+      - name: Regression
+        run: npm test 2>&1 | tee acceptance-logs/regression.txt
+        shell: bash
+      - name: Production build
+        run: npm run build 2>&1 | tee acceptance-logs/build.txt
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipr-01-acceptance-logs
+          path: acceptance-logs/

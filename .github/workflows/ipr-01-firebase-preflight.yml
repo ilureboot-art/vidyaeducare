@@ -76,6 +76,7 @@ jobs:
             if [ "$resource" = indexes ]; then url="$api/collectionGroups/-/indexes"; fi
             status="$(curl -sS -o "preflight-evidence/$resource.json" -w '%{http_code}' -H "Authorization: Bearer $token" "$url")"
             echo "$resource HTTP $status"
+            test "$status" = 200 || exit 1
           done
       - uses: actions/upload-artifact@v4
         if: always()

@@ -71,13 +71,18 @@ jobs:
           set -euo pipefail
           token="$(gcloud auth print-access-token)"
           api=https://firestore.googleapis.com/v1/projects/vidyaeducare/databases/vidyaeducaredatabase
+          failed=0
           for resource in database indexes; do
             url="$api"
             if [ "$resource" = indexes ]; then url="$api/collectionGroups/-/indexes"; fi
             status="$(curl -sS -o "preflight-evidence/$resource.json" -w '%{http_code}' -H "Authorization: Bearer $token" "$url")"
             echo "$resource HTTP $status"
-            test "$status" = 200 || exit 1
+            if [ "$status" != 200 ]; then
+              jq -c '.error | {code,status,message,details:[.details[]? | {reason,domain,metadata}]}' "preflight-evidence/$resource.json"
+              failed=1
+            fi
           done
+          exit "$failed"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

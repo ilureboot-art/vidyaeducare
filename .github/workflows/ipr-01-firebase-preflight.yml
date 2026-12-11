@@ -1,0 +1,25 @@
+name: IPR-01 Firebase read-only preflight
+on:
+  push:
+    branches: [release/vidya-educare-v12-stable-01]
+    paths: ['.github/workflows/ipr-01-firebase-preflight.yml']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: vidyaeducare
+          workload_identity_provider: projects/759861893307/locations/global/workloadIdentityPools/vidyaeducare-github/providers/github
+          service_account: vidyaeducare-github-deploy@vidyaeducare.iam.gserviceaccount.com
+          token_format: access_token
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Read App Hosting backend metadata
+        shell: bash
+        run: |
+          curl --fail --silent --show-error -H "Authorization: Bearer $(gcloud auth print-access-token)" "https://firebaseapphosting.googleapis.com/v1beta/projects/vidyaeducare/locations/us-central1/backends/studio" | jq '{name,uri,managedResources,codebase,serviceAccount,environment}'

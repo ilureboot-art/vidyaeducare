@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Loader2, Trophy, Award, Users, IndianRupee, Star } from "lucide-react";
 import Link from "next/link";
 import { useAuth, useDb } from "@/firebase";
-import { doc, getDoc, collection, query, where, getDocs, orderBy, updateDoc, runTransaction, serverTimestamp, type Firestore } from "firebase/firestore";
+import { doc, getDoc, collection, query, where, getDocs, orderBy } from "firebase/firestore";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import type { QuizClashTournament } from "@/lib/quiz-clash-data";
 import UserLayout from "@/components/UserLayout";
@@ -107,60 +107,10 @@ function QuizClashResultsContent() {
                     result.userName = userDoc && userDoc.exists() ? userDoc.data().name : "Unknown User";
                 }
 
-                let finalResults: Result[] = [];
-
-                if (tourneyData.type === 'Pro') {
-                    const distributablePool = tourneyData.prizePool * 0.80;
-                    const prizeDistribution = [0.40, 0.30, 0.20, 0.10];
-                    const winners = fetchedResults.slice(0, 4);
-
-                    winners.forEach((winner, index) => {
-                        winner.prize = distributablePool * prizeDistribution[index];
-                        winner.rank = index + 1;
-                    });
-                    
-                    finalResults = fetchedResults.map((r, i) => ({ ...r, rank: r.rank || i + 1 }));
-
-                    await runTransaction(db, async (transaction) => {
-                        for (const winner of winners) {
-                            if (winner.prize && winner.prize > 0) {
-                                const userWalletRef = doc(db, "wallets", winner.userId);
-                                const userWalletDoc = await transaction.get(userWalletRef);
-                                const currentBalance = userWalletDoc.exists() ? userWalletDoc.data()?.balance || 0 : 0;
-                                transaction.update(userWalletRef, { balance: currentBalance + winner.prize });
-                            
-                                const prizeTxRef = doc(collection(db, "transactions"));
-                                transaction.set(prizeTxRef, {
-                                    user: winner.userId,
-                                    amount: winner.prize,
-                                    date: serverTimestamp(),
-                                    description: `Prize for Quiz Clash: ${tourneyData.title} (Rank #${winner.rank})`,
-                                    status: "Completed",
-                                    type: "Prize",
-                                });
-
-                                // --- SYNC EARNINGS TO STUDENT PROFILE ---
-                                if (winner.studentId) {
-                                    const studentRef = doc(db, "students", winner.studentId);
-                                    const studentSnap = await transaction.get(studentRef);
-                                    if (studentSnap.exists()) {
-                                        const currentEarnings = studentSnap.data().stats?.totalEarnings || 0;
-                                        transaction.update(studentRef, { "stats.totalEarnings": currentEarnings + winner.prize });
-                                    }
-                                }
-                            }
-                        }
-                        transaction.update(tournamentDocRef, { status: "completed" });
-                    }).catch(async (serverError) => {
-                         if (serverError.code === 'permission-denied') {
-                            errorEmitter.emit('permission-error', new FirestorePermissionError({ path: 'multi-path-transaction', operation: 'write' }));
-                        }
-                        throw serverError;
-                    });
-                } else {
-                    finalResults = fetchedResults.map((r, i) => ({ ...r, rank: i + 1 }));
-                    await updateDoc(tournamentDocRef, { status: "completed" }).catch(() => null);
-                }
+                // Pro settlement is on hold. This view must never mutate financial records.
+                const finalResults: Result[] = fetchedResults.map((r, i) => ({
+                    ...r, rank: i + 1, prize: undefined,
+                }));
 
                 setResults(finalResults);
                 const currentUserResult = finalResults.find(r => r.userId === user?.uid);
@@ -187,7 +137,7 @@ function QuizClashResultsContent() {
                 <Card className="shadow-2xl border-none ring-1 ring-primary/10 text-center mt-4 overflow-hidden">
                     <CardHeader className="bg-primary/5 pb-8 border-b">
                         <Trophy className="w-16 h-16 mx-auto text-yellow-500 mb-2"/>
-                        <CardTitle className="text-3xl font-black text-primary uppercase italic tracking-tight">Final Standings</CardTitle>
+                        <CardTitle className="text-3xl font-black text-primary uppercase italic tracking-tight">{tournament.status === "completed" ? "Final Standings" : "Provisional Standings"}</CardTitle>
                         <CardDescription className="font-bold">{tournament.title} • {tournament.type} Clash</CardDescription>
                     </CardHeader>
                     <CardContent className="p-8">
@@ -212,7 +162,7 @@ function QuizClashResultsContent() {
                                     </div>
                                 ) : (
                                     <p className="text-sm font-bold text-muted-foreground mt-6 uppercase tracking-widest">
-                                        {tournament.type === 'Pro' ? "Keep practicing to win!" : "Excellent progress!"}
+                                        {tournament.type === 'Pro' ? "Monetary settlement is on hold." : "Excellent progress!"}
                                     </p>
                                 )}
                             </div>

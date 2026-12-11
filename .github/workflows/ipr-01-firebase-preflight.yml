@@ -55,6 +55,28 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error -H "Authorization: Bearer $(gcloud auth print-access-token)" "https://firebaseapphosting.googleapis.com/v1beta/projects/vidyaeducare/locations/us-central1/backends/studio/rollouts?pageSize=20" > preflight-evidence/rollouts.json
           jq '[.rollouts[]? | {name,build,state,createTime}]' preflight-evidence/rollouts.json
+      - name: Verify rollback build and backend traffic metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(gcloud auth print-access-token)"
+          api=https://firebaseapphosting.googleapis.com/v1beta/projects/vidyaeducare/locations/us-central1/backends/studio
+          curl -fsS -H "Authorization: Bearer $token" "$api" | jq '{name,uri,codebase,managedResources,serviceAccount}' > preflight-evidence/backend.json
+          curl -fsS -H "Authorization: Bearer $token" "$api/traffic" | jq '{name,current, target, reconciling}' > preflight-evidence/traffic.json
+          curl -fsS -H "Authorization: Bearer $token" "$api/builds/build-2026-12-08-003" | jq '{name,state,source,createTime}' > preflight-evidence/rollback-build.json
+          cat preflight-evidence/traffic.json preflight-evidence/rollback-build.json
+      - name: Probe named database metadata and indexes without mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(gcloud auth print-access-token)"
+          api=https://firestore.googleapis.com/v1/projects/vidyaeducare/databases/vidyaeducaredatabase
+          for resource in database indexes; do
+            url="$api"
+            if [ "$resource" = indexes ]; then url="$api/collectionGroups/-/indexes"; fi
+            status="$(curl -sS -o "preflight-evidence/$resource.json" -w '%{http_code}' -H "Authorization: Bearer $token" "$url")"
+            echo "$resource HTTP $status"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,0 +1,7 @@
+IPR-01 regression evidence
+Candidate f050062dfb006d9d69de20e21f8c53d509c01ec9
+Run 48743337565 job 149840732866
+Regular: 180 passed, 14 skipped, 194 discovered; 28 files passed, 6 skipped.
+Separate Firestore emulator: 13 passed, 5 files.
+Separate wallet emulator: 1 passed, 1 file.
+Total 194 passing test executions across stages. No production browser or named-database acceptance claimed.

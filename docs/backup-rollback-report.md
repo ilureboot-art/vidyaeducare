@@ -9,3 +9,7 @@ Owner reports one unpaid student and no financial transactions; not independentl
 
 ## IBA commission core preservation — owner instruction 2026-12-11
 Preserve existing IBA commission calculation, default and individual rate overrides, primary/secondary split configuration, distribution and settlement logic, commission data model, historical snapshots and audit records. Preserve existing authorized admin configuration capabilities. UI, security and bug fixes may proceed only without changing core commission behavior; verify compatibility by regression tests. No new commission policy or rate changes without separate owner approval.
+
+
+## 2026-12-11 11:37 UTC — verified baseline update
+Preflight run 48774693931, job 149947434639, candidate b0fd6344d501129737e2bac02cda3e23dcdc0dab. Actual API logs confirm 100% current traffic to build-2026-12-08-003, READY, source main commit 19847fea0b6522b93b3149b33d9057346148751f; reconciling false. Rollout rollout-2026-12-08-003 SUCCEEDED. Named database rules retrieval and diff completed. Artifact 16517484612 (GitHub-reported SHA256 77435a3267d7de84b2f808e5d9a8737bb92932a89106f19a88caae9cdf9dc050). Database metadata and index list probes both returned HTTP 403 despite overall preflight success. Actual rollback execution not tested; no full database backup, no production mutation. Release remains gated on metadata/index access, compatibility, financial safety and final candidate acceptance. No paid backup enabled.

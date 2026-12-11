@@ -77,6 +77,7 @@ export async function POST(request: NextRequest) {
         tx.create(adminDb.doc(`assessmentExpiryQueueV2/${id}`), { deadline });
       }
       const questions: DraftQuestion[] = state.questions;
+      if (!Array.isArray(questions) || questions.length !== 25) throw new TestEngineError('Invalid assessment question count.', 409);
       const expired = now >= state.deadline;
       if (action === 'submit' || expired) {
         const answers = expired ? state.choices : choices;
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
       }
       return { deadline: state.deadline, serverNow: now, choices: state.choices,
         questions: questions.map(({ text, options }) => {
-          if (typeof text !== 'string' || !Array.isArray(options) || options.length !== 4 ||
+          if (typeof text !== 'string' || !text.trim() || !Array.isArray(options) || options.length !== 4 ||
               !options.every(option => typeof option === 'string')) throw new TestEngineError('Invalid assessment question.', 409);
           return { text, options: [...options] };
         }) };

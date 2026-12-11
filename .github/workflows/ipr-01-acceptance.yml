@@ -14,7 +14,7 @@ jobs:
   acceptance:
     if: github.event_name == 'push' || github.head_ref == 'release/vidya-educare-v12-stable-01'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +37,16 @@ jobs:
       - name: Regression
         run: npm test 2>&1 | tee acceptance-logs/regression.txt
         shell: bash
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Firestore rules and financial emulator regression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-profile-rules --config firebase.rules-emulator.json 'RUN_PROFILE_RULES_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9081 npm test -- src/lib/profile-rules.emulator.test.ts src/lib/student-activation.emulator.test.ts src/lib/iba-commission-config.emulator.test.ts src/lib/iba-reversal.emulator.test.ts src/lib/partial-refund-review.emulator.test.ts' 2>&1 | tee acceptance-logs/firestore-emulator.txt
+      - name: Wallet emulator regression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-wallet --config tests/firebase-wallet-emulator.json 'RUN_WALLET_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9080 npm test -- src/lib/wallet-reservations.emulator.test.ts' 2>&1 | tee acceptance-logs/wallet-emulator.txt
       - name: Production build
         run: npm run build 2>&1 | tee acceptance-logs/build.txt
         shell: bash

@@ -21,13 +21,14 @@ export function assessmentPolicy(language: string | null, versions: AcademicPoli
 export function assessmentDeadline(startsAt: string, now: number) {
   const start = Date.parse(startsAt);
   const deadline = start + POLICY.minutes * 60_000;
-  if (!Number.isFinite(start) || now < start || now >= deadline) throw new Error('Assessment session is closed.');
+  if (!Number.isSafeInteger(now) || !Number.isFinite(start) || now < start || now >= deadline) throw new Error('Assessment session is closed.');
   return deadline;
 }
 
 export function scoreAssessment(questions: DraftQuestion[], choices: number[]) {
-  if (questions.length !== POLICY.questions || choices.length !== POLICY.questions ||
-    !choices.every(choice => Number.isInteger(choice) && choice >= -1 && choice <= 3)) {
+  if (!Array.isArray(questions) || !Array.isArray(choices) || questions.length !== POLICY.questions || choices.length !== POLICY.questions ||
+    !Array.from(choices).every(choice => Number.isInteger(choice) && choice >= -1 && choice <= 3) ||
+    !Array.from(questions).every(question => question && Number.isInteger(question.correctIndex) && question.correctIndex >= 0 && question.correctIndex <= 3)) {
     throw new Error('Provide 25 answers using -1 for unanswered or an index from 0 to 3.');
   }
   const correct = questions.filter((question, index) => question.correctIndex === choices[index]).length;

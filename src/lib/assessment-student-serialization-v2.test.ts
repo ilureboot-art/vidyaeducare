@@ -1,0 +1,16 @@
+import { test, expect } from 'vitest';
+import { serializeStudentAssessment as s } from './assessment-student-serialization-v2';
+const bank = () => Array.from({length:25},()=>({text:'प्रश्न',options:['a','b','c','d'],correctIndex:0,private:'secret'}));
+const answers = () => Array(25).fill(-1);
+const now = 1700000000000;
+const run = (q:unknown=bank(),a:unknown=answers(),d:unknown=now+900000,n:unknown=now)=>s(q,a,d,n);
+test('valid public projection',()=>{const r=run();expect(r.questions).toHaveLength(25);expect(Object.keys(r.questions[0])).toEqual(['text','options']);expect(r.choices).toEqual(answers());});
+for(const [name,q] of [['empty',[]],['one',bank().slice(0,1)],['24',bank().slice(0,24)],['26',[...bank(),bank()[0]]],['nonarray',{}],['sparse',Array(25)]] as const)test(name,()=>expect(()=>run(q)).toThrow());
+for(const [name,patch] of [['empty text',{text:''}],['whitespace',{text:' '}],['numeric text',{text:2}],['option count',{options:['a']}],['empty option',{options:['a','b','c','']}],['sparse options',{options:Array(4)}],['nested option',{options:['a','b','c',{}]}],['invalid key',{correctIndex:4}]] as const)test(name,()=>{const q=bank();Object.assign(q[0],patch);expect(()=>run(q)).toThrow();});
+test('null question',()=>expect(()=>run([null,...bank().slice(1)])).toThrow());
+for(const [name,a] of [['short answers',[]],['sparse answers',Array(25)],['invalid index',Array(25).fill(4)]] as const)test(name,()=>expect(()=>run(bank(),a)).toThrow());
+test('invalid deadline',()=>expect(()=>run(bank(),answers(),NaN)).toThrow());
+test('invalid clock',()=>expect(()=>run(bank(),answers(),now+1,NaN)).toThrow());
+test('excess duration',()=>expect(()=>run(bank(),answers(),now+900001)).toThrow());
+test('resume copies saved choices',()=>{const a=answers();a[0]=2;const r=run(bank(),a);expect(r.choices[0]).toBe(2);expect(r.choices).not.toBe(a);});
+test('English and mixed text',()=>{for(const text of ['Question','प्रश्न Question']){const q=bank();q[0].text=text;expect(run(q).questions[0].text).toBe(text);}});

@@ -29,3 +29,9 @@ jobs:
           set -euo pipefail
           curl --fail --silent --show-error -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" -d '{"permissions":["firebaseapphosting.rollouts.create","firebaseapphosting.builds.create","firebaseapphosting.backends.get"]}' "https://cloudresourcemanager.googleapis.com/v1/projects/vidyaeducare:testIamPermissions" | tee /tmp/apphosting-permissions.json
           jq -e '.permissions | (index("firebaseapphosting.rollouts.create") != null) and (index("firebaseapphosting.builds.create") != null)' /tmp/apphosting-permissions.json
+      - name: Verify Firestore rules permissions without mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" -d '{"permissions":["firebaserules.rulesets.create","firebaserules.rulesets.get","firebaserules.rulesets.list","firebaserules.releases.create","firebaserules.releases.update","firebaserules.releases.get","firebaserules.releases.list","datastore.databases.get","firebase.projects.get"]}' "https://cloudresourcemanager.googleapis.com/v1/projects/vidyaeducare:testIamPermissions" | tee /tmp/firestore-rules-permissions.json
+          jq -e '(.permissions // []) as $p | ["firebaserules.rulesets.create","firebaserules.releases.update","firebaserules.releases.get","firebaserules.rulesets.get"] | all(. as $required | $p | index($required) != null)' /tmp/firestore-rules-permissions.json

@@ -65,6 +65,11 @@ jobs:
           curl -fsS -H "Authorization: Bearer $token" "$api/traffic" | jq '{name,current, target, reconciling}' > preflight-evidence/traffic.json
           curl -fsS -H "Authorization: Bearer $token" "$api/builds/build-2026-12-08-003" | jq '{name,state,source,createTime}' > preflight-evidence/rollback-build.json
           cat preflight-evidence/traffic.json preflight-evidence/rollback-build.json
+      - name: Independently describe named database
+        shell: bash
+        run: |
+          mkdir -p preflight-evidence
+          gcloud firestore databases describe --project=vidyaeducare --database=vidyaeducaredatabase --format=json > preflight-evidence/database-gcloud.json 2>preflight-evidence/database-gcloud-error.txt || cat preflight-evidence/database-gcloud-error.txt
       - name: Probe named database metadata and indexes without mutation
         shell: bash
         run: |

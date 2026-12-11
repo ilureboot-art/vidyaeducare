@@ -177,28 +177,15 @@ service cloud.firestore {
         request.resource.data.perTestCashPrizeEligible is bool &&
         request.resource.data.monthlyCashPrizeEligible is bool &&
         request.resource.data.accessType is string &&
-        (!request.resource.data.rankingEligible || (
-          isPaidStudent(request.resource.data.studentId) &&
-          request.resource.data.isLive == true &&
-          request.resource.data.accessType == 'PAID_SUBSCRIPTION' &&
-          request.resource.data.perTestCashPrizeEligible == true &&
-          request.resource.data.monthlyCashPrizeEligible == true
-        ));
+        request.resource.data.rankingEligible == false &&
+        request.resource.data.perTestCashPrizeEligible == false &&
+        request.resource.data.monthlyCashPrizeEligible == false;
     }
 
     match /leaderboard/{id} {
       allow read, list: if true;
-      allow create: if signedIn() &&
-        isPaidStudent(request.resource.data.studentId) &&
-        request.resource.data.testId is string &&
-        isScheduledTestLive(request.resource.data.testId) &&
-        get(/databases/$(database)/documents/testResults/$(id)).data.isLive == true &&
-        request.resource.data.accessType == 'PAID_SUBSCRIPTION' &&
-        request.resource.data.testWindowStatus == 'LIVE' &&
-        request.resource.data.rankingEligible == true &&
-        request.resource.data.perTestCashPrizeEligible == true &&
-        request.resource.data.monthlyCashPrizeEligible == true &&
-        get(/databases/$(database)/documents/testResults/$(id)).data.rankingEligible == true;
+      // New competitive entries are on hold; historical entries are preserved.
+      allow create: if false;
       allow update, delete: if isAdmin();
     }
 

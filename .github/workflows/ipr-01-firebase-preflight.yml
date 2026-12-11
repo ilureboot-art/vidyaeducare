@@ -89,3 +89,5 @@ jobs:
           name: ipr-01-live-baseline
           path: preflight-evidence/
           retention-days: 7
+
+# Recheck after owner updated metadata custom role.

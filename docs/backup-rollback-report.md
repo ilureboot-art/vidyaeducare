@@ -6,3 +6,6 @@ Before merge, authorized Firebase operator must verify project vidyaeducare, bac
 
 ## Owner-approved revised policy — 2026-12-11
 Owner reports one unpaid student and no financial transactions; not independently verified. Defer paid PITR, scheduled backup and one-time export. No destructive migration or student deletion. Preserve existing wallet architecture, APIs, deposit/withdrawal approvals, balance calculation, purchase workflow and transaction history. Other modules may be improved with compatibility tests. Retain source rules and previous healthy application build; verify live rules and rollback controls before cutover. This revision does not certify production deployment or waive remaining technical acceptance gates.
+
+## IBA commission core preservation — owner instruction 2026-12-11
+Preserve existing IBA commission calculation, default and individual rate overrides, primary/secondary split configuration, distribution and settlement logic, commission data model, historical snapshots and audit records. Preserve existing authorized admin configuration capabilities. UI, security and bug fixes may proceed only without changing core commission behavior; verify compatibility by regression tests. No new commission policy or rate changes without separate owner approval.

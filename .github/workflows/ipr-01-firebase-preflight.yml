@@ -2,7 +2,7 @@ name: IPR-01 Firebase read-only preflight
 on:
   push:
     branches: [release/vidya-educare-v12-stable-01]
-    paths: ['.github/workflows/ipr-01-firebase-preflight.yml', 'firestore.rules']
+    paths: ['.github/workflows/ipr-01-firebase-preflight.yml', 'firestore.rules', 'docs/IPR-01-quizclash-checkpoint.md']
 permissions:
   contents: read
   id-token: write

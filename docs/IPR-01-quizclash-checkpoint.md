@@ -1,3 +1,32 @@
+# IPR-01 V12.1 continuation checkpoint — 12 December 2026
+
+**Production held.** This section supersedes the prior checkpoint below. No merge, release of rules, Cloud Scheduler creation, production data access or monetary activation was performed. Existing draft PR 31 targets main. Review the newest push and pull request runs before proceeding. The preflight workflow collects diagnostics and can succeed while reporting blocking warnings.
+
+## Verified increments
+
+- Starting release 0f933a3a3f76146d7184008e7808da1c8cf653a1 and development eb1cd25b4255c494be911142eea0bcbd8b1d3d70. Production main 19847fea0b6522b93b3149b33d9057346148751f. Jobs for runs 48983651165, 48983655304, 48983651182 and 48983857361 succeeded.
+- 92ea301dffb2abdc74d96585ac7982ce2039163a adds automatic expiry, revision publication and read-only historical results. b1803b1e28ab12ecc7331578320628be1e3b73cc adds Auth integration and infrastructure probes. Acceptance 48985212574 reported TS2339 in the emulator project guard. af763fa9efe833df902fe8a59725b8cfc2653306 uses the typed Admin app options.
+- 1fbe9e15946e7bd13cd284c84655f9d2a3d23ce9 adds independent review of offline sponsor and carry evidence, seven-standard reconciliation and create-only cycle reports. Evidence hashes are unique. Reviewers must verify original documents, eligible net receipts, correct cycle and carry authority. No payment processor, deductions, redistribution, redeemable balance or wallet settlement is connected. A lock records an immutable report only. Unallocated amounts remain reserved.
+- c60fa6871bcf4fa9f0cd093927c9dc271e1a3a7f adds a production-build HTTP smoke test and expanded rules coverage. Development sync 336b7284fd7b7bb5ce6f1af73a0f1f8067cb180f preserves development-only APIs.
+- Release npm ci, typecheck, 260 default tests, 14 profile and financial emulator tests, one Wallet emulator test, one Auth plus named Firestore lifecycle test, production build (99 static pages) and built Next HTTP acceptance passed locally. All 16 opt-in tests ran separately. See .github/workflows/ipr-01-acceptance.yml for exact commands. Development typecheck and 489 default tests passed. No real account or production data was used for tests.
+
+## Readiness blockers
+
+Preflight 48985212592 verified the keyless identity, permission probes, main SHA, 100% traffic on build-2026-12-08-003, HTTP 200 homepage and named database/index metadata. Live rules export digest 50ca609734e5aff53f514f5457edaba863b472dd9202b7a60937d4678715235d still differs from candidate ac7e6d9ba6cb613407d754edfdc8920a9f27bd70107486a6e87da59e7e38bf8c. Live legacy results permit unrestricted access. Check the new artifact against this baseline.
+
+The deployment identity received 403 for secretmanager.versions.get on GEMINI_API_KEY/latest and run.services.get on studio. Scheduler returned SERVICE_DISABLED. Obtain narrowly scoped metadata access or equivalent verified evidence and enable Cloud Scheduler in vidyaeducare. Verify the runtime service identity's secret binding and successful access without logging payloads. Validate cloudscheduler.jobs.get, job creation permission and iam.serviceAccounts.actAs for a dedicated invoker. No static service account keys. Confirm runtime flags and a fresh rules backup before rollout.
+
+## Coordinated cutover and rollback
+
+1. Stop scheduling legacy tournaments. Check existing competition windows and wait for active browser sessions to finish, including suspended clients. Legacy answers exist in browser memory and cannot be reconstructed or trusted by the server. Do not overwrite, migrate or promote those scores. Keep legacy history separate from verified results.
+2. Stage the application first with no published V12 events. Verify the new selector, admin role records and owner-scoped historical reads. Old direct play URLs redirect to the selector. Route traffic to the compatible app and verify the active revision before replacing the rules. While draining, legacy writes remain untrusted. Keep this interval as short as possible.
+3. Publish only the reviewed rules to vidyaeducaredatabase, verify the ruleset release, denial of legacy writes and unrelated reads, and compatibility of MockArena, profiles, Wallet and IBA. Never run an independent rules-only rollout against the old client. Verify the active backend and timestamped traffic evidence again.
+4. Set ENABLE_QUIZCLASH_EXPIRY_SCHEDULER=1, QUIZCLASH_SCHEDULER_SUBJECT to the dedicated invocation service account's numeric unique ID and QUIZCLASH_SCHEDULER_AUDIENCE to https://studio--vidyaeducare.us-central1.hosted.app/api/internal/quizclash-expiry in the approved runtime configuration. Set QUIZCLASH_JOB_ACCOUNT to its email for provisioning. Run bash scripts/quizclash-scheduler.sh check and use create only for a confirmed missing job. Verify the first authorized run before scheduling V12 events. Audit quizClashExpiryRunsV12 for failed IDs and completedAtMs. A sweep checks 100 active attempts, advances a persistent cursor, retries failures on later passes and returns 503 on partial failure. The worker and manual submit use the same transaction and deadline. Check backlog at peak load.
+5. Recheck private question publication, independent key approval, correction stage and reopened objections with approved material. A correction archives the original ranking and opens a new 24-hour window. The current design supports one approved key correction per event. Existing processing limits are 200 correction attempts, 500 ranking attempts and 500 contribution records per cycle. Do not publish beyond those limits.
+6. If verification fails, pause new competitions and scheduler activity. Before the rules switch, return traffic to the captured healthy build if still valid. After the switch use a compatible server-scored build or keep QuizClash unavailable. Never restore public writes. Preserve all historical records and liabilities.
+
+---
+
 # IPR-01 QuizClash candidate
 
 This supersedes earlier homepage-only scope notes. Draft PR 31 requires renewed acceptance. Production and monetary actions remain on hold.

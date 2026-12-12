@@ -83,7 +83,7 @@ service cloud.firestore {
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['commission_rate']) &&
         (isAdmin() || (isOwner(uid) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'referredBy', 'referralRewardStatus', 'purchasedMockTest', 'commission_rate', 'accountStatus', 'subscriptionStatus',
+          'referredBy', 'referralRewardStatus', 'purchasedMockTest', 'commission_rate', 'status', 'accountStatus', 'subscriptionStatus',
           'remunerationEligibilityStatus', 'managementApprovalStatus', 'mockTestSubscription', 'role', 'permissions', 'isAdmin'
         ])));
       allow delete: if isAdmin();
@@ -321,7 +321,7 @@ service cloud.firestore {
 
     // --- MASTER OVERRIDE ---
     match /{root}/{allPaths=**} {
-      allow read: if !root.matches('quizClash.*') && isMaster();
+      allow read: if root != 'academicLanguageMappingsV1' && !root.matches('quizClash.*') && isMaster();
     }
   }
 }

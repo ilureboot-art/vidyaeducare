@@ -85,3 +85,17 @@ export function accessRecord(
     checkedAtMs: nowMs,
   };
 }
+
+export function competitionStandard(value: unknown) {
+  const match = /^(4|5|6|7|8|9|10)(?:th)?$/.exec(String(value));
+  return match ? Number(match[1]) : null;
+}
+export function activeParent(profile: RecordData | undefined) {
+  return (
+    !!profile &&
+    [profile.status, profile.accountStatus].every(
+      (value) =>
+        value === undefined || value === "Active" || value === "ACTIVE",
+    )
+  );
+}

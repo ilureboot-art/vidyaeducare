@@ -111,10 +111,11 @@ const change = (action: string) =>
 const docs = () => state.documents;
 beforeEach(() => {
   state.documents.clear();
+  docs().set("users/actor", { status: "Active" });
   vi.spyOn(Date, "now").mockReturnValue(start - 1000);
   docs().set("students/s", {
     parentId: "actor",
-    academic: { board: "SSC", standard: "4", language: "English" },
+    academic: { board: "SSC", standard: "4th", language: "English" },
   });
   docs().set("students/t", { parentId: "other" });
   docs().set("quizClashEventsV12/" + event.id, {
@@ -189,4 +190,8 @@ it.each([-1, 0, 100])("enforces paid expiry %s", (offset) => {
     accessRecord("s", { mockTestEntitlement }, null, undefined, start)
       .decision === "ELIGIBLE",
   ).toBe(offset > 0);
+});
+it("blocks an inactive parent before registration", async () => {
+  docs().set("users/actor", { status: "Inactive" });
+  expect((await run("register")).status).toBe(409);
 });

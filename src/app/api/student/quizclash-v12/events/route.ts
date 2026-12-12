@@ -1,3 +1,7 @@
+import {
+  activeParent,
+  competitionStandard,
+} from "@/lib/quiz-clash-access-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { adminDb } from "@/firebase/admin-init";
@@ -21,11 +25,13 @@ export async function GET(request: NextRequest) {
         { error: "Invalid scope" },
         { status: 400, headers },
       );
+    const parent = (await adminDb.collection("users").doc(uid).get()).data();
     const student = (
       await adminDb.collection("students").doc(studentId).get()
     ).data();
     if (
       !student ||
+      !activeParent(parent) ||
       student.parentId !== uid ||
       student.archived === true ||
       student.academic?.board !== "SSC"
@@ -35,7 +41,7 @@ export async function GET(request: NextRequest) {
         { status: 404, headers },
       );
     const calendar = quizClashCalendar(year).filter(
-      (e) => String(e.standard) === String(student.academic?.standard),
+      (e) => e.standard === competitionStandard(student.academic?.standard),
     );
     const events = await Promise.all(
       calendar.map(async (e) => {

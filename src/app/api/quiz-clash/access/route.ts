@@ -1,3 +1,4 @@
+import { activeParent } from "@/lib/quiz-clash-access-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/firebase/admin-init";
 import { FieldValue } from "firebase-admin/firestore";
@@ -102,10 +103,14 @@ export async function GET(request: NextRequest) {
     const id = request.nextUrl.searchParams.get("studentId");
     if (!validId(id)) return reply({ error: "Invalid student ID" }, 400);
     const result = await adminDb.runTransaction(async (tx) => {
+      const parent = (
+        await tx.get(adminDb.collection("users").doc(user.uid))
+      ).data();
       const student = (
         await tx.get(adminDb.collection("students").doc(id))
       ).data();
-      if (!student || student.parentId !== user.uid) return null;
+      if (!student || !activeParent(parent) || student.parentId !== user.uid)
+        return null;
       const policy = (await tx.get(config)).data();
       const approval = (await tx.get(approvals.doc(id))).data();
       return accessRecord(id, student, policy?.mode, approval, Date.now())

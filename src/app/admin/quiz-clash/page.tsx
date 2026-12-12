@@ -267,11 +267,11 @@ function Dashboard({ getToken }: { getToken: () => Promise<string> }) {
               </p>
             ))}
           </details>
-          <QuizClashAdminCalendarV12 getToken={getToken} />
-          <QuizClashQuestionManagementV12 getToken={getToken} />
-          <QuizClashAdminRankingV12 getToken={getToken} />
         </>
       )}
+      <QuizClashAdminCalendarV12 getToken={getToken} />
+      <QuizClashQuestionManagementV12 getToken={getToken} />
+      <QuizClashAdminRankingV12 getToken={getToken} />
     </main>
   );
 }

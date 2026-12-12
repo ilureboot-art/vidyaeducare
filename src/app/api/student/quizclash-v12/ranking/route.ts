@@ -1,3 +1,4 @@
+import { activeParent } from "@/lib/quiz-clash-access-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import { adminDb } from "@/firebase/admin-init";
@@ -23,6 +24,9 @@ export async function GET(request: NextRequest) {
       .digest("hex");
     const data = await adminDb.runTransaction(
       async (tx) => {
+        const parent = (
+          await tx.get(adminDb.collection("users").doc(uid))
+        ).data();
         const s = (
           await tx.get(adminDb.collection("students").doc(studentId))
         ).data();
@@ -31,6 +35,7 @@ export async function GET(request: NextRequest) {
         ).data();
         if (
           !s ||
+          !activeParent(parent) ||
           s.parentId !== uid ||
           s.archived === true ||
           !a ||

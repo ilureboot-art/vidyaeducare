@@ -1,3 +1,7 @@
+import {
+  activeParent,
+  competitionStandard,
+} from "@/lib/quiz-clash-access-policy";
 import { accessRecord } from "@/lib/quiz-clash-access-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
@@ -39,10 +43,18 @@ export async function POST(request: NextRequest) {
       .update(JSON.stringify([b.eventId, b.studentId]))
       .digest("hex");
     const result = await adminDb.runTransaction(async (tx) => {
+      const parent = (
+        await tx.get(adminDb.collection("users").doc(uid))
+      ).data();
       const student = (
         await tx.get(adminDb.collection("students").doc(b.studentId))
       ).data();
-      if (!student || student.parentId !== uid || student.archived === true)
+      if (
+        !student ||
+        !activeParent(parent) ||
+        student.parentId !== uid ||
+        student.archived === true
+      )
         throw new Invalid("Student unavailable");
       const event = (
         await tx.get(adminDb.collection("quizClashEventsV12").doc(b.eventId))
@@ -64,7 +76,7 @@ export async function POST(request: NextRequest) {
         event.requiresPaidSubscription !== false ||
         event.questionCount !== 25 ||
         student.academic?.board !== "SSC" ||
-        String(student.academic?.standard) !== String(event.standard)
+        competitionStandard(student.academic?.standard) !== event.standard
       )
         throw new Invalid("Event unavailable");
       const ref = adminDb.collection("quizClashAttemptsV12").doc(id),

@@ -6,7 +6,7 @@ describe('academic V2 foundation',()=>{
  it('allocates ten chapters twice',()=>expect(allocate(ids(10))).toEqual(ids(10).flatMap(x=>[[x],[x]])));
  it('rejects unsupported chapter counts',()=>expect(()=>allocate(ids(19))).toThrow());
  it('schedules June through March',()=>{const s=scheduleSlots(2027);expect(s).toHaveLength(20);expect(s[0].month).toBe(6);expect(s[19]).toMatchObject({year:2028,month:3});});
- it('defaults language subjects to free and supports overrides',()=>{expect(accessMode('mr')).toBe('FREE');expect(accessMode(null)).toBe('PAID');expect(accessMode('mr','PAID')).toBe('PAID');});
+ it('keeps Marathi and Hindi free and prevents legacy overrides',()=>{for(const language of ['mr','hi']){expect(accessMode(language)).toBe('FREE');expect(accessMode(language,'PAID')).toBe('FREE')}for(const language of [null,'en'])expect(accessMode(language,'FREE')).toBe('PAID')});
  it('uses strict threshold',()=>{expect(above80(20,25)).toBe(false);expect(above80(21,25)).toBe(true);});
  it('excludes free attempts and includes lower paid scores in monthly aggregate',()=>{const a:Attempt={studentId:'a',standard:4,testId:'1',access:'PAID',verifiedPaid:true,live:true,valid:true,score:21,max:25};expect(perTestCash(a)).toBe(true);expect(perTestCash({...a,access:'FREE'})).toBe(false);expect(monthlyCandidate([a,{...a,testId:'2',score:19},{...a,testId:'3',access:'FREE'}])).toEqual({score:40,max:50,eligible:false,count:2});});
 });
@@ -27,12 +27,12 @@ describe('academic schedules and policy snapshots', () => {
     expect(() => academicSlotDates(2027, invalid)).toThrow();
   });
 
-  it('applies June subject policy and ignores future overrides', () => {
+  it('records the effective version without overriding V12.1 access', () => {
     const overrides = [{ version: 2, effectiveFrom: '2027-07-01T00:00:00+05:30', access: 'PAID' as const }];
     expect(academicAccessSnapshot(null, [], '2027-06-01T09:00:00+05:30').access).toBe('PAID');
     expect(academicAccessSnapshot('mr', overrides, '2027-06-01T09:00:00+05:30').access).toBe('FREE');
     expect(academicAccessSnapshot('mr', overrides, '2027-07-01T00:00:00+05:30')).toMatchObject({
-      access: 'PAID', policyVersion: 2,
+      access: 'FREE', policyVersion: 2,
     });
   });
 

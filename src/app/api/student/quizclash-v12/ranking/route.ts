@@ -86,7 +86,8 @@ export async function GET(request: NextRequest) {
           objectionClosesAtMs: r.objectionClosesAtMs ?? null,
           status: r.status,
           rows,
-          ownScore: a.result?.score ?? null,
+          ownScore:
+            rows.find((row) => row.isSelf)?.score ?? a.result?.score ?? null,
           canObject:
             r.status === "PROVISIONAL" &&
             Date.now() < r.objectionClosesAtMs &&

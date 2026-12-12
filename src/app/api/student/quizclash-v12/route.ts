@@ -1,3 +1,4 @@
+import { finishAttempt } from "@/lib/quizclash-expiry";
 import {
   activeParent,
   competitionStandard,
@@ -16,7 +17,6 @@ import { quizClashCalendar } from "@/lib/quizclash-calendar-v12";
 import {
   startQuiz,
   saveQuizAnswer,
-  finalizeQuiz,
   validateQuizQuestions,
   type QuizState,
 } from "@/lib/quizclash-assessment-v12";
@@ -158,8 +158,38 @@ export async function POST(request: NextRequest) {
       }
       if (!prior) throw new Invalid("Registration required");
       if (prior.status === "FINALIZED") {
-        if (b.action === "submit")
+        if (b.action === "submit") {
+          const ranking = (
+            await tx.get(
+              adminDb.collection("quizClashRankingsV12").doc(b.eventId),
+            )
+          ).data();
+          if (ranking?.stageId) {
+            const correctedId = createHash("sha256")
+              .update(JSON.stringify([ranking.stageId, b.studentId]))
+              .digest("hex");
+            const corrected = (
+              await tx.get(
+                adminDb
+                  .collection("quizClashCorrectedResultsV12")
+                  .doc(correctedId),
+              )
+            ).data();
+            if (
+              !corrected ||
+              corrected.correctedRevision !==
+                ranking.correctedQuestionRevision ||
+              corrected.studentId !== b.studentId
+            )
+              throw new Invalid("Correction evidence unavailable");
+            return {
+              status: "FINALIZED",
+              revision: ranking.revision,
+              result: { ...prior.result, ...corrected.correctedResult },
+            };
+          }
           return { status: "FINALIZED", result: prior.result };
+        }
         throw new Invalid("Attempt finalized");
       }
       const bank = (
@@ -260,23 +290,16 @@ export async function POST(request: NextRequest) {
         tx.update(ref, { state: next });
         return { status: "ACTIVE", state: next };
       }
-      const final = finalizeQuiz(q, state, now);
-      tx.update(ref, {
-        status: "FINALIZED",
-        state: final.state,
-        result: final.result,
-      });
-      tx.create(adminDb.collection("quizClashResultsV12").doc(id), {
-        studentId: b.studentId,
-        eventId: b.eventId,
-        standard: event.standard,
-        medium,
-        contentLanguage: language,
-        languageMappingRevision: mapping.revision,
-        questionRevision: bank.revision,
-        ...final.result,
-      });
-      return { status: "FINALIZED", result: final.result };
+      return finishAttempt(
+        adminDb,
+        tx,
+        ref,
+        prior,
+        event.standard,
+        q,
+        now,
+        "submit",
+      );
     });
     return NextResponse.json(result, { headers });
   } catch (e) {

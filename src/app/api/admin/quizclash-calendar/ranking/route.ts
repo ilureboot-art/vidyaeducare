@@ -139,6 +139,17 @@ export async function POST(request: NextRequest) {
       } catch {
         throw new Conflict("Ranking blocked by incomplete or invalid attempts");
       }
+      if (prior?.stageId) {
+        if (prior.originalRevision !== snapshot.revision)
+          throw new Conflict("Original evidence has changed");
+        if (
+          b.action === "revise" &&
+          prior.correctedQuestionRevision !== b.correctedRevision
+        )
+          throw new Conflict("Revision already published");
+        if (b.action !== "finalize") return prior;
+        snapshot = prior as typeof snapshot;
+      }
       if (b.action === "revise") {
         if (
           !prior ||
@@ -170,12 +181,12 @@ export async function POST(request: NextRequest) {
         const objections = await tx.get(
           adminDb
             .collection("quizClashObjectionsV12")
-            .where("eventId", "==", b.eventId)
+            .where("revision", "==", snapshot.revision)
             .limit(501),
         );
         if (
           !stage ||
-          stage.status !== "STAGED" ||
+          !["STAGED", "RANKING_STAGED"].includes(stage.status) ||
           stage.eventId !== b.eventId ||
           stage.originalRankingRevision !== prior.revision ||
           stage.revision !== b.correctedRevision ||
@@ -186,6 +197,9 @@ export async function POST(request: NextRequest) {
           key.status !== "APPROVED" ||
           key.correctedRevision !== stage.revision ||
           key.rankingRevision !== prior.revision ||
+          !key.requestedBy ||
+          !key.approvedBy ||
+          key.originalRevision !== event.questionRevision ||
           key.requestedBy === key.approvedBy ||
           key.academicAccuracyVerified !== true ||
           key.crossMediumEquivalenceVerified !== true ||
@@ -226,24 +240,35 @@ export async function POST(request: NextRequest) {
           b.correctedRevision,
           now,
         );
-        // Archive candidate only; activation requires revision-aware student objection and finalization readers.
-        tx.create(
-          adminDb
-            .collection("quizClashRankingRevisionsV12")
-            .doc(prior.revision),
-          { ...prior, archivedAtMs: now },
-        );
-        tx.create(
-          adminDb
-            .collection("quizClashRankingRevisionsV12")
-            .doc(revised.revision),
-          { ...revised, status: "STAGED", stageId: id, createdBy: actor.uid },
-        );
+        const published = {
+          ...revised,
+          stageId: id,
+          originalRevision: prior.revision,
+          publishedBy: actor.uid,
+          approvedBy: key.approvedBy,
+        };
+        const archive = adminDb.collection("quizClashRankingRevisionsV12");
+        if (stage.status === "STAGED") {
+          tx.create(archive.doc(prior.revision), {
+            ...prior,
+            archivedAtMs: now,
+          });
+        } else {
+          const old = (await tx.get(archive.doc(prior.revision))).data();
+          if (
+            old?.eventId !== b.eventId ||
+            stage.rankingRevision !== revised.revision
+          )
+            throw new Conflict("Staged revision mismatch");
+        }
+        tx.set(ref, published);
         tx.update(stageRef, {
-          status: "RANKING_STAGED",
+          status: "PUBLISHED",
           rankingRevision: revised.revision,
+          publishedAtMs: now,
+          publishedBy: actor.uid,
         });
-        return { ...revised, status: "STAGED", objectionClosesAtMs: null };
+        return published;
       }
       if (b.action === "finalize") {
         if (
@@ -271,14 +296,14 @@ export async function POST(request: NextRequest) {
         const objections = await tx.get(
           adminDb
             .collection("quizClashObjectionsV12")
-            .where("eventId", "==", b.eventId)
+            .where("revision", "==", snapshot.revision)
             .limit(501),
         );
         if (
           objections.size > 500 ||
           objections.docs.some(
             (d) =>
-              d.data().revision !== snapshot.revision ||
+              d.data().revision === snapshot.revision &&
               d.data().status !== "REJECTED",
           )
         )
@@ -310,7 +335,7 @@ export async function POST(request: NextRequest) {
           finalAtMs: now,
           finalizedBy: actor.uid,
         });
-        return { status: "FINAL", ...snapshot };
+        return { ...snapshot, status: "FINAL" };
       }
       if (b.action === "preview")
         return { status: prior?.status ?? "PREVIEW", ...snapshot };

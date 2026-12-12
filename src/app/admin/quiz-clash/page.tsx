@@ -1,4 +1,5 @@
 "use client";
+import { QuizLedger } from "@/components/quizclash-ledger";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/firebase";
 import { Button } from "@/components/ui/button";
@@ -269,6 +270,7 @@ function Dashboard({ getToken }: { getToken: () => Promise<string> }) {
           </details>
         </>
       )}
+      <QuizLedger getToken={getToken} />
       <QuizClashAdminCalendarV12 getToken={getToken} />
       <QuizClashQuestionManagementV12 getToken={getToken} />
       <QuizClashAdminRankingV12 getToken={getToken} />

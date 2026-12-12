@@ -34,9 +34,13 @@ it.skipIf(!enabled)(
   "authenticates parents and admins through access, scoring, recovery, corrections and final lock",
   async () => {
     const { adminDb: db } = await import("@/firebase/admin-init");
-    expect((await import("firebase-admin/app")).getApp().options.projectId).toBe("demo-vidya-quiz");
+    expect(
+      (await import("firebase-admin/app")).getApp().options.projectId,
+    ).toBe("demo-vidya-quiz");
     const access = await import("@/app/api/quiz-clash/access/route");
     const play = await import("@/app/api/student/quizclash-v12/route");
+    const ledger =
+      await import("@/app/api/admin/payments/quizclash-ledger/route");
     const rank =
       await import("@/app/api/admin/quizclash-calendar/ranking/route");
     const history =
@@ -149,7 +153,11 @@ it.skipIf(!enabled)(
       studentId = "s",
     ) {
       const req = new NextRequest(
-        "http://localhost/api/admin/quizclash-calendar?eventId=" +
+        (fn === ledger.POST || fn === ledger.GET
+          ? "http://localhost/api/admin/payments/quizclash-ledger?cycle=" +
+            event.cycleId +
+            "&eventId="
+          : "http://localhost/api/admin/quizclash-calendar?eventId=") +
           eventId +
           "&studentId=" +
           studentId,
@@ -306,6 +314,50 @@ it.skipIf(!enabled)(
           "revision",
         ),
       ).toBe(published.revision);
+      const cycle = event.cycleId,
+        digest = "c".repeat(64);
+      const record = {
+        cycle,
+        digest,
+        kind: "SPONSOR",
+        sponsor: "demo",
+        paise: 701,
+        action: "SUBMIT",
+      };
+      await call(ledger.POST, parent, record, 403);
+      await call(ledger.POST, admin, record);
+      await call(ledger.POST, admin, record, 409);
+      const verify = { cycle, digest, action: "VERIFY", evidenceChecked: true };
+      await call(ledger.POST, admin, verify, 409);
+      await call(ledger.POST, second, verify);
+      const lock = { cycle, action: "LOCK" };
+      await call(ledger.POST, admin, lock, 409);
+      const { policy } = await import("./quizclash-prize-policy-v12");
+      for (let standard = 5; standard <= 10; standard++) {
+        const id = cycle + "-STD" + standard;
+        await write("quizClashRankingsV12/" + id, {
+          eventId: id,
+          status: "FINAL",
+          revision: "demo-final",
+          ranked: [],
+          prizePreview: { policy },
+        });
+      }
+      const locked = await Promise.all([
+        call(ledger.POST, admin, lock),
+        call(ledger.POST, second, lock),
+      ]);
+      expect(locked[0]).toEqual(locked[1]);
+      expect(locked[0].allocations[0].preview.awards[0].amountPaise).toBe(28);
+      expect((await call(ledger.GET, admin)).history).toHaveLength(3);
+      await call(
+        ledger.POST,
+        admin,
+        { ...record, digest: "d".repeat(64) },
+        409,
+      );
+      expect((await db.collection("transactions").get()).empty).toBe(true);
+      expect((await db.collection("wallets").get()).empty).toBe(true);
     } finally {
       clock.mockRestore();
       await db.terminate();

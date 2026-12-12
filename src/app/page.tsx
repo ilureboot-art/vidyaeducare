@@ -1,5 +1,6 @@
 "use client";
 
+import {quizNotice} from '@/lib/quizclash-prize-policy-v12';
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -820,7 +821,7 @@ export default function HomePage() {
                   What is Quiz Clash and its rewards?
                 </AccordionTrigger>
                 <AccordionContent className="text-muted-foreground text-lg font-medium leading-relaxed pb-6">
-                  The planned QuizClash format is free for registered paid and unpaid students, with two standard-wise competitions per month. Cash awards are not active under the revised policy.
+                  {quizNotice}
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem

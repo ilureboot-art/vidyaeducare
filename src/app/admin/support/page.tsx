@@ -1,6 +1,7 @@
 
 "use client";
 
+import {quizNotice} from '@/lib/quizclash-prize-policy-v12';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LifeBuoy, BookOpen, Mail } from "lucide-react";
@@ -26,7 +27,7 @@ const adminFaqs = [
     },
     {
         question: "How are Quiz Clash shared prize pools managed?",
-        answer: "For Pro Clashes, 80% of entry fees form the distributable prize pool, shared among the top 4 performers (40%, 30%, 20%, 10%). disbursement is automated upon tournament completion."
+        answer: quizNotice
     },
     {
         question: "How do I approve or reject a transaction request?",

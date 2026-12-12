@@ -47,6 +47,9 @@ jobs:
       - name: Wallet emulator regression
         run: |
           npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-wallet --config tests/firebase-wallet-emulator.json 'RUN_WALLET_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9080 npm test -- src/lib/wallet-reservations.emulator.test.ts' 2>&1 | tee acceptance-logs/wallet-emulator.txt
+      - name: Authenticated QuizClash acceptance
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --project demo-vidya-quiz --only auth,firestore --config firebase.quizclash-emulator.json 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-vidya-quiz FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:9082 npm test -- src/lib/quizclash-auth.emulator.test.ts' 2>&1 | tee acceptance-logs/quizclash.txt
       - name: Production build
         run: npm run build 2>&1 | tee acceptance-logs/build.txt
         shell: bash

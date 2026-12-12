@@ -99,6 +99,26 @@ jobs:
           jq -e '[.firestore[] | select(.database == "vidyaeducaredatabase")] | length == 1' firebase.json
           jq -S '[.indexes[]? | {name,queryScope,fields,state}] | sort_by(.name)' preflight-evidence/indexes.json > preflight-evidence/live-indexes-inventory.json
           echo "Existing production indexes are READY; release does not change index configuration. Query coverage requires separate review."
+      - name: Check cutover readiness without reading secret values
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(gcloud auth print-access-token)"
+          metadata() {
+            local name="$1" url="$2" filter="$3" result
+            result="$(curl -sS -o "$RUNNER_TEMP/$name.json" -w '%{http_code}' -H "Authorization: Bearer $token" "$url")"
+            echo "$name HTTP $result"
+            if [[ "$result" == 200 ]]; then
+              jq -c "$filter" "$RUNNER_TEMP/$name.json" | tee "preflight-evidence/$name.json"
+            else
+              jq -c '.error | {code,status,reason:[.details[]?.reason]}' "$RUNNER_TEMP/$name.json" | tee "preflight-evidence/$name.json"
+              echo "::warning::Production hold - $name metadata is unavailable"
+            fi
+          }
+          metadata secret-version 'https://secretmanager.googleapis.com/v1/projects/vidyaeducare/secrets/GEMINI_API_KEY/versions/latest' '{state}'
+          metadata scheduler 'https://cloudscheduler.googleapis.com/v1/projects/vidyaeducare/locations/us-central1/jobs/quizclash-expiry' '{state,schedule,oidc:(.httpTarget.oidcToken!=null),targetOk:(.httpTarget.uri=="https://studio--vidyaeducare.us-central1.hosted.app/api/internal/quizclash-expiry")}'
+          metadata runtime 'https://run.googleapis.com/v2/projects/vidyaeducare/locations/us-central1/services/studio' '{latestReadyRevision,trafficStatuses,serviceAccount:.template.serviceAccount,variables:[.template.containers[].env[]?.name],expiryEnabled:any(.template.containers[].env[]?; .name=="ENABLE_QUIZCLASH_EXPIRY_SCHEDULER" and .value=="1")}'
+          curl --silent --show-error --max-time 30 -o /dev/null -w 'Production homepage HTTP %{http_code}\n' https://studio--vidyaeducare.us-central1.hosted.app/
       - uses: actions/upload-artifact@v4
         if: always()
         with:

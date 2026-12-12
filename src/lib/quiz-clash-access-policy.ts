@@ -1,4 +1,5 @@
-export type QuizClashAccessMode = 'ALLOW_ALL' | 'RESTRICT_ALL' | 'SELECTED_STUDENTS';
+export type QuizClashAccessMode =
+  "ALLOW_ALL" | "RESTRICT_ALL" | "SELECTED_STUDENTS";
 
 export type QuizClashApproval = {
   studentId: string;
@@ -7,11 +8,11 @@ export type QuizClashApproval = {
 };
 
 export type QuizClashAccessDecision =
-  | 'ELIGIBLE'
-  | 'INACTIVE_STUDENT'
-  | 'ACCESS_RESTRICTED'
-  | 'APPROVAL_REQUIRED'
-  | 'APPROVAL_EXPIRED';
+  | "ELIGIBLE"
+  | "INACTIVE_STUDENT"
+  | "ACCESS_RESTRICTED"
+  | "APPROVAL_REQUIRED"
+  | "APPROVAL_EXPIRED";
 
 // Inputs must be assembled from trusted server records, never request claims.
 export function evaluateQuizClashAccess(input: {
@@ -22,21 +23,65 @@ export function evaluateQuizClashAccess(input: {
   approval?: QuizClashApproval | null;
   nowMs: number;
 }): QuizClashAccessDecision {
-  if (!input.studentId || input.activeStudent !== true || !Number.isFinite(input.nowMs)) return 'INACTIVE_STUDENT';
-  if (input.validPaidEntitlement === true) return 'ELIGIBLE';
-  if (input.mode === 'ALLOW_ALL') return 'ELIGIBLE';
-  if (input.mode !== 'SELECTED_STUDENTS') return 'ACCESS_RESTRICTED';
+  if (
+    !input.studentId ||
+    input.activeStudent !== true ||
+    !Number.isFinite(input.nowMs)
+  )
+    return "INACTIVE_STUDENT";
+  if (input.validPaidEntitlement === true) return "ELIGIBLE";
+  if (input.mode === "ALLOW_ALL") return "ELIGIBLE";
+  if (input.mode !== "SELECTED_STUDENTS") return "ACCESS_RESTRICTED";
   const approval = input.approval;
-  if (!approval || approval.studentId !== input.studentId || approval.active !== true) return 'APPROVAL_REQUIRED';
-  if (approval.expiresAtMs !== null &&
-      (!Number.isFinite(approval.expiresAtMs) || approval.expiresAtMs <= input.nowMs)) return 'APPROVAL_EXPIRED';
-  return 'ELIGIBLE';
+  if (
+    !approval ||
+    approval.studentId !== input.studentId ||
+    approval.active !== true
+  )
+    return "APPROVAL_REQUIRED";
+  if (
+    approval.expiresAtMs !== null &&
+    (!Number.isFinite(approval.expiresAtMs) ||
+      approval.expiresAtMs <= input.nowMs)
+  )
+    return "APPROVAL_EXPIRED";
+  return "ELIGIBLE";
 }
 
-type RecordData=FirebaseFirestore.DocumentData
-export function accessRecord(id:string,s:RecordData,mode:unknown,a:RecordData|undefined,nowMs:number){
- const e=s.mockTestEntitlement
- const paid=e?.status==='ACTIVE'&&e.accessType==='PAID_SUBSCRIPTION'&&e.verifiedPaid===true&&typeof e.startsAt==='string'&&typeof e.expiresAt==='string'&&Date.parse(e.startsAt)<=nowMs&&Date.parse(e.expiresAt)>nowMs
- const decision=evaluateQuizClashAccess({studentId:id,activeStudent:s.archived===false||s.archived===undefined,validPaidEntitlement:paid,mode,approval:a?{studentId:a.studentId,active:a.active,expiresAtMs:a.expiresAtMs}:null,nowMs})
- return {decision,paid,mode:mode==='ALLOW_ALL'||mode==='SELECTED_STUDENTS'?mode:'RESTRICT_ALL',checkedAtMs:nowMs}
+type RecordData = FirebaseFirestore.DocumentData;
+export function accessRecord(
+  id: string,
+  s: RecordData,
+  mode: unknown,
+  a: RecordData | undefined,
+  nowMs: number,
+) {
+  const e = s.mockTestEntitlement;
+  const paid =
+    e?.status === "ACTIVE" &&
+    e.accessType === "PAID_SUBSCRIPTION" &&
+    e.verifiedPaid === true &&
+    typeof e.startsAt === "string" &&
+    typeof e.expiresAt === "string" &&
+    Date.parse(e.startsAt) <= nowMs &&
+    Date.parse(e.expiresAt) > nowMs;
+  const decision = evaluateQuizClashAccess({
+    studentId: id,
+    activeStudent: s.archived === false || s.archived === undefined,
+    validPaidEntitlement: paid,
+    mode,
+    approval: a
+      ? { studentId: a.studentId, active: a.active, expiresAtMs: a.expiresAtMs }
+      : null,
+    nowMs,
+  });
+  return {
+    decision,
+    paid,
+    mode:
+      mode === "ALLOW_ALL" || mode === "SELECTED_STUDENTS"
+        ? mode
+        : "RESTRICT_ALL",
+    checkedAtMs: nowMs,
+  };
 }

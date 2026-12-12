@@ -5,13 +5,13 @@ import { adminPermissions, permissionForAdminPath, type AdminPermission } from "
 
 export type VerifiedRequester = { uid: string; email: string; isAdmin: boolean; permissions: readonly AdminPermission[] };
 
-export async function verifyRequester(request: NextRequest, requireAdmin = false): Promise<VerifiedRequester> {
+export async function verifyRequester(request: NextRequest, requireAdmin = false, requireRoleRecord = false): Promise<VerifiedRequester> {
   const header = request.headers.get("authorization");
   if (!header?.startsWith("Bearer ")) throw new RequestAuthError("Authentication is required.", 401);
   try {
     const decoded = await adminAuth.verifyIdToken(header.slice(7), true);
     const email = (decoded.email ?? "").toLowerCase();
-    const isMaster = decoded.email_verified === true && (email === "admin@vidyaeducare.com" || email === "headadmin@vidyaeducare.com");
+    const isMaster = !requireRoleRecord && decoded.email_verified === true && (email === "admin@vidyaeducare.com" || email === "headadmin@vidyaeducare.com");
     const adminDocument = isMaster ? null : await adminDb.collection("admins").doc(decoded.uid).get();
     const data = adminDocument?.data();
     const permissions = adminPermissions(data?.role, data?.status, isMaster);

@@ -32,3 +32,11 @@ export function evaluateQuizClashAccess(input: {
       (!Number.isFinite(approval.expiresAtMs) || approval.expiresAtMs <= input.nowMs)) return 'APPROVAL_EXPIRED';
   return 'ELIGIBLE';
 }
+
+type RecordData=FirebaseFirestore.DocumentData
+export function accessRecord(id:string,s:RecordData,mode:unknown,a:RecordData|undefined,nowMs:number){
+ const e=s.mockTestEntitlement
+ const paid=e?.status==='ACTIVE'&&e.accessType==='PAID_SUBSCRIPTION'&&e.verifiedPaid===true&&typeof e.startsAt==='string'&&typeof e.expiresAt==='string'&&Date.parse(e.startsAt)<=nowMs&&Date.parse(e.expiresAt)>nowMs
+ const decision=evaluateQuizClashAccess({studentId:id,activeStudent:s.archived===false||s.archived===undefined,validPaidEntitlement:paid,mode,approval:a?{studentId:a.studentId,active:a.active,expiresAtMs:a.expiresAtMs}:null,nowMs})
+ return {decision,paid,mode:mode==='ALLOW_ALL'||mode==='SELECTED_STUDENTS'?mode:'RESTRICT_ALL',checkedAtMs:nowMs}
+}

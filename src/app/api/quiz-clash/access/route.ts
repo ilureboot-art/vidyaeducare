@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminAuth, adminDb } from '@/firebase/admin-init';
 import { FieldValue } from 'firebase-admin/firestore';
-import { evaluateQuizClashAccess } from '@/lib/quiz-clash-access-policy';
+import { accessRecord } from '@/lib/quiz-clash-access-policy';
 
 export const dynamic = 'force-dynamic';
 const config = adminDb.collection('quizClashAccessConfig').doc('policy');
@@ -15,9 +15,6 @@ async function authenticate(request: NextRequest) {
   if (!token?.startsWith('Bearer ')) return null;
   try { return await adminAuth.verifyIdToken(token.slice(7), true); } catch { return null; }
 }
-function master(user: {email?: string}) {
-  return ['admin@vidyaeducare.com','headadmin@vidyaeducare.com'].includes(user.email?.toLowerCase() || '');
-}
 function authorized(data: FirebaseFirestore.DocumentData | undefined) {
   return data?.status === 'Active' && ['Head Admin','Sub-admin'].includes(data.role);
 }
@@ -25,6 +22,21 @@ export async function GET(request: NextRequest) {
   const user = await authenticate(request);
   if (!user) return reply({error:'Unauthorized'},401);
   try {
+    if(request.nextUrl.searchParams.has('manage')){
+      if(!authorized((await adminDb.collection('admins').doc(user.uid).get()).data()))return reply({error:'Forbidden'},403)
+      const [settings,students,log]=await Promise.all([config.get(),adminDb.collection('students').get(),history.orderBy('createdAt','desc').limit(100).get()])
+      const now=Date.now(),mode=settings.get('mode')
+      const rows=[]
+      for(let i=0;i<students.size;i+=100){
+        const group=students.docs.slice(i,i+100)
+        const grants=await adminDb.getAll(...group.map(d=>approvals.doc(d.id)))
+        for(const [j,d] of group.entries()){
+          const s=d.data(),a=grants[j].data()
+          rows.push({id:d.id,name:String(s.name||''),standard:String(s.academic?.standard||''),medium:String(s.academic?.language||''),...accessRecord(d.id,s,mode,a,now),approval:a?.active===true?(a.expiresAtMs===null||a.expiresAtMs>now?'Approved':'Expired'):a?'Revoked':'None',expires:a?.expiresAtMs??null})
+        }
+      }
+      return reply({mode:modes.includes(mode)?mode:'RESTRICT_ALL',rows,history:log.docs.map(d=>{const {action,studentIds,mode,adminUid,createdAt,reason,expiresAtMs}=d.data();return {action,studentIds,mode,adminUid,at:createdAt.toMillis(),reason,expiresAtMs}})})
+    }
     const id = request.nextUrl.searchParams.get('studentId');
     if (!validId(id)) return reply({error:'Invalid student ID'},400);
     const result = await adminDb.runTransaction(async tx => {
@@ -32,12 +44,7 @@ export async function GET(request: NextRequest) {
       if (!student || student.parentId !== user.uid) return null;
       const policy = (await tx.get(config)).data();
       const approval = (await tx.get(approvals.doc(id))).data();
-      const nowMs = Date.now();
-      const e = student.mockTestEntitlement;
-      const paid = e?.status === 'ACTIVE' && e?.accessType === 'PAID_SUBSCRIPTION' && e?.verifiedPaid === true &&
-        Date.parse(e.startsAt) <= nowMs && Date.parse(e.expiresAt) > nowMs;
-      return evaluateQuizClashAccess({studentId:id, activeStudent:student.archived !== true, validPaidEntitlement:paid === true, mode:policy?.mode,
-        approval:approval ? {studentId:id, active:approval.active === true, expiresAtMs:approval.expiresAtMs} : null, nowMs});
+      return accessRecord(id,student,policy?.mode,approval,Date.now()).decision;
     });
     return result === null ? reply({error:'Student not found'},404) : reply({decision:result});
   } catch { return reply({error:'Eligibility unavailable'},503); }
@@ -56,7 +63,7 @@ export async function POST(request: NextRequest) {
     if (expiry !== null && (typeof expiry !== 'number' || !Number.isSafeInteger(expiry) || expiry <= Date.now())) return reply({error:'Invalid expiry'},400);
     const outcome = await adminDb.runTransaction(async tx => {
       const admin = await tx.get(adminDb.collection('admins').doc(user.uid));
-      if (!master(user) && !authorized(admin.data())) return 403;
+      if (!authorized(admin.data())) return 403;
       const old = action === 'MODE' ? [(await tx.get(config)).data() || null] : await Promise.all(ids.map(async id => (await tx.get(approvals.doc(id))).data() || null));
       if (action !== 'MODE') {
         const students = await Promise.all(ids.map(id => tx.get(adminDb.collection('students').doc(id))));

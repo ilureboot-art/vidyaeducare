@@ -34,7 +34,7 @@ it.skipIf(!enabled)(
   "authenticates parents and admins through access, scoring, recovery, corrections and final lock",
   async () => {
     const { adminDb: db } = await import("@/firebase/admin-init");
-    expect(db.projectId).toBe("demo-vidya-quiz");
+    expect((await import("firebase-admin/app")).getApp().options.projectId).toBe("demo-vidya-quiz");
     const access = await import("@/app/api/quiz-clash/access/route");
     const play = await import("@/app/api/student/quizclash-v12/route");
     const rank =

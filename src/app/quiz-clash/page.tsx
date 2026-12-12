@@ -10,7 +10,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth, useDb } from "@/firebase";
-import { collection, query, where, getDocs, doc, updateDoc, arrayUnion, runTransaction, serverTimestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, updateDoc, arrayUnion } from "firebase/firestore";
 import type { QuizClashTournament } from "@/lib/quiz-clash-data";
 import type { StudentProfile } from "@/lib/student-data";
 import { Badge } from "@/components/ui/badge";
@@ -85,43 +85,9 @@ function QuizClashPageContent() {
 
     try {
         if (tournament.type === 'Pro') {
-            runTransaction(db, async (transaction) => {
-                const userWalletRef = doc(db, "wallets", user.uid);
-                const tournamentRef = doc(db, "quizClashTournaments", tournament.id);
-
-                const userWalletDoc = await transaction.get(userWalletRef);
-                if (!userWalletDoc.exists() || userWalletDoc.data().balance < tournament.entryFee) {
-                    throw new Error("Insufficient wallet balance.");
-                }
-
-                const newBalance = userWalletDoc.data().balance - tournament.entryFee;
-                transaction.update(userWalletRef, { balance: newBalance });
-
-                transaction.update(tournamentRef, { 
-                    registeredUsers: arrayUnion(user.uid),
-                    prizePool: (tournament.prizePool || 0) + tournament.entryFee,
-                });
-
-                const purchaseTxRef = doc(collection(db, "transactions"));
-                transaction.set(purchaseTxRef, {
-                    user: user.uid,
-                    amount: -tournament.entryFee,
-                    date: serverTimestamp(),
-                    description: `Entry Fee for Quiz Clash: ${tournament.title}`,
-                    status: "Completed",
-                    type: "Purchase",
-                });
-            }).then(() => {
-                toast({ title: "Registration Successful!", description: `You have been registered for ${tournament.title}.` });
-                setIsRegistering(null);
-                router.push(`/quiz-clash/play?tournamentId=${tournament.id}&studentId=${studentId}`);
-            }).catch(async (serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: 'quiz-clash-registration-transaction',
-                    operation: 'write',
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
-            });
+            toast({ title: "Paid registration on hold", description: "No entry fee will be collected." });
+            setIsRegistering(null);
+            return;
         } else {
             const tournamentRef = doc(db, "quizClashTournaments", tournament.id);
             updateDoc(tournamentRef, {
@@ -209,8 +175,8 @@ function QuizClashPageContent() {
                         </div>
                     </CardContent>
                     <CardFooter>
-                        <Button className="w-full" onClick={() => setIsRegistering(tourney)} disabled={isRegistered}>
-                            {isRegistered ? "Enter Arena (Session Active)" : tourney.type === 'Pro' ? `Select Student & Register (₹${tourney.entryFee})` : 'Select Student & Play Free'}
+                        <Button className="w-full" onClick={() => setIsRegistering(tourney)} disabled={isRegistered || tourney.type === 'Pro'}>
+                            {isRegistered ? "Enter Arena (Session Active)" : tourney.type === 'Pro' ? 'Paid registration on hold' : 'Select Student & Play Free'}
                         </Button>
                     </CardFooter>
                     </Card>

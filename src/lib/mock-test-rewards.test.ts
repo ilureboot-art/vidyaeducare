@@ -3,27 +3,29 @@ import { getMockTestRewardEligibility, getMockTestWindowStatus } from './mock-te
 
 const test = { dateTime: '2026-06-15T10:00:00.000Z', duration: 30 };
 
-describe('MockArena paid-only reward eligibility', () => {
-  it('marks upcoming paid tests as reward-bearing but not rankable before start', () => {
+describe('MockArena IPR-01 monetary hold', () => {
+  it('holds upcoming paid competition eligibility', () => {
     const result = getMockTestRewardEligibility({
       accessType: 'PAID_SUBSCRIPTION',
       test,
       now: new Date('2026-06-15T09:00:00.000Z'),
     });
     expect(result.testWindowStatus).toBe('UPCOMING');
-    expect(result.reasonCode).toBe('UPCOMING_PAID_COMPETITION');
+    expect(result.reasonCode).toBe('MONETARY_RELEASE_HOLD');
     expect(result.rankingEligible).toBe(false);
+    expect(result.perTestCashPrizeEligible).toBe(false);
+    expect(result.monthlyCashPrizeEligible).toBe(false);
   });
 
-  it('allows ranking and cash prizes for a paid student during June live window', () => {
+  it('holds ranking and cash prizes even for paid live attempts', () => {
     const result = getMockTestRewardEligibility({
       accessType: 'PAID_SUBSCRIPTION',
       test,
       now: new Date('2026-06-15T10:15:00.000Z'),
     });
-    expect(result.rankingEligible).toBe(true);
-    expect(result.perTestCashPrizeEligible).toBe(true);
-    expect(result.monthlyCashPrizeEligible).toBe(true);
+    expect(result.rankingEligible).toBe(false);
+    expect(result.perTestCashPrizeEligible).toBe(false);
+    expect(result.monthlyCashPrizeEligible).toBe(false);
   });
 
   it('allows a June unpaid student to practice without ranking or prizes', () => {

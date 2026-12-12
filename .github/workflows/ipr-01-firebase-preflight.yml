@@ -1,0 +1,109 @@
+name: IPR-01 Firebase read-only preflight
+on:
+  push:
+    branches: [release/vidya-educare-v12-stable-01]
+    paths: ['.github/workflows/ipr-01-firebase-preflight.yml']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: vidyaeducare
+          workload_identity_provider: projects/759861893307/locations/global/workloadIdentityPools/vidyaeducare-github/providers/github
+          service_account: vidyaeducare-github-deploy@vidyaeducare.iam.gserviceaccount.com
+          token_format: access_token
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Read App Hosting backend metadata
+        shell: bash
+        run: |
+          curl --fail --silent --show-error -H "Authorization: Bearer $(gcloud auth print-access-token)" "https://firebaseapphosting.googleapis.com/v1beta/projects/vidyaeducare/locations/us-central1/backends/studio" | jq '{name,uri,managedResources,codebase,serviceAccount,environment}'
+      - name: Verify project-level rollout and build permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" -d '{"permissions":["firebaseapphosting.rollouts.create","firebaseapphosting.builds.create","firebaseapphosting.backends.get"]}' "https://cloudresourcemanager.googleapis.com/v1/projects/vidyaeducare:testIamPermissions" | tee /tmp/apphosting-permissions.json
+          jq -e '.permissions | (index("firebaseapphosting.rollouts.create") != null) and (index("firebaseapphosting.builds.create") != null)' /tmp/apphosting-permissions.json
+      - name: Verify Firestore rules permissions without mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error -X POST -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "Content-Type: application/json" -d '{"permissions":["firebaserules.rulesets.create","firebaserules.rulesets.get","firebaserules.rulesets.list","firebaserules.releases.create","firebaserules.releases.update","firebaserules.releases.get","firebaserules.releases.list","datastore.databases.get","datastore.databases.getMetadata","datastore.indexes.list","firebase.projects.get"]}' "https://cloudresourcemanager.googleapis.com/v1/projects/vidyaeducare:testIamPermissions" | tee /tmp/firestore-rules-permissions.json
+          jq -e '(.permissions // []) as $p | ["firebaserules.rulesets.create","firebaserules.releases.update","firebaserules.releases.get","firebaserules.rulesets.get"] | all(. as $required | $p | index($required) != null)' /tmp/firestore-rules-permissions.json
+      - name: Capture live named database rules and compare candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p preflight-evidence
+          token="$(gcloud auth print-access-token)"
+          api=https://firebaserules.googleapis.com/v1
+          curl --fail --silent --show-error -H "Authorization: Bearer $token" "$api/projects/vidyaeducare/releases/cloud.firestore/vidyaeducaredatabase" > preflight-evidence/live-release.json
+          ruleset="$(jq -er '.rulesetName' preflight-evidence/live-release.json)"
+          curl --fail --silent --show-error -H "Authorization: Bearer $token" "$api/$ruleset" > preflight-evidence/live-ruleset.json
+          jq -er '.source.files[] | select(.name == "firestore.rules") | .content' preflight-evidence/live-ruleset.json > preflight-evidence/live-firestore.rules
+          sha256sum preflight-evidence/live-firestore.rules firestore.rules
+          diff -u preflight-evidence/live-firestore.rules firestore.rules > preflight-evidence/rules.diff || test "$?" -eq 1
+          git rev-parse HEAD > preflight-evidence/candidate-sha.txt
+      - name: Capture existing App Hosting rollout metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error -H "Authorization: Bearer $(gcloud auth print-access-token)" "https://firebaseapphosting.googleapis.com/v1beta/projects/vidyaeducare/locations/us-central1/backends/studio/rollouts?pageSize=20" > preflight-evidence/rollouts.json
+          jq '[.rollouts[]? | {name,build,state,createTime}]' preflight-evidence/rollouts.json
+      - name: Verify rollback build and backend traffic metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(gcloud auth print-access-token)"
+          api=https://firebaseapphosting.googleapis.com/v1beta/projects/vidyaeducare/locations/us-central1/backends/studio
+          curl -fsS -H "Authorization: Bearer $token" "$api" | jq '{name,uri,codebase,managedResources,serviceAccount}' > preflight-evidence/backend.json
+          curl -fsS -H "Authorization: Bearer $token" "$api/traffic" | jq '{name,current, target, reconciling}' > preflight-evidence/traffic.json
+          curl -fsS -H "Authorization: Bearer $token" "$api/builds/build-2026-12-08-003" | jq '{name,state,source,createTime}' > preflight-evidence/rollback-build.json
+          cat preflight-evidence/traffic.json preflight-evidence/rollback-build.json
+      - name: Independently describe named database
+        shell: bash
+        run: |
+          mkdir -p preflight-evidence
+          gcloud firestore databases describe --project=vidyaeducare --database=vidyaeducaredatabase --format=json > preflight-evidence/database-gcloud.json 2>preflight-evidence/database-gcloud-error.txt || cat preflight-evidence/database-gcloud-error.txt
+      - name: Probe named database metadata and indexes without mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(gcloud auth print-access-token)"
+          api=https://firestore.googleapis.com/v1/projects/vidyaeducare/databases/vidyaeducaredatabase
+          failed=0
+          for resource in database indexes; do
+            url="$api"
+            if [ "$resource" = indexes ]; then url="$api/collectionGroups/-/indexes"; fi
+            status="$(curl -sS -o "preflight-evidence/$resource.json" -w '%{http_code}' -H "Authorization: Bearer $token" "$url")"
+            echo "$resource HTTP $status"
+            if [ "$status" != 200 ]; then
+              jq -c '.error | {code,status,message,details:[.details[]? | {reason,domain,metadata}]}' "preflight-evidence/$resource.json"
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Verify index readiness and unchanged release index configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -e '(.nextPageToken // "") == ""' preflight-evidence/indexes.json
+          jq -e '[.indexes[]? | select(.state != "READY")] | length == 0' preflight-evidence/indexes.json
+          git fetch --no-tags origin main
+          git diff --exit-code origin/main HEAD -- firebase.json ':(glob)**/*indexes*.json'
+          jq -e '[.firestore[] | select(.database == "vidyaeducaredatabase")] | length == 1' firebase.json
+          jq -S '[.indexes[]? | {name,queryScope,fields,state}] | sort_by(.name)' preflight-evidence/indexes.json > preflight-evidence/live-indexes-inventory.json
+          echo "Existing production indexes are READY; release does not change index configuration. Query coverage requires separate review."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipr-01-live-baseline
+          path: preflight-evidence/
+          retention-days: 7
+
+# Recheck after owner updated metadata custom role.

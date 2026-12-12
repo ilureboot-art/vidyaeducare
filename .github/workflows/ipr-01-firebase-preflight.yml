@@ -2,7 +2,7 @@ name: IPR-01 Firebase read-only preflight
 on:
   push:
     branches: [release/vidya-educare-v12-stable-01]
-    paths: ['.github/workflows/ipr-01-firebase-preflight.yml', 'firestore.rules', 'docs/IPR-01-quizclash-checkpoint.md']
+    paths: ['scripts/check-quizclash-cutover.sh', 'scripts/quizclash-scheduler.sh', 'apphosting.yaml', '.github/workflows/ipr-01-firebase-preflight.yml', 'firestore.rules', 'docs/IPR-01-quizclash-checkpoint.md']
 permissions:
   contents: read
   id-token: write
@@ -10,6 +10,11 @@ jobs:
   preflight:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      CLOUDSDK_CORE_DISABLE_PROMPTS: "1"
+      QUIZCLASH_JOB_ACCOUNT: ${{ vars.QUIZCLASH_JOB_ACCOUNT }}
+      QUIZCLASH_SCHEDULER_SUBJECT: ${{ vars.QUIZCLASH_SCHEDULER_SUBJECT }}
+      QUIZCLASH_TARGET: https://studio--vidyaeducare.us-central1.hosted.app/api/internal/quizclash-expiry
     steps:
       - uses: actions/checkout@v4
       - uses: google-github-actions/auth@v2
@@ -109,16 +114,18 @@ jobs:
             result="$(curl -sS -o "$RUNNER_TEMP/$name.json" -w '%{http_code}' -H "Authorization: Bearer $token" "$url")"
             echo "$name HTTP $result"
             if [[ "$result" == 200 ]]; then
-              jq -c "$filter" "$RUNNER_TEMP/$name.json" | tee "preflight-evidence/$name.json"
+              jq -c --arg target "$QUIZCLASH_TARGET" --arg account "$QUIZCLASH_JOB_ACCOUNT" --arg subject "$QUIZCLASH_SCHEDULER_SUBJECT" "$filter" "$RUNNER_TEMP/$name.json" | tee "preflight-evidence/$name.json"
             else
               jq -c '.error | {code,status,reason:[.details[]?.reason]}' "$RUNNER_TEMP/$name.json" | tee "preflight-evidence/$name.json"
               echo "::warning::Production hold - $name metadata is unavailable"
             fi
           }
-          metadata secret-version 'https://secretmanager.googleapis.com/v1/projects/vidyaeducare/secrets/GEMINI_API_KEY/versions/latest' '{state}'
-          metadata scheduler 'https://cloudscheduler.googleapis.com/v1/projects/vidyaeducare/locations/us-central1/jobs/quizclash-expiry' '{state,schedule,oidc:(.httpTarget.oidcToken!=null),targetOk:(.httpTarget.uri=="https://studio--vidyaeducare.us-central1.hosted.app/api/internal/quizclash-expiry")}'
-          metadata runtime 'https://run.googleapis.com/v2/projects/vidyaeducare/locations/us-central1/services/studio' '{latestReadyRevision,trafficStatuses,serviceAccount:.template.serviceAccount,variables:[.template.containers[].env[]?.name],expiryEnabled:any(.template.containers[].env[]?; .name=="ENABLE_QUIZCLASH_EXPIRY_SCHEDULER" and .value=="1")}'
-          curl --silent --show-error --max-time 30 -o /dev/null -w 'Production homepage HTTP %{http_code}\n' https://studio--vidyaeducare.us-central1.hosted.app/
+          metadata secret-version 'https://secretmanager.googleapis.com/v1/projects/vidyaeducare/secrets/GEMINI_API_KEY/versions/latest' '{state,version:(.name|split("/")|last)}'
+          metadata scheduler 'https://cloudscheduler.googleapis.com/v1/projects/vidyaeducare/locations/us-central1/jobs/quizclash-expiry' '{state,schedule,timeZone,method:.httpTarget.httpMethod,oidc:(.httpTarget.oidcToken!=null),targetOk:(.httpTarget.uri==$target),audienceOk:(.httpTarget.oidcToken.audience==$target),identityOk:($account!="" and .httpTarget.oidcToken.serviceAccountEmail==$account),recentSuccess:((.status.code//0)==0 and ((.lastAttemptTime//"1970-01-01T00:00:00Z")|split(".")[0]|rtrimstr("Z")|.+"Z"|fromdateiso8601)>now-300)}'
+          metadata runtime 'https://run.googleapis.com/v2/projects/vidyaeducare/locations/us-central1/services/studio' '{latestReadyRevision,trafficStatuses,serviceAccount:.template.serviceAccount,geminiVersions:[.template.containers[].env[]? | select(.name=="GEMINI_API_KEY" and ((.valueSource.secretKeyRef.secret//"")|split("/")|last)=="GEMINI_API_KEY") | .valueSource.secretKeyRef.version],audienceMatches:any(.template.containers[].env[]?; .name=="QUIZCLASH_SCHEDULER_AUDIENCE" and .value==$target),subjectMatches:any(.template.containers[].env[]?; .name=="QUIZCLASH_SCHEDULER_SUBJECT" and $subject!="" and .value==$subject),expiryEnabled:any(.template.containers[].env[]?; .name=="ENABLE_QUIZCLASH_EXPIRY_SCHEDULER" and .value=="1")}'
+          curl --fail --silent --show-error --max-time 30 -o /dev/null -w 'Production homepage HTTP %{http_code}\n' https://studio--vidyaeducare.us-central1.hosted.app/
+      - name: Require infrastructure evidence before cutover
+        run: bash scripts/check-quizclash-cutover.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

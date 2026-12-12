@@ -1,3 +1,11 @@
+# Infrastructure acceptance V3 — 12 December 2026
+
+Production remains on hold. Starting release 98695395c61980e65ae6307cb70d02e06c7af9f4. Reruns of 48985924167, 48985927669 and 48985924275 passed. Preflight 48985924219 job 150688382450 reported three blocking 403 responses despite its success conclusion. Verify secretmanager.versions.get on GEMINI_API_KEY, run.services.get on studio, and enable Cloud Scheduler in vidyaeducare. The new gate fails on unavailable evidence and invokes the provisioning script in check mode only. Inspect the latest release push preflight artifact before proceeding.
+
+Configure repository variables QUIZCLASH_JOB_ACCOUNT and QUIZCLASH_SCHEDULER_SUBJECT for the dedicated authorized invoker. Verify its unique ID and exact audience against the runtime. Validate the worker in isolation before switching traffic. Require successful authenticated scheduler delivery before rules cutover. Never provision a duplicate job or assume a failed describe means absence.
+
+Local typecheck and 263 default tests passed, including three mocked scheduler authorization tests. Chromium against a demo Auth and named Firestore emulator build passed admin mode change and individual grant, parent login, student selection, historical display, Top 5 notice, registration and second-family isolation. No live login or production writes. Older checkpoint follows.
+
 # IPR-01 V12.1 continuation checkpoint — 12 December 2026
 
 **Production held.** This section supersedes the prior checkpoint below. No merge, release of rules, Cloud Scheduler creation, production data access or monetary activation was performed. Existing draft PR 31 targets main. Review the newest push and pull request runs before proceeding. The preflight workflow collects diagnostics and can succeed while reporting blocking warnings.

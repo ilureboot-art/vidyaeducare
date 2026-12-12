@@ -115,10 +115,11 @@ export function QuizClashAdminRankingV12({
       );
       const d = await r.json();
       if (!r.ok) throw Error(d.error || "Correction staging failed");
+      if (action === "revise") S(d);
       setCorrectionStatus(
         d.status +
           (action === "revise"
-            ? " — ranking candidate, not published"
+            ? " — corrected ranking published"
             : " — corrected results"),
       );
     } catch (e) {
@@ -314,12 +315,14 @@ export function QuizClashAdminRankingV12({
             disabled={busy || !/^[a-f0-9]{64}$/.test(correctedRevision)}
             onClick={() => {
               if (
-                window.confirm("Stage revised ranking without activating it?")
+                window.confirm(
+                  "Publish this corrected ranking and reopen objections for 24 hours?",
+                )
               )
                 void stageCorrection("revise");
             }}
           >
-            Stage revised ranking
+            Publish corrected ranking
           </button>
           <p role="status">{correctionStatus}</p>
         </section>

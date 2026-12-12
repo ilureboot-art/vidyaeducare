@@ -1,5 +1,6 @@
 "use client";
 
+import {quizNotice} from '@/lib/quizclash-prize-policy-v12';
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -790,9 +791,7 @@ export default function HomePage() {
                     a robust referral-based passive income engine.
                   </p>
                   <p className="mt-4">
-                    <b>Benefits:</b> Students win cash rewards for excellence
-                    (MockArena & Quiz Clash); Parents get a productive learning
-                    environment; Associates (IBAs) start a zero-investment
+                    <b>Benefits:</b> Students practise through MockArena and QuizClash. Parents get a productive learning environment. Associates (IBAs) start a zero-investment
                     professional business.
                   </p>
                 </AccordionContent>
@@ -841,10 +840,7 @@ export default function HomePage() {
                   What is Quiz Clash and its rewards?
                 </AccordionTrigger>
                 <AccordionContent className="text-muted-foreground text-lg font-medium leading-relaxed pb-6">
-                  Quiz Clash features high-stakes live tournaments.{" "}
-                  <b>Pro Clashes</b> use entry fees to form a prize pool, where
-                  80% is shared among the top 4 performers (40%, 30%, 20%, 10%).{" "}
-                  <b>Practice Clashes</b> are free for preparation.
+                  {quizNotice}
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem

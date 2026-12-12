@@ -145,9 +145,9 @@ export const defaultStoreConfig: StoreConfig = {
 
 I'm using this elite platform to prepare for success. Here's why you should join:
 
-🏆 MockArena & Quiz Clash: Win REAL cash prizes in live tests!
-- MockArena Rewards: Get paid for excellence! Top 5 scorers with 80%+ accuracy win real cash.
-- Quiz Clash: Compete in live high-stakes tournaments for rewards.
+🏆 MockArena & Quiz Clash: Practise in live tests. Cash rewards disabled.
+- MockArena: Check your academic progress.
+- Quiz Clash: Free academic competitions. Cash rewards disabled.
 
 🤖 Vidya AI Doubt Solver: Your 24/7 personal bilingual tutor for instant clarity.
 📝 QuickNotes: Transform textbook chapters into study notes instantly.
@@ -166,8 +166,8 @@ Learn more in our FAQ: {faq_url}
 I'm preparing for my exams and winning rewards with Vidya EduCare! Join me using my link and we BOTH get an instant ₹{bonus_amount} wallet bonus!
 
 🚀 Excellence Tools for Students:
-🏆 MockArena: Get paid for scoring! Top 5 scorers with 80%+ accuracy win cash.
-🏁 Quiz Clash: Live tournaments with shared prize pools.
+🏆 MockArena: Practise and review your scores.
+🏁 Quiz Clash: Free academic competitions. Cash rewards disabled.
 🤖 Vidya AI Doubt Solver: 24/7 personal bilingual tutor.
 📝 QuickNotes: Instant structured summaries.
 

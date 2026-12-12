@@ -70,7 +70,11 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     const owner = client('parent1'), other = client('parent2');
     const payload = { tournamentId: 'demo-tournament', userId: 'parent1', studentId: 'student1', score: 5, timeTaken: 10, timestamp: serverTimestamp() };
     await expect(setDoc(doc(owner,'quizClashResults/ipr-owned'),payload)).rejects.toMatchObject({code:'permission-denied'});
-    for(const name of ['AccessConfig','AccessApprovals','AccessHistory','AttemptsV12','PrivateQuestionsV12','ResultsV12','RankingsV12','AllocationsV12']){
+    await adminDb.doc('quizClashResults/legacy').set({...payload,timestamp:new Date()});
+    expect((await getDoc(doc(owner,'quizClashResults/legacy'))).get('score')).toBe(5);
+    await expect(getDoc(doc(other,'quizClashResults/legacy'))).rejects.toMatchObject({code:'permission-denied'});
+    await expect(updateDoc(doc(owner,'quizClashResults/legacy'),{score:99})).rejects.toMatchObject({code:'permission-denied'});
+    for(const name of ['ContributionReportsV12','CycleReportsV12','LedgerAuditV12','ExpiryRunsV12','ExpiryControlV12','CorrectedResultsV12','AccessConfig','AccessApprovals','AccessHistory','AttemptsV12','PrivateQuestionsV12','ResultsV12','RankingsV12','AllocationsV12']){
       const ref=doc(owner,'quizClash'+name+'/test');
       await expect(setDoc(ref,payload)).rejects.toMatchObject({code:'permission-denied'});
       await expect(getDoc(ref)).rejects.toMatchObject({code:'permission-denied'});

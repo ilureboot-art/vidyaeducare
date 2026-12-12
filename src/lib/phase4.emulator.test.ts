@@ -51,6 +51,9 @@ describe.skipIf(!enabled)('phase 4 isolated release gates', () => {
         correctAnswer: { en: 'B', mr: 'ब' },
       }] }),
     ]);
+    await db.doc('quizClashAccessConfig/policy').set({mode:'RESTRICT_ALL'});
+    expect((await call({ action: 'join' })).status).toBe(403);
+    await db.doc('quizClashAccessConfig/policy').set({mode:'ALLOW_ALL'});
     expect((await call({ action: 'join' })).status).toBe(200);
     const start = await (await call({ action: 'start' })).json();
     expect(start.question.id).toBe('q1');

@@ -5,7 +5,7 @@ import { validateQuestionSet, TestEngineError } from '@/lib/server-test-engine';
 
 export async function POST(request: NextRequest) {
   try {
-    const { uid } = await verifyRequester(request, true);
+    const { uid } = await verifyRequester(request, true, true);
     const input = await request.text();
     if (Buffer.byteLength(input) > 350_000) throw new TestEngineError('Question set is too large.', 413);
     const { title, startTime, endTime, type, entryFee, board, standard, questions: source } = JSON.parse(input);
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
         Math.abs(Math.round(entryFee * 100) - entryFee * 100) > 0.00001 || (type === 'Practice' && entryFee !== 0)) {
       throw new TestEngineError('Invalid tournament details or window.');
     }
-    if (type === 'Pro' && process.env.ENABLE_SECURE_QUIZCLASH_PRO !== '1') {
+    if (type === 'Pro') {
       throw new TestEngineError('Paid tournaments require release approval.', 403);
     }
     const questions = validateQuestionSet(source);

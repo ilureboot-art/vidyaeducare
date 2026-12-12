@@ -1,9 +1,10 @@
+import {activeParent,accessRecord} from '@/lib/quiz-clash-access-policy';
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from '@/firebase/admin-init';
 import { verifyRequester, RequestAuthError } from '@/lib/server-auth';
-import { publicQuestions, TestEngineError, validId, validateQuestionSet, verifiedAccess } from '@/lib/server-test-engine';
+import { publicQuestions, TestEngineError, validId, validateQuestionSet } from '@/lib/server-test-engine';
 
 export async function POST(request: NextRequest) {
   try {
@@ -17,37 +18,27 @@ export async function POST(request: NextRequest) {
       const now = Date.now();
       const [parentSnap, studentSnap, tournamentSnap, enrollmentSnap, attemptSnap] = await Promise.all([tx.get(adminDb.doc(`users/${uid}`)), tx.get(adminDb.doc(`students/${studentId}`)), tx.get(adminDb.doc(`quizClashTournaments/${tournamentId}`)), tx.get(enrollmentRef), tx.get(attemptRef)]);
       const student = studentSnap.data(), tournament = tournamentSnap.data(), enrollment = enrollmentSnap.data(), attempt = attemptSnap.data();
-      if (!parentSnap.exists || ['Banned', 'Inactive'].includes(parentSnap.data()?.status) || !student || student.parentId !== uid || student.archived) throw new TestEngineError('Student access denied.', 403);
+      if (!activeParent(parentSnap.data()) || !student || student.parentId !== uid || student.archived) throw new TestEngineError('Student access denied.', 403);
       if (!tournament || tournament.scoringVersion !== 2 || !Number.isFinite(Date.parse(tournament.startTime)) || !Number.isFinite(Date.parse(tournament.endTime))) throw new TestEngineError('Tournament unavailable.', 404);
       const endsAt = Date.parse(tournament.endTime);
       if (student.academic?.board !== tournament.board || student.academic?.standard !== tournament.standard) {
         throw new TestEngineError('Tournament does not match this student.', 403);
       }
       if (enrollment && enrollment.studentId !== studentId) throw new TestEngineError('This parent already enrolled another student in this tournament.', 409);
+      let accessSnapshot=attempt?.accessSnapshot
+      if (!attempt && (body.action==='join'||body.action==='start')) {
+        if (tournament.type!=='Practice'||(tournament.entryFee??0)!==0)throw new TestEngineError('Paid registration is disabled.',403)
+        const policy=(await tx.get(adminDb.doc('quizClashAccessConfig/policy'))).data()
+        const grant=(await tx.get(adminDb.collection('quizClashAccessApprovals').doc(studentId))).data()
+        accessSnapshot=accessRecord(studentId,student,policy?.mode,grant,now)
+        if(accessSnapshot.decision!=='ELIGIBLE')throw new TestEngineError('Access restricted.',403)
+      }
       if (body.action === 'join') {
         if (enrollment) return { joined: true };
         if (tournament.status === 'completed' || now >= endsAt) throw new TestEngineError('Tournament registration has closed.', 409);
         const alreadyRegistered = Array.isArray(tournament.registeredUsers) && tournament.registeredUsers.includes(uid);
-        if (tournament.type === 'Pro' && process.env.ENABLE_SECURE_QUIZCLASH_PRO !== '1') {
-          throw new TestEngineError('Paid tournament registration is paused.', 403);
-        }
-        const fee = tournament.type === 'Pro' && !alreadyRegistered ? Number(tournament.entryFee) : 0;
-        if (!Number.isFinite(fee) || fee < 0 || fee > 100000 || Math.abs(Math.round(fee * 100) - fee * 100) > 0.00001) throw new TestEngineError('Tournament pricing needs review.', 409);
-        if (tournament.type === 'Pro') {
-          const entitlement = (await tx.get(adminDb.doc(`studentEntitlements/${studentId}`))).data();
-          const order = entitlement?.purchaseTransactionId ? (await tx.get(adminDb.doc(`transactions/${validId(entitlement.purchaseTransactionId)}`))).data() : null;
-          if (verifiedAccess(entitlement, order, uid, { dateTime: tournament.startTime }, new Date(now)) !== 'PAID_SUBSCRIPTION') throw new TestEngineError('Pro tournaments require verified paid student access.', 403);
-        }
-        const walletRef = adminDb.doc(`wallets/${uid}`);
-        const wallet = fee ? (await tx.get(walletRef)).data() : null;
-        if (fee && (!wallet || !Number.isFinite(wallet.balance) || wallet.balance < fee)) throw new TestEngineError('Insufficient available wallet balance.', 409);
-        // A parent has one enrollment per tournament. Retries cannot debit twice.
-        if (fee) {
-          tx.update(walletRef, { balance: Math.round((wallet!.balance - fee) * 100) / 100 });
-          tx.create(adminDb.doc(`transactions/quiz-${key}`), { user: uid, amount: -fee, finalPrice: fee, description: `Entry Fee for Quiz Clash: ${tournament.title}`, type: 'Purchase', status: 'Completed', date: FieldValue.serverTimestamp(), tournamentId, studentId });
-        }
-        tx.create(enrollmentRef, { parentId: uid, studentId, tournamentId, joinedAt: now, chargedFee: fee, legacyRegistration: alreadyRegistered });
-        tx.update(tournamentSnap.ref, { participantCount: FieldValue.increment(1), prizePool: FieldValue.increment(fee) });
+        tx.create(enrollmentRef, { parentId: uid, studentId, tournamentId, joinedAt: now, chargedFee: 0, legacyRegistration: alreadyRegistered });
+        tx.update(tournamentSnap.ref, { participantCount: FieldValue.increment(1) });
         return { joined: true };
       }
       if (!enrollment || enrollment.parentId !== uid) throw new TestEngineError('Register this student before playing.', 403);
@@ -55,11 +46,6 @@ export async function POST(request: NextRequest) {
       const view = (a: any) => ({ status: a.status, tournament: { id: tournamentId, title: tournament.title, registeredUsers: [], participantCount: tournament.participantCount ?? (tournament.registeredUsers || []).length }, question: a.status === 'ACTIVE' ? publicQuestions([a.questions[a.index]])[0] : null, questionNumber: a.index + 1, questionCount: a.targetCount, revision: a.revision, deadline: a.deadline, serverNow: now, score: a.score, usedLifelines: a.usedLifelines, hiddenIndices: a.hiddenIndices || [] });
       if (attempt?.status === 'FINISHED') return view(attempt);
       if (body.action === 'start') {
-        if (tournament.type === 'Pro') {
-          const entitlement = (await tx.get(adminDb.doc(`studentEntitlements/${studentId}`))).data();
-          const order = entitlement?.purchaseTransactionId ? (await tx.get(adminDb.doc(`transactions/${validId(entitlement.purchaseTransactionId)}`))).data() : null;
-          if (verifiedAccess(entitlement, order, uid, { dateTime: tournament.startTime }, new Date(now)) !== 'PAID_SUBSCRIPTION') throw new TestEngineError('Pro tournaments require an active verified subscription.', 403);
-        }
         if (attempt) return view(attempt);
         if (now < Date.parse(tournament.startTime) || tournament.status === 'completed' || now >= endsAt) throw new TestEngineError('The tournament is not live.', 409);
         if (!Number.isInteger(tournament.questionCount) || tournament.questionCount < 1 || tournament.questionCount > 200) throw new TestEngineError('Tournament questions need review.', 409);
@@ -67,7 +53,7 @@ export async function POST(request: NextRequest) {
         if (!set || set.board !== student.academic?.board || set.standard !== student.academic?.standard) throw new TestEngineError('Tournament questions do not match this student.', 403);
         const questions = validateQuestionSet(set.questions);
         if (questions.length < tournament.questionCount) throw new TestEngineError('Tournament does not have enough questions.', 409);
-        const state = { parentId: uid, studentId, tournamentId, questions, targetCount: tournament.questionCount, index: 0, answeredCount: 0, score: 0, revision: 0, usedLifelines: [], hiddenIndices: [], status: 'ACTIVE', startedAt: now, deadline: Math.min(now + 30000, endsAt) };
+        const state = { accessSnapshot, parentId: uid, studentId, tournamentId, questions, targetCount: tournament.questionCount, index: 0, answeredCount: 0, score: 0, revision: 0, usedLifelines: [], hiddenIndices: [], status: 'ACTIVE', startedAt: now, deadline: Math.min(now + 30000, endsAt) };
         tx.create(attemptRef, state);
         return view(state);
       }

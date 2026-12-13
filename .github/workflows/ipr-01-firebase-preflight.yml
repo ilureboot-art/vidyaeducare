@@ -12,8 +12,8 @@ jobs:
     timeout-minutes: 10
     env:
       CLOUDSDK_CORE_DISABLE_PROMPTS: "1"
-      QUIZCLASH_JOB_ACCOUNT: ${{ vars.QUIZCLASH_JOB_ACCOUNT }}
-      QUIZCLASH_SCHEDULER_SUBJECT: ${{ vars.QUIZCLASH_SCHEDULER_SUBJECT }}
+      QUIZCLASH_JOB_ACCOUNT: quizclash-scheduler@vidyaeducare.iam.gserviceaccount.com
+      QUIZCLASH_SCHEDULER_SUBJECT: "117544803229592112742"
       QUIZCLASH_TARGET: https://studio--vidyaeducare.us-central1.hosted.app/api/internal/quizclash-expiry
     steps:
       - uses: actions/checkout@v4
@@ -124,7 +124,22 @@ jobs:
           metadata scheduler 'https://cloudscheduler.googleapis.com/v1/projects/vidyaeducare/locations/us-central1/jobs/quizclash-expiry' '{state,schedule,timeZone,method:.httpTarget.httpMethod,oidc:(.httpTarget.oidcToken!=null),targetOk:(.httpTarget.uri==$target),audienceOk:(.httpTarget.oidcToken.audience==$target),identityOk:($account!="" and .httpTarget.oidcToken.serviceAccountEmail==$account),recentSuccess:((.status.code//0)==0 and ((.lastAttemptTime//"1970-01-01T00:00:00Z")|split(".")[0]|rtrimstr("Z")|.+"Z"|fromdateiso8601)>now-300)}'
           metadata runtime 'https://run.googleapis.com/v2/projects/vidyaeducare/locations/us-central1/services/studio' '{latestReadyRevision,trafficStatuses,serviceAccount:.template.serviceAccount,geminiVersions:[.template.containers[].env[]? | select(.name=="GEMINI_API_KEY" and ((.valueSource.secretKeyRef.secret//"")|split("/")|last)=="GEMINI_API_KEY") | .valueSource.secretKeyRef.version],audienceMatches:any(.template.containers[].env[]?; .name=="QUIZCLASH_SCHEDULER_AUDIENCE" and .value==$target),subjectMatches:any(.template.containers[].env[]?; .name=="QUIZCLASH_SCHEDULER_SUBJECT" and $subject!="" and .value==$subject),expiryEnabled:any(.template.containers[].env[]?; .name=="ENABLE_QUIZCLASH_EXPIRY_SCHEDULER" and .value=="1")}'
           curl --fail --silent --show-error --max-time 30 -o /dev/null -w 'Production homepage HTTP %{http_code}\n' https://studio--vidyaeducare.us-central1.hosted.app/
+      - name: Verify effective scheduler permissions without mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(gcloud auth print-access-token)"
+          check_permissions() {
+            local resource="$1" permissions="$2" response
+            response="$(curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d "$permissions" "$resource:testIamPermissions")"
+            jq -c --argjson requested "$permissions" '{granted:(.permissions // []),missing:($requested.permissions - (.permissions // []))}' <<<"$response" | tee -a preflight-evidence/iam-checks.jsonl
+          }
+          check_permissions https://cloudresourcemanager.googleapis.com/v1/projects/vidyaeducare '{"permissions":["cloudscheduler.jobs.get","cloudscheduler.jobs.create","cloudscheduler.jobs.update","cloudscheduler.jobs.run"]}'
+          check_permissions "https://iam.googleapis.com/v1/projects/vidyaeducare/serviceAccounts/$QUIZCLASH_JOB_ACCOUNT" '{"permissions":["iam.serviceAccounts.get","iam.serviceAccounts.actAs"]}'
+          gcloud iam service-accounts describe "$QUIZCLASH_JOB_ACCOUNT" --project=vidyaeducare --format=json | jq -e --arg sub "$QUIZCLASH_SCHEDULER_SUBJECT" '(.disabled != true and .uniqueId==$sub)'
+          jq -es 'length==2 and ([.[].missing[] | select(.=="iam.serviceAccounts.actAs" or .=="iam.serviceAccounts.get" or .=="cloudscheduler.jobs.get")] | length==0)' preflight-evidence/iam-checks.jsonl
       - name: Require infrastructure evidence before cutover
+        if: always()
         run: bash scripts/check-quizclash-cutover.sh
       - uses: actions/upload-artifact@v4
         if: always()

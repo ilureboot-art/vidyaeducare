@@ -2,7 +2,7 @@ import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { initializeApp as initializeAdmin, deleteApp as deleteAdmin } from 'firebase-admin/app';
 import { getFirestore as adminFirestore } from 'firebase-admin/firestore';
 import { initializeApp, deleteApp, type FirebaseApp } from 'firebase/app';
-import { getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, terminate, type Firestore } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator, deleteDoc, query, where, collection, getDocs, doc, getDoc, setDoc, updateDoc, terminate, type Firestore } from 'firebase/firestore';
 const enabled = process.env.RUN_PROFILE_RULES_EMULATOR === '1' && process.env.FIRESTORE_EMULATOR_HOST === '127.0.0.1:9081';
 describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', () => {
   const clients: { app: FirebaseApp; db: Firestore }[] = [];
@@ -24,6 +24,36 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
   afterAll(async () => {
     await Promise.all(clients.map(async c => { await terminate(c.db); await deleteApp(c.app); }));
     await adminDb.terminate(); await deleteAdmin(adminApp);
+  });
+  it('supports the IPR-02 history query and rejects unscoped or foreign history', async () => {
+    const owner = client("parent1");
+    const other = client("parent2");
+    const app = initializeApp({projectId:"demo-vidya-profile-rules",apiKey:"demo-key"},"no-session");
+    const anon=getFirestore(app);
+    connectFirestoreEmulator(anon,"127.0.0.1",9081);
+    clients.push({app,db:anon});
+    const row = { userId:"parent1",studentId:"student1",score:21 };
+    await adminDb.doc("quizClashResults/legacy").set(row);
+    await adminDb.doc("quizClashResults/wrong").set({...row,userId:"parent2"});
+    await expect(getDoc(doc(anon,"quizClashResults/legacy"))).rejects.toMatchObject({code:"permission-denied"});
+    await expect(setDoc(doc(anon,"quizClashResults/anon"),row)).rejects.toMatchObject({code:"permission-denied"});
+    await expect(getDoc(doc(client("master","admin@vidyaeducare.com"),"quizClashResults/legacy"))).rejects.toMatchObject({code:"permission-denied"});
+    const results = collection(owner,"quizClashResults");
+    const scoped = query(results,where("userId","==","parent1"),where("studentId","==","student1"));
+    expect((await getDocs(scoped)).size).toBe(1);
+    for (const request of [()=>getDocs(results),()=>getDocs(query(results,where("userId","==","parent1"))),()=>getDoc(doc(other,"quizClashResults/legacy")),()=>getDoc(doc(other,"quizClashResults/wrong")),()=>getDoc(doc(owner,"quizClashResults/wrong"))]){
+      await expect(request()).rejects.toMatchObject({code:"permission-denied"});
+    }
+  });
+  it('denies all result mutations including privileged browser sessions and denies client approvals',async()=>{
+    for (const db of [client("parent1"),client("master","admin@vidyaeducare.com")]) {
+      const path="quizClashResults/locked";
+      await adminDb.doc(path).set({userId:"parent1",studentId:"student1",score:10});
+      for(const action of [()=>setDoc(doc(db,"quizClashResults/new"),{userId:"parent1",studentId:"student1",score:25}),()=>updateDoc(doc(db,path),{score:24}),()=>deleteDoc(doc(db,path)),()=>setDoc(doc(db,"quizClashTournaments/new"),{status:"PUBLISHED"}),()=>setDoc(doc(db,"quizClashAccessConfig/policy"),{mode:"ALLOW_ALL"}),()=>setDoc(doc(db,"quizClashAccessHistory/log"),{action:"GRANT"}),()=>setDoc(doc(db,"quizClashAccessApprovals/student1"),{active:true})]){
+        await expect(action()).rejects.toMatchObject({code:"permission-denied"});
+      }
+      expect((await adminDb.doc(path).get()).get("score")).toBe(10);
+    }
   });
   it('allows parent reads and ordinary edits, denies other parents and ownership changes', async () => {
     const owner = client('parent1'), other = client('parent2');

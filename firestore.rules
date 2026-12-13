@@ -202,16 +202,17 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // IPR-03. No new tournaments or client scoring. Keep the two-filter
+    // IPR-02 history query working during rollout and rollback.
     match /quizClashTournaments/{id} {
-      allow read, list: if true;
-      allow write: if configurationAdmin();
+      allow read, write: if false;
+    }
+    match /quizClashResults/{id} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid &&
+        ownsStudent(resource.data.studentId);
+      allow write: if false;
     }
 
-    match /quizClashResults/{id} {
-      allow read, list: if true;
-      allow write: if true;
-    }
-    
     match /notifications/{id} {
       allow read, list: if signedIn() &&
         (isAdmin() || (resource != null && resource.data.userId == request.auth.uid));
@@ -335,8 +336,8 @@ service cloud.firestore {
     }
 
     // --- MASTER OVERRIDE ---
-    match /{allPaths=**} {
-      allow read: if isMaster();
+    match /{root}/{allPaths=**} {
+      allow read: if !root.matches('quizClash.*') && isMaster();
     }
   }
 }

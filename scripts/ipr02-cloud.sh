@@ -9,7 +9,7 @@ rules=https://firebaserules.googleapis.com/v1/projects/vidyaeducare/releases/clo
 runtime=https://run.googleapis.com/v2/projects/vidyaeducare/locations/us-central1/services/studio
 sha=$(git rev-parse HEAD)
 [[ "$sha" == "$GITHUB_SHA" && $(git rev-parse HEAD:src) == 016148f772f0007e50e1a7143c007ab6db8de5c1 ]]
-git diff --exit-code --quiet "$baseline" HEAD -- . ':!src' ':!.github/workflows/ipr-02.yml' ':!scripts/ipr02-cloud.sh' ':!scripts/ipr02-smoke.sh'
+git diff --exit-code --quiet "$baseline" HEAD -- . ':!src' ':!.github/workflows/ipr-02.yml' ':!scripts/ipr02-cloud.sh' ':!scripts/ipr02-smoke.sh' ':!scripts/ipr02-runtime-test.sh'
 get() { curl --retry 2 --max-time 40 -fsS -H "Authorization: Bearer $(gcloud auth print-access-token)" "$1"; }
 post() {
   local response
@@ -21,7 +21,7 @@ check_rules() {
 }
 check_runtime() {
   get "$runtime" | jq -ec --arg id "$1" --arg version "$version" '
-    {revision:[.trafficStatuses[] | select(.percent==100) | .revision],serviceAccount,
+    {revision:[.trafficStatuses[] | select(.percent==100) | .revision],serviceAccount:.template.serviceAccount,
      gemini:[.template.containers[].env[]? | select(.name=="GEMINI_API_KEY") | .valueSource.secretKeyRef | select((.secret|split("/")|last)=="GEMINI_API_KEY") | .version],
      expiry:any(.template.containers[].env[]?; .name=="ENABLE_QUIZCLASH_EXPIRY_SCHEDULER" and .value=="1")} |
     select(.serviceAccount=="firebase-app-hosting-compute@vidyaeducare.iam.gserviceaccount.com" and (.expiry|not) and (.gemini==[$version] or .gemini==["latest"]) and (.revision|length)==1 and (.revision[0]|length)>0)'

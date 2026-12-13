@@ -18,6 +18,7 @@ export type MockTestRewardEligibility = {
   perTestCashPrizeEligible: boolean;
   monthlyCashPrizeEligible: boolean;
   reasonCode:
+    | 'MONETARY_RELEASE_HOLD'
     | 'ACTIVE_PAID_SUBSCRIPTION'
     | 'UPCOMING_PAID_COMPETITION'
     | 'UNPAID_JUNE_PROMOTION'
@@ -82,14 +83,13 @@ export function getMockTestRewardEligibility({
     };
   }
 
-  const isLive = testWindowStatus === 'LIVE';
   return {
     accessType,
     testWindowStatus,
-    rankingEligible: isLive,
-    perTestCashPrizeEligible: isLive,
-    monthlyCashPrizeEligible: isLive,
-    reasonCode: isLive ? 'ACTIVE_PAID_SUBSCRIPTION' : 'UPCOMING_PAID_COMPETITION',
+    rankingEligible: false,
+    perTestCashPrizeEligible: false,
+    monthlyCashPrizeEligible: false,
+    reasonCode: 'MONETARY_RELEASE_HOLD',
   };
 }
 

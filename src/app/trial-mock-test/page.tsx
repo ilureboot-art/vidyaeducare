@@ -104,7 +104,7 @@ export default function TrialMockTestPage() {
                         <CardContent className="pt-8 space-y-6">
                             <div className="p-6 bg-muted/30 rounded-2xl border-2 border-dashed">
                                 <p className="text-lg font-medium leading-relaxed">
-                                    This was a <b>Free Trial Test</b>. For real exam environments, live leaderboards, and cash prizes, join Vidya EduCare today!
+                                    This was a <b>Free Trial Test</b>. For scheduled practice and score reports, join Vidya EduCare today!
                                 </p>
                             </div>
                             <div className="grid gap-4">

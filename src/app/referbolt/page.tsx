@@ -103,8 +103,8 @@ I've unlocked the ReferBolt Success Cycle on Vidya EduCare! This is a powerful m
 🤝 Automatic Cycles: Renew automatically for infinite potential.
 
 🏆 Academic Excellence Included:
-- MockArena: Students win REAL cash prizes.
-- Quiz Clash: High-stakes live tournaments.
+- MockArena: Students practice and review scores.
+- Quiz Clash: New competitions paused.
 - AI Suite: Vidya AI Doubt Solver & QuickNotes Summary.
 
 🔑 Use my code to join: ${referralCode}

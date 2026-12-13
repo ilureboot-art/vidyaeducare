@@ -28,7 +28,7 @@ export default function HowToPlayPage() {
                 What is Vidya EduCare?
               </h2>
               <p className="text-base">
-                Vidya EduCare is a unique platform that blends academic preparation with skill-based earning opportunities. Our mission is to make learning not just effective, but also engaging and rewarding for students.
+                Vidya EduCare is a unique platform that blends academic preparation with guided practice. Our mission is to make learning not just effective, but also engaging and rewarding for students.
               </p>
             </div>
             
@@ -46,7 +46,7 @@ export default function HowToPlayPage() {
                   </li>
                   <li className="flex items-start gap-4">
                     <div className="flex items-center justify-center bg-primary/20 text-primary w-8 h-8 rounded-full font-bold text-lg shrink-0 mt-1">2</div>
-                    <div><span className="font-bold">Test Your Skills:</span> Compete in live mock tests and aim for the top of the leaderboard to win cash prizes.</div>
+                    <div><span className="font-bold">Test Your Skills:</span> Take practice tests and review your accuracy.</div>
                   </li>
                   <li className="flex items-start gap-4">
                     <div className="flex items-center justify-center bg-primary/20 text-primary w-8 h-8 rounded-full font-bold text-lg shrink-0 mt-1">3</div>
@@ -63,7 +63,7 @@ export default function HowToPlayPage() {
                 Core Benefits
               </h2>
               <ul className="list-disc list-inside space-y-2 pl-4 text-base">
-                  <li><span className="font-semibold">For Students:</span> A fun way to study, test your knowledge, and earn real rewards for your skills.</li>
+                  <li><span className="font-semibold">For Students:</span> A fun way to study, test your knowledge, and track your progress.</li>
                   <li><span className="font-semibold">For Parents:</span> A productive and engaging platform for your children that encourages learning and critical thinking.</li>
                   <li><span className="font-semibold">For Associates:</span> A zero-investment business opportunity to earn commissions by helping students succeed.</li>
               </ul>

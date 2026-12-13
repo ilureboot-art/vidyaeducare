@@ -247,42 +247,6 @@ function MockTestContent() {
                 throw e;
             });
 
-            // Only a paid student who started inside the live window can enter
-            // either the per-test or monthly cash-prize leaderboard.
-            if (rewardEligibility?.rankingEligible === true) {
-                const leaderboardDocRef = doc(db, "leaderboard", resultId);
-                const leaderboardData = {
-                    name: studentProfile.name,
-                    avatar: studentProfile.name.charAt(0),
-                    score: correctAnswers, 
-                    accuracy: finalAccuracy, 
-                    totalQuestions: activeQuestions.length,
-                    time: timeString,
-                    testId: scheduledTest.id,
-                    testName: scheduledTest.testSetName,
-                    studentId: studentProfile.id,
-                    parentId: studentProfile.parentId || "",
-                    createdAt: new Date().toISOString(),
-                    accessType: rewardEligibility.accessType,
-                    testWindowStatus: rewardEligibility.testWindowStatus,
-                    rankingEligible: true,
-                    perTestCashPrizeEligible: rewardEligibility.perTestCashPrizeEligible,
-                    monthlyCashPrizeEligible: rewardEligibility.monthlyCashPrizeEligible,
-                    eligibilityReason: rewardEligibility.reasonCode,
-                    subscriptionSnapshot: {
-                        isPaid: true,
-                        accessType: rewardEligibility.accessType,
-                        evaluatedAt: new Date().toISOString(),
-                    },
-                };
-                await setDoc(leaderboardDocRef, leaderboardData).catch(async (e) => {
-                    if (e.code === 'permission-denied') {
-                        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: leaderboardDocRef.path, operation: 'create', requestResourceData: leaderboardData }));
-                    }
-                    throw e;
-                });
-            }
-
             const studentRef = doc(db, "students", studentProfile.id);
             const currentStats = studentProfile.stats || { totalEarnings: 0, testsTaken: 0, avgScore: 0, performance: [], recentActivity: [] };
             
@@ -304,9 +268,7 @@ function MockTestContent() {
             setTestState("completed");
             toast({
                 title: timeLeft <= 0 ? "Time's Up!" : (isLiveTest ? "Live Session Submitted!" : "Practice Session Submitted!"),
-                description: rewardEligibility?.rankingEligible
-                    ? `Paid competition result synced with the leaderboard. Accuracy: ${finalAccuracy.toFixed(0)}%`
-                    : `Practice result saved. This attempt does not qualify for ranking or cash prizes. Accuracy: ${finalAccuracy.toFixed(0)}%`
+                description: `Practice result saved. This attempt does not qualify for ranking or cash prizes. Accuracy: ${finalAccuracy.toFixed(0)}%`
             });
         } catch (error) {
             console.error("Failed to save test results:", error);
@@ -523,26 +485,10 @@ function MockTestContent() {
                 <CardContent className="space-y-4">
                     <p className="text-4xl font-bold">Accuracy: {score.toFixed(0)}%</p>
                     
-                    {rewardEligibility?.rankingEligible ? (
-                        score < 80 ? (
-                            <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-3 text-amber-800 text-sm font-medium">
-                                <Info size={18}/>
-                                <span>Score 80%+ required for cash-prize eligibility.</span>
-                            </div>
-                        ) : (
-                            <div className="p-3 bg-green-50 border border-green-200 rounded-lg flex items-center gap-3 text-green-800 text-sm font-black uppercase tracking-tight">
-                                <Trophy size={18} className="text-green-600"/>
-                                <span>ELITE PERFORMANCE SYNCED TO LEADERBOARD!</span>
-                            </div>
-                        )
-                    ) : (
-                         <div className="p-3 bg-muted border rounded-lg flex items-center gap-3 text-muted-foreground text-sm font-medium">
-                            <Info size={18}/>
-                            <span>{rewardEligibility?.accessType === 'JUNE_FREE_PROMOTION'
-                                ? 'June Free Promotional Test: score and performance only. Rankings and cash prizes are exclusively for paid students.'
-                                : 'Practice result only. Completed tests do not qualify for rankings or cash prizes.'}</span>
-                        </div>
-                    )}
+                    <div className="rounded-lg bg-muted p-3 text-sm">
+                        Your score is for practice. New rankings and rewards are paused.
+                    </div>
+
                     
                     <div className="grid gap-3 pt-6">
                         <Button onClick={handleGenerateNotes} className="w-full py-8 text-lg font-black gap-3 shadow-xl bg-accent hover:bg-accent/90">

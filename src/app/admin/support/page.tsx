@@ -1,6 +1,7 @@
 
 "use client";
 
+import { quizNotice, mockNotice } from '@/lib/academic-hold';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LifeBuoy, BookOpen, Mail } from "lucide-react";
@@ -18,7 +19,7 @@ const adminFaqs = [
     },
     {
         question: "How are MockArena prizes calculated?",
-        answer: "Prizes are automatically calculated based on accuracy and completion time. Participants must achieve a minimum 80% accuracy in a LIVE session to be eligible for the top 5 rank prizes."
+        answer: mockNotice
     },
     {
         question: "How do I manage the IBA commission rate?",
@@ -26,7 +27,7 @@ const adminFaqs = [
     },
     {
         question: "How are Quiz Clash shared prize pools managed?",
-        answer: "For Pro Clashes, 80% of entry fees form the distributable prize pool, shared among the top 4 performers (40%, 30%, 20%, 10%). disbursement is automated upon tournament completion."
+        answer: quizNotice
     },
     {
         question: "How do I approve or reject a transaction request?",

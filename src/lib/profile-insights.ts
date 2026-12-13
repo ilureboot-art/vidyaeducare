@@ -34,8 +34,8 @@ export function getProfileAccessSummary(isPaid: boolean) {
   return isPaid
     ? {
         plan: "Paid MockArena Access",
-        ranking: "Live paid attempts qualify",
-        rewards: "Per-test and monthly prizes eligible",
+        ranking: "New rankings paused",
+        rewards: "New rewards paused",
         tone: "active" as const,
       }
     : {

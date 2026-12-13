@@ -292,7 +292,7 @@ export default function LeaderboardPage() {
             </CardTitle>
             <CardDescription className="text-center font-bold uppercase tracking-widest text-xs mt-2 text-primary">
               {activeTab === "mockTest" 
-                ? "Paid Student Rankings • Live Attempts • 80%+ Accuracy for Cash Rewards"
+                ? "Historical rankings • New rewards paused"
                 : `Paid Student Monthly Rankings for ${currentMonthName}`}
             </CardDescription>
             
@@ -324,7 +324,7 @@ export default function LeaderboardPage() {
                   <TableHead className="text-center font-black uppercase text-[10px] tracking-widest">Duration</TableHead>
                   <TableHead className="text-center font-black uppercase text-[10px] tracking-widest">Score Accuracy</TableHead>
                   <TableHead className="text-right font-black uppercase text-[10px] tracking-widest pr-8">
-                      {activeTab === "mockTest" ? "Cash Rewards" : "AI Access Reward"}
+                      {activeTab === "mockTest" ? "Historical prize scale" : "Historical AI access"}
                   </TableHead>
                 </TableRow>
               </TableHeader>

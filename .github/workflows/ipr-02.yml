@@ -4,7 +4,7 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [release/vidya-educare-ipr-02, main]
+    branches: [release/ipr-02-runtime-check, main]
 permissions:
   contents: read
 defaults:
@@ -12,7 +12,7 @@ defaults:
     shell: bash
 jobs:
   acceptance:
-    if: github.head_ref == 'release/vidya-educare-ipr-02' || github.ref == 'refs/heads/release/vidya-educare-ipr-02' || (github.ref == 'refs/heads/main' && github.event.before == '19847fea0b6522b93b3149b33d9057346148751f')
+    if: github.head_ref == 'release/ipr-02-runtime-check' || github.ref == 'refs/heads/release/ipr-02-runtime-check' || (github.ref == 'refs/heads/main' && github.event.before == 'dd1016520247969b68dc7880833ed4f0acf849b1')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -24,6 +24,7 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - run: bash scripts/ipr02-runtime-test.sh
       - name: Record candidate
         run: |
           mkdir -p acceptance-logs
@@ -64,7 +65,7 @@ jobs:
           path: acceptance-logs/
 
   baseline:
-    if: github.ref == 'refs/heads/release/vidya-educare-ipr-02' || github.head_ref == 'release/vidya-educare-ipr-02'
+    if: github.ref == 'refs/heads/release/ipr-02-runtime-check' || github.head_ref == 'release/ipr-02-runtime-check'
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -82,7 +83,7 @@ jobs:
           set -euo pipefail
           base=19847fea0b6522b93b3149b33d9057346148751f
           [[ $(git rev-parse HEAD:src) == 016148f772f0007e50e1a7143c007ab6db8de5c1 ]]
-          git diff --exit-code --quiet "$base" HEAD -- . ':!src' ':!.github/workflows/ipr-02.yml' ':!scripts/ipr02-cloud.sh' ':!scripts/ipr02-smoke.sh'
+          git diff --exit-code --quiet "$base" HEAD -- . ':!src' ':!.github/workflows/ipr-02.yml' ':!scripts/ipr02-cloud.sh' ':!scripts/ipr02-smoke.sh' ':!scripts/ipr02-runtime-test.sh'
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16674853118/zip" > "$RUNNER_TEMP/inventory.zip"
           echo "df5ebb4db6554300ef92876104f879fdd008fa1d6ef874477533df227b5d831c  $RUNNER_TEMP/inventory.zip" | sha256sum -c -
           cd "$RUNNER_TEMP"
@@ -97,7 +98,7 @@ jobs:
           jq -e '.state=="ENABLED" and .version=="6"' secret-version.json
           jq -e '.geminiVersions==["6"] and .expiryEnabled==false and any(.trafficStatuses[]; .percent==100 and .revision=="studio-build-2026-12-08-003")' runtime.json
   infrastructure:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '19847fea0b6522b93b3149b33d9057346148751f'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'dd1016520247969b68dc7880833ed4f0acf849b1'
     permissions:
       contents: read
       id-token: write
@@ -117,7 +118,7 @@ jobs:
       - run: bash scripts/ipr02-cloud.sh check
   rollout:
     needs: [acceptance, infrastructure]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '19847fea0b6522b93b3149b33d9057346148751f'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'dd1016520247969b68dc7880833ed4f0acf849b1'
     permissions:
       contents: read
       id-token: write

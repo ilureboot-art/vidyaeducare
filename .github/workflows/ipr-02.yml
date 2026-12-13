@@ -63,8 +63,41 @@ jobs:
           name: ipr-02-acceptance-logs
           path: acceptance-logs/
 
+  baseline:
+    if: github.ref == 'refs/heads/release/vidya-educare-ipr-02' || github.head_ref == 'release/vidya-educare-ipr-02'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate the signed-in production inventory for this application-only scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=19847fea0b6522b93b3149b33d9057346148751f
+          [[ $(git rev-parse HEAD:src) == 016148f772f0007e50e1a7143c007ab6db8de5c1 ]]
+          git diff --exit-code --quiet "$base" HEAD -- . ':!src' ':!.github/workflows/ipr-02.yml' ':!scripts/ipr02-cloud.sh' ':!scripts/ipr02-smoke.sh'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16674853118/zip" > "$RUNNER_TEMP/inventory.zip"
+          echo "df5ebb4db6554300ef92876104f879fdd008fa1d6ef874477533df227b5d831c  $RUNNER_TEMP/inventory.zip" | sha256sum -c -
+          cd "$RUNNER_TEMP"
+          unzip -q inventory.zip -d inventory
+          cd inventory
+          jq -e --arg base "$base" '.state=="READY" and .source.codebase.hash==$base' rollback-build.json
+          jq -e '.name=="projects/vidyaeducare/locations/us-central1/backends/studio" and .serviceAccount=="firebase-app-hosting-compute@vidyaeducare.iam.gserviceaccount.com"' backend.json
+          jq -e '.reconciling==false and .current.splits[0].percent==100 and (.current.splits[0].build|endswith("/build-2026-12-08-003"))' traffic.json
+          jq -e '.rulesetName=="projects/vidyaeducare/rulesets/2d9ef01c-d201-4cb7-8b22-77f0ec743047"' live-release.json
+          jq -e '.name=="projects/vidyaeducare/databases/vidyaeducaredatabase"' database.json
+          jq -e '(.nextPageToken//"")=="" and all(.indexes[]?; .state=="READY")' indexes.json
+          jq -e '.state=="ENABLED" and .version=="6"' secret-version.json
+          jq -e '.geminiVersions==["6"] and .expiryEnabled==false and any(.trafficStatuses[]; .percent==100 and .revision=="studio-build-2026-12-08-003")' runtime.json
   infrastructure:
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/release/vidya-educare-ipr-02' || github.event.before == '19847fea0b6522b93b3149b33d9057346148751f')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '19847fea0b6522b93b3149b33d9057346148751f'
     permissions:
       contents: read
       id-token: write

@@ -12,3 +12,13 @@ runConfig:
 env:
   - variable: GEMINI_API_KEY
     secret: GEMINI_API_KEY
+  # Only the approved Google OIDC subject may invoke the expiry worker.
+  - variable: ENABLE_QUIZCLASH_EXPIRY_SCHEDULER
+    value: "1"
+    availability: [RUNTIME]
+  - variable: QUIZCLASH_SCHEDULER_SUBJECT
+    value: "117544803229592112742"
+    availability: [RUNTIME]
+  - variable: QUIZCLASH_SCHEDULER_AUDIENCE
+    value: "https://studio--vidyaeducare.us-central1.hosted.app/api/internal/quizclash-expiry"
+    availability: [RUNTIME]

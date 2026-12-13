@@ -1,5 +1,6 @@
 "use client";
 
+import {quizNotice} from '@/lib/quizclash-prize-policy-v12';
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,9 +60,9 @@ const features = [
   },
   {
     icon: Trophy,
-    title: "Win Prizes",
+    title: "Track Academic Progress",
     description:
-      "Compete on live leaderboards in MockArena sessions and win real cash rewards for top scores.",
+      "Practice with MockArena and track your academic performance.",
   },
   {
     icon: Users,
@@ -244,8 +245,8 @@ export default function HomePage() {
               Vidya <span className="text-accent">EduCare</span>
             </h1>
             <p className="text-xl md:text-2xl text-muted-foreground font-medium leading-relaxed">
-              Empowering students with cutting-edge AI tools and rewarding
-              academic excellence with real-time prizes.
+              Empowering students with AI learning tools and supporting
+              academic excellence through regular practice.
             </p>
 
             {user ? (
@@ -790,9 +791,7 @@ export default function HomePage() {
                     a robust referral-based passive income engine.
                   </p>
                   <p className="mt-4">
-                    <b>Benefits:</b> Students win cash rewards for excellence
-                    (MockArena & Quiz Clash); Parents get a productive learning
-                    environment; Associates (IBAs) start a zero-investment
+                    <b>Benefits:</b> Students practise through MockArena and QuizClash. Parents get a productive learning environment. Associates (IBAs) start a zero-investment
                     professional business.
                   </p>
                 </AccordionContent>
@@ -841,10 +840,7 @@ export default function HomePage() {
                   What is Quiz Clash and its rewards?
                 </AccordionTrigger>
                 <AccordionContent className="text-muted-foreground text-lg font-medium leading-relaxed pb-6">
-                  Quiz Clash features high-stakes live tournaments.{" "}
-                  <b>Pro Clashes</b> use entry fees to form a prize pool, where
-                  80% is shared among the top 4 performers (40%, 30%, 20%, 10%).{" "}
-                  <b>Practice Clashes</b> are free for preparation.
+                  {quizNotice}
                 </AccordionContent>
               </AccordionItem>
               <AccordionItem
@@ -900,8 +896,8 @@ export default function HomePage() {
               </span>
             </h2>
             <p className="text-accent-foreground font-bold text-2xl max-w-3xl mx-auto opacity-95">
-              Join the national community of goal-oriented students competing
-              and winning rewards every single day.
+              Join a community of goal-oriented students learning
+              and improving through regular practice.
             </p>
             <div className="mt-8 flex gap-6 justify-center flex-wrap">
               <Button

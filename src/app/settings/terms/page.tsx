@@ -1,5 +1,6 @@
 "use client";
 
+import {quizNotice} from '@/lib/quizclash-prize-policy-v12';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -16,6 +17,7 @@ export default function TermsPage() {
           <CardTitle className="text-3xl font-bold text-primary">Terms & Conditions</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+            <p>{quizNotice}</p>
             <p>Welcome to Vidya EduCare! These terms and conditions outline the rules and regulations for the use of our application.</p>
             
             <h2 className="text-xl font-semibold">1. Introduction</h2>

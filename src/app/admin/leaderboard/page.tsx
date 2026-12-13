@@ -201,212 +201,12 @@ export default function AdminLeaderboardPage() {
         .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
   })();
 
-  // Finalize Cash Rewards for a specific Mock Test
-  const handleFinalizeMockTestCash = async () => {
-    if (!db || !selectedTestId || mockTestRankings.length === 0 || isProcessing) return;
-
-    setIsProcessing(true);
-    setReport(null);
-    const logs: string[] = [];
-    const testName = scheduledTests.find(t => t.id === selectedTestId)?.name || "Mock Test";
-
-    try {
-      const top5 = mockTestRankings.slice(0, 5);
-      const pendingRewards = top5.filter(entry =>
-        !entry.isRewarded && entry.accuracy >= 80 && entry.perTestCashPrizeEligible
-      );
-
-      if (pendingRewards.length === 0) {
-        toast({ title: "No Pending Rewards", description: "No top 5 rankers with 80%+ accuracy require cash prize finalization." });
-        setIsProcessing(false);
-        return;
-      }
-
-      for (let i = 0; i < pendingRewards.length; i++) {
-        const ranker = pendingRewards[i];
-        const prize = getPrizeForRank(ranker.rank, ranker.accuracy);
-
-        if (prize === 0) continue;
-
-        let parentId = ranker.parentId;
-        if (!parentId) {
-          const studentDoc = await getDoc(doc(db, "students", ranker.studentId));
-          if (studentDoc.exists()) {
-            parentId = studentDoc.data().parentId;
-          }
-        }
-
-        if (!parentId) {
-          logs.push(`Rank ${ranker.rank} (${ranker.name}): Skipped (Unable to resolve parent account)`);
-          continue;
-        }
-
-        const parentIdStr = parentId;
-
-        if (ranker.accessType !== 'PAID_SUBSCRIPTION' || !ranker.perTestCashPrizeEligible) {
-          logs.push(`Rank ${ranker.rank} (${ranker.name}): Skipped (Attempt was not paid and reward-eligible at test time)`);
-          continue;
-        }
-
-        await runTransaction(db, async (transaction) => {
-          // 1. Get/Update Wallet
-          const walletRef = doc(db, "wallets", parentIdStr);
-          const walletSnap = await transaction.get(walletRef);
-          const currentBalance = walletSnap.exists() ? walletSnap.data().balance || 0 : 0;
-          
-          transaction.set(walletRef, { balance: currentBalance + prize }, { merge: true });
-
-          // 2. Write Transaction
-          const txRef = doc(collection(db, "transactions"));
-          transaction.set(txRef, {
-            user: parentIdStr,
-            amount: prize,
-            date: serverTimestamp(),
-            description: `Leaderboard Cash Prize: Rank ${ranker.rank} on ${testName} (Student: ${ranker.name})`,
-            status: "Completed",
-            type: "Reward"
-          });
-
-          // 3. Mark Leaderboard Entry
-          const leaderboardDocRef = doc(db, "leaderboard", ranker.id);
-          transaction.update(leaderboardDocRef, {
-            isRewarded: true,
-            rewardType: "cash",
-            rewardedAt: new Date().toISOString(),
-            cashPrizeAwarded: prize
-          });
-        });
-
-        logs.push(`Rank ${ranker.rank} (${ranker.name}): Awarded ₹${prize} cash prize to parent wallet!`);
-      }
-
-      setReport(logs);
-      toast({ title: "Cash Rewards Finalized!", description: `Distributed rewards for ${testName}.` });
-      fetchAdminData();
-    } catch (err: any) {
-      console.error("Cash reward finalization failed:", err);
-      toast({ variant: "destructive", title: "Distribution Failed", description: err.message || "An error occurred." });
-    } finally {
-      setIsProcessing(false);
-    }
+  // IPR-01: retain historical records and reports, but do not settle rewards.
+  const handleFinalizeMockTestCash = () => {
+    toast({ title: "Reward settlement on hold" });
   };
-
-  // Finalize AI Access Extensions & Cash Rewards for the Monthly Leaderboard
-  const handleFinalizeMonthlyAI = async () => {
-    if (!db || monthlyRankings.length === 0 || isProcessing || isMonthlyFinalized) return;
-
-    setIsProcessing(true);
-    setReport(null);
-    const logs: string[] = [];
-    const cashReward = storeConfig?.monthlyFirstRankerReward ?? 1000;
-
-    try {
-      const top5 = monthlyRankings.slice(0, 5);
-
-      for (let i = 0; i < top5.length; i++) {
-        const ranker = top5[i];
-        const isRank1 = ranker.rank === 1;
-        let prizeAmount = isRank1 ? cashReward : 0;
-        
-        let parentId = ranker.parentId;
-        if (!parentId) {
-          const studentDoc = await getDoc(doc(db, "students", ranker.studentId));
-          if (studentDoc.exists()) {
-            parentId = studentDoc.data().parentId;
-          }
-        }
-
-        if (!parentId) {
-          logs.push(`Rank ${ranker.rank} (${ranker.name}): Skipped (Unable to resolve parent account)`);
-          continue;
-        }
-
-        const parentIdStr = parentId;
-
-        if (prizeAmount > 0) {
-          if (ranker.accessType !== 'PAID_SUBSCRIPTION' || !ranker.monthlyCashPrizeEligible) {
-            prizeAmount = 0;
-            logs.push(`Rank ${ranker.rank} (${ranker.name}): Monthly cash reward skipped (attempt was not paid and eligible at test time).`);
-          }
-        }
-
-        await runTransaction(db, async (transaction) => {
-          // 1. Get and update AI Access
-          const aiAccessRef = doc(db, "aiAccess", parentIdStr);
-          const aiAccessDoc = await transaction.get(aiAccessRef);
-          
-          const now = new Date();
-          let currentDoubtExpiry = now;
-          let currentNotesExpiry = now;
-
-          if (aiAccessDoc.exists()) {
-            const data = aiAccessDoc.data() as any;
-            if (data.doubtSolverExpiresAt) {
-              const d = data.doubtSolverExpiresAt.toDate ? data.doubtSolverExpiresAt.toDate() : new Date(data.doubtSolverExpiresAt);
-              if (d > now) currentDoubtExpiry = d;
-            }
-            if (data.notesGeneratorExpiresAt) {
-              const d = data.notesGeneratorExpiresAt.toDate ? data.notesGeneratorExpiresAt.toDate() : new Date(data.notesGeneratorExpiresAt);
-              if (d > now) currentNotesExpiry = d;
-            }
-          }
-
-          const extendedDoubtExpiry = new Date(currentDoubtExpiry.getTime() + 30 * 24 * 60 * 60 * 1000);
-          const extendedNotesExpiry = new Date(currentNotesExpiry.getTime() + 30 * 24 * 60 * 60 * 1000);
-
-          transaction.set(aiAccessRef, {
-            doubtSolverExpiresAt: extendedDoubtExpiry,
-            notesGeneratorExpiresAt: extendedNotesExpiry
-          }, { merge: true });
-
-          // 2. If Rank 1, credit parent wallet
-          if (isRank1 && prizeAmount > 0) {
-            const walletRef = doc(db, "wallets", parentIdStr);
-            const walletSnap = await transaction.get(walletRef);
-            const currentBalance = walletSnap.exists() ? walletSnap.data().balance || 0 : 0;
-            transaction.set(walletRef, { balance: currentBalance + prizeAmount }, { merge: true });
-          }
-
-          // 3. Log transaction
-          const txRef = doc(collection(db, "transactions"));
-          transaction.set(txRef, {
-            user: parentIdStr,
-            amount: prizeAmount,
-            date: serverTimestamp(),
-            description: isRank1 
-              ? `Monthly Leaderboard 1st Rank Reward: ₹${prizeAmount} Cash + +30 Days access to Doubt Solver & QuickNotes (Student: ${ranker.name})`
-              : `Monthly Leaderboard AI Reward: +30 Days access to Doubt Solver & QuickNotes (Student: ${ranker.name})`,
-            status: "Completed",
-            type: "Reward"
-          });
-        });
-
-        if (isRank1 && prizeAmount > 0) {
-          logs.push(`Rank ${ranker.rank} (${ranker.name}): Granted +30 days AI access and awarded ₹${prizeAmount} cash prize to parent wallet!`);
-        } else {
-          logs.push(`Rank ${ranker.rank} (${ranker.name}): Granted +30 days access extension for Doubt Solver & QuickNotes!`);
-        }
-      }
-
-      // Record monthly finalization document
-      const monthlyRewardsRef = doc(db, "monthlyRewards", currentYearMonth);
-      await setDoc(monthlyRewardsRef, {
-        finalizedAt: new Date().toISOString(),
-        yearMonth: currentYearMonth,
-        winners: top5.map(w => ({ studentId: w.studentId, name: w.name, rank: w.rank })),
-        cashRewardAmount: cashReward
-      });
-
-      setIsMonthlyFinalized(true);
-      setReport(logs);
-      toast({ title: "Monthly AI Access Distributed!", description: `Successfully finalized AI access rewards for ${currentYearMonth}.` });
-      fetchAdminData();
-    } catch (err: any) {
-      console.error("Monthly reward finalization failed:", err);
-      toast({ variant: "destructive", title: "Distribution Failed", description: err.message || "An error occurred." });
-    } finally {
-      setIsProcessing(false);
-    }
+  const handleFinalizeMonthlyAI = () => {
+    toast({ title: "Monthly reward settlement on hold" });
   };
 
   if (isLoading) {
@@ -429,7 +229,7 @@ export default function AdminLeaderboardPage() {
           <h1 className="text-3xl font-bold flex items-center gap-2 tracking-tight">
             <Trophy className="text-yellow-500 fill-yellow-500/20" /> Leaderboard Manager
           </h1>
-          <p className="text-muted-foreground text-sm">Distribute cash prizes for Mock Tests or AI Access for monthly top students.</p>
+          <p className="text-muted-foreground text-sm">Review historical rankings. New reward settlement is on hold.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={fetchAdminData}>
@@ -440,17 +240,17 @@ export default function AdminLeaderboardPage() {
             <Button 
               className="font-black bg-primary text-white shadow-lg shadow-primary/10 gap-1.5" 
               onClick={handleFinalizeMockTestCash}
-              disabled={isProcessing || !selectedTestId || mockTestRankings.length === 0}
+              disabled={true}
             >
-              {isProcessing ? <Loader2 className="animate-spin h-4 w-4" /> : <><Coins size={16} /> Finalize Cash Prizes</>}
+              {isProcessing ? <Loader2 className="animate-spin h-4 w-4" /> : <><Coins size={16} /> Cash settlement on hold</>}
             </Button>
           ) : (
             <Button 
               className="font-black bg-accent text-accent-foreground shadow-lg shadow-accent/10 gap-1.5" 
               onClick={handleFinalizeMonthlyAI}
-              disabled={isProcessing || isMonthlyFinalized || monthlyRankings.length === 0}
+              disabled={true}
             >
-              {isProcessing ? <Loader2 className="animate-spin h-4 w-4" /> : <><Sparkles size={16} /> Finalize Monthly AI Access</>}
+              {isProcessing ? <Loader2 className="animate-spin h-4 w-4" /> : <><Sparkles size={16} /> Monthly settlement on hold</>}
             </Button>
           )}
         </div>
@@ -696,7 +496,7 @@ export default function AdminLeaderboardPage() {
           </Table>
         </CardContent>
         <CardFooter className="justify-center border-t py-4 text-xs font-bold text-muted-foreground uppercase tracking-widest bg-muted/5">
-          <CalendarDays size={14} className="mr-1.5" /> Distribution grants access extensions and credits wallets dynamically
+          <CalendarDays size={14} className="mr-1.5" /> Historical rewards retained; new settlement on hold
         </CardFooter>
       </Card>
     </div>

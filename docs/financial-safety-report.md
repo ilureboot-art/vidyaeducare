@@ -1,0 +1,3 @@
+# IPR-01 financial safety — PARTIAL
+
+Source candidate f050062dfb006d9d69de20e21f8c53d509c01ec9 passed run 48743337565, including 13 Firestore and 1 wallet emulator tests. QuizClash paid registration and client settlement, MockArena new competitive eligibility and admin settlement, and unfinished QuizBolt routes are held. Coupled monthly AI extensions are also held. Existing purchase/referral/IBA mechanisms remain unchanged. No historical records migrated. Remaining gates: server-side settlement inventory, score authenticity, result privacy, existing obligations reconciliation and live rules parity. No financial acceptance or production deployment claimed.

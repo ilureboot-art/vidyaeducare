@@ -12,6 +12,7 @@ describe('server admin authentication', () => {
     expect(mocks.verify).toHaveBeenCalledWith('token', true);
     mocks.verify.mockResolvedValue({ uid: 'u', email: 'admin@vidyaeducare.com', email_verified: true });
     expect((await verifyRequester(request(), true)).permissions).toContain('payments');
+    await expect(verifyRequester(request(), true, true)).rejects.toMatchObject({status:403});
   });
   it('denies revoked tokens and academic roles for financial reports', async () => {
     mocks.verify.mockRejectedValueOnce(new Error('revoked'));

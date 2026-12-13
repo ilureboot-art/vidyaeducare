@@ -11,7 +11,7 @@ describe("profile insights", () => {
   });
 
   it("describes paid competition access", () => {
-    expect(getProfileAccessSummary(true)).toMatchObject({ plan: "Paid MockArena Access", ranking: "Live paid attempts qualify", tone: "active" });
+    expect(getProfileAccessSummary(true)).toMatchObject({ plan: "Paid MockArena Access", ranking: "New rankings paused", tone: "active" });
   });
 
   it("keeps free users outside rankings and prizes", () => {

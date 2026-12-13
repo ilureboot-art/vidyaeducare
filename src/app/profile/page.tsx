@@ -809,7 +809,7 @@ function ProfilePageContent() {
                             </Badge>
                             <p className="text-xs text-muted-foreground leading-relaxed">
                                 {student.mockTestSubscribed
-                                    ? "Live paid attempts qualify for rankings. Top-5 students with 80%+ accuracy may receive cash prizes. Upcoming sessions become rankable when live."
+                                    ? "Your paid access includes scheduled practice and score reports. New rankings and rewards are paused."
                                     : "Free promotional attempts provide scores and analytics only. They never enter per-test or monthly rankings and receive no cash prize."}
                             </p>
                         </div>
@@ -884,7 +884,7 @@ function ProfilePageContent() {
                     </div>
                     <div className="space-y-2">
                         <p className="text-2xl font-black text-primary italic uppercase tracking-tight">Your Education Hub is Empty</p>
-                        <p className="text-muted-foreground max-w-sm mx-auto font-medium">To start learning and winning prizes, purchase a subscription and activate a student profile.</p>
+                        <p className="text-muted-foreground max-w-sm mx-auto font-medium">To start learning, purchase a subscription and activate a student profile.</p>
                     </div>
                     <Button asChild size="lg" className="px-10 font-black shadow-xl">
                         <Link href="/store">VISIT THE STORE</Link>
@@ -987,8 +987,8 @@ function ProfilePageContent() {
                                                     <p className="font-black text-sm leading-none text-primary">{test.testSetName}</p>
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">{format(testDate, "PPP p")}</p>
-                                                        {eligibility.rankingEligible && <Badge className="h-4 px-1 text-[8px] animate-pulse bg-red-500 hover:bg-red-500 border-none">PAID LIVE REWARDS</Badge>}
-                                                        {isUpcoming && access.isPaid && <Badge className="h-4 px-1 text-[8px] bg-emerald-600 hover:bg-emerald-600 border-none">UPCOMING PAID REWARDS</Badge>}
+                                                        {eligibility.rankingEligible && <Badge className="h-4 px-1 text-[8px] animate-pulse bg-red-500 hover:bg-red-500 border-none">LIVE PRACTICE</Badge>}
+                                                        {isUpcoming && access.isPaid && <Badge className="h-4 px-1 text-[8px] bg-emerald-600 hover:bg-emerald-600 border-none">UPCOMING PRACTICE</Badge>}
                                                     </div>
                                                 </div>
                                                 <div className="flex flex-col items-end gap-2">
@@ -1250,7 +1250,7 @@ function ProfilePageContent() {
                 </DialogHeader>
                 <div className="space-y-6 pt-4 text-center">
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                        To continue taking mock tests, participate in live tourneys, win prizes, and utilize our bilingual AI suite, please purchase a subscription from our store or activate this profile using an unused product code.
+                        To continue taking mock tests, and utilize our bilingual AI suite, please purchase a subscription from our store or activate this profile using an unused product code.
                     </p>
                     
                     <div className="grid gap-3">

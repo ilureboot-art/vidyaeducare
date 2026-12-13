@@ -19,7 +19,7 @@ const userFaqs = [
     },
     {
         question: "What are the Benefits for Students and Associates?",
-        answer: "Students win cash rewards for excellence (MockArena & Vidya Quiz Clash), parents get a productive learning environment, and associates (IBAs) start a zero-investment professional business."
+        answer: "Students practise through MockArena (cash rewards disabled), parents get a productive learning environment, and associates (IBAs) start a zero-investment professional business."
     },
     {
         question: "How do I add or withdraw money from my wallet?",
@@ -27,7 +27,7 @@ const userFaqs = [
     },
     {
         question: "How do the MockArena rewards work?",
-        answer: "Achieve at least 80% accuracy in a live session and rank in the top 5 to win instant cash prizes credited to your parent wallet."
+        answer: "MockArena practice and scores remain available. New rankings and cash rewards are paused."
     },
     {
         question: "How does the IBA program work?",

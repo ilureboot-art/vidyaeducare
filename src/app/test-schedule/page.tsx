@@ -224,7 +224,7 @@ export default function TestSchedulePage() {
                                         <TableCell>
                                             <div className="flex flex-col gap-2">
                                                 <Badge variant={test.status === 'Live' ? 'default' : test.status === 'Practice Only' ? 'secondary' : 'outline'} className={cn("w-fit h-5 text-[9px] uppercase tracking-tighter", test.status === 'Live' && "bg-red-500 hover:bg-red-500 animate-pulse")}>
-                                                    {test.status === 'Live' ? "Live Rewards Ready" : test.status}
+                                                    {test.status === 'Live' ? "Live practice" : test.status}
                                                 </Badge>
                                                 {test.status === 'Upcoming' && (
                                                     <CountdownTimer targetDate={test.dateTime} />
@@ -248,8 +248,8 @@ export default function TestSchedulePage() {
                     <CardContent className="p-6 flex items-center gap-4">
                         <div className="p-3 bg-primary/10 rounded-full text-primary"><Trophy className="w-6 h-6"/></div>
                         <div>
-                            <h3 className="font-bold">Prize Eligibility Rules</h3>
-                            <p className="text-sm text-muted-foreground">Cash prizes and rankings are exclusively for <b>Active Paid Students</b>. Paid upcoming tests are reward-enabled when their live window opens. June free-promotion students may practise and view results, but do not qualify for rankings or cash prizes. Completed tests are practice-only and never qualify.</p>
+                            <h3 className="font-bold">Practice and scoring</h3>
+                            <p className="text-sm text-muted-foreground">Your existing access determines which tests you can take. You can review your scores. New rankings and cash rewards are paused.</p>
                         </div>
                     </CardContent>
                 </Card>

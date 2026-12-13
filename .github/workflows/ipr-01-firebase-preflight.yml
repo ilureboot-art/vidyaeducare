@@ -1,4 +1,4 @@
-name: IPR-01 Firebase preflight and one-time Scheduler IAM check
+name: IPR-01 Firebase read-only preflight
 on:
   push:
     branches: [release/vidya-educare-v12-stable-01]
@@ -124,25 +124,7 @@ jobs:
           metadata scheduler 'https://cloudscheduler.googleapis.com/v1/projects/vidyaeducare/locations/us-central1/jobs/quizclash-expiry' '{state,schedule,timeZone,method:.httpTarget.httpMethod,oidc:(.httpTarget.oidcToken!=null),targetOk:(.httpTarget.uri==$target),audienceOk:(.httpTarget.oidcToken.audience==$target),identityOk:($account!="" and .httpTarget.oidcToken.serviceAccountEmail==$account),recentSuccess:((.status.code//0)==0 and ((.lastAttemptTime//"1970-01-01T00:00:00Z")|split(".")[0]|rtrimstr("Z")|.+"Z"|fromdateiso8601)>now-300)}'
           metadata runtime 'https://run.googleapis.com/v2/projects/vidyaeducare/locations/us-central1/services/studio' '{latestReadyRevision,trafficStatuses,serviceAccount:.template.serviceAccount,geminiVersions:[.template.containers[].env[]? | select(.name=="GEMINI_API_KEY" and ((.valueSource.secretKeyRef.secret//"")|split("/")|last)=="GEMINI_API_KEY") | .valueSource.secretKeyRef.version],audienceMatches:any(.template.containers[].env[]?; .name=="QUIZCLASH_SCHEDULER_AUDIENCE" and .value==$target),subjectMatches:any(.template.containers[].env[]?; .name=="QUIZCLASH_SCHEDULER_SUBJECT" and $subject!="" and .value==$subject),expiryEnabled:any(.template.containers[].env[]?; .name=="ENABLE_QUIZCLASH_EXPIRY_SCHEDULER" and .value=="1")}'
           curl --fail --silent --show-error --max-time 30 -o /dev/null -w 'Production homepage HTTP %{http_code}\n' https://studio--vidyaeducare.us-central1.hosted.app/
-      - name: Inspect authorized Scheduler role and effective project IAM access
-        shell: bash
-        run: |
-          set -euo pipefail
-          token="$(gcloud auth print-access-token)"
-          role=projects/vidyaeducare/roles/vidyaQuizClashSchedulerProvisioner
-          member=serviceAccount:vidyaeducare-github-deploy@vidyaeducare.iam.gserviceaccount.com
-          curl -fsS -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{"permissions":["iam.roles.get","resourcemanager.projects.getIamPolicy","resourcemanager.projects.setIamPolicy"]}' https://cloudresourcemanager.googleapis.com/v1/projects/vidyaeducare:testIamPermissions | jq -c '{projectPermissions:(.permissions//[])}' | tee "$RUNNER_TEMP/access.json"
-          if gcloud projects get-iam-policy vidyaeducare --format=json | jq -c --arg role "$role" --arg member "$member" '{bound:any(.bindings[]?; .role==$role and (.condition==null) and (.members|index($member)!=null))}' > "$RUNNER_TEMP/binding.json"; then
-            cat "$RUNNER_TEMP/binding.json"
-          fi
-          gcloud iam roles describe vidyaQuizClashSchedulerProvisioner --project=vidyaeducare --format=json | jq -c '{name,stage,deleted,includedPermissions}' | tee "$RUNNER_TEMP/role.json"
-          jq -e --arg role "$role" '.name==$role and .deleted!=true and .stage!="DISABLED" and (.includedPermissions|index("cloudscheduler.jobs.get")!=null) and (.includedPermissions - ["cloudscheduler.jobs.get","cloudscheduler.jobs.create","cloudscheduler.jobs.update","cloudscheduler.jobs.run","cloudscheduler.jobs.list"] | length==0)' "$RUNNER_TEMP/role.json"
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_RUN_ATTEMPT" == 1 ]] && jq -e '.before=="2fdabf248ebf3966f68587288001c996403db6c0"' "$GITHUB_EVENT_PATH" >/dev/null && jq -e '.bound==false' "$RUNNER_TEMP/binding.json" >/dev/null && jq -e '.projectPermissions | index("resourcemanager.projects.setIamPolicy")!=null' "$RUNNER_TEMP/access.json" >/dev/null; then
-            gcloud projects add-iam-policy-binding vidyaeducare --member="$member" --role="$role" --condition=None --quiet --format=none
-            echo 'Scheduler role binding applied'
-          fi
       - name: Verify effective scheduler permissions without mutation
-        if: always()
         shell: bash
         run: |
           set -euo pipefail

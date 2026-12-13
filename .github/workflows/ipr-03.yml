@@ -1,0 +1,131 @@
+name: IPR-03 release acceptance
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [release/vidya-educare-ipr-03, main]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  acceptance:
+    if: github.head_ref == 'release/vidya-educare-ipr-03' || github.ref == 'refs/heads/release/vidya-educare-ipr-03' || (github.ref == 'refs/heads/main' && github.event.before == '9cde5f9f8674ac72a06e265df87e3baa85696c8a')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: bash -n scripts/ipr03-release.sh
+      - name: Record candidate
+        run: |
+          mkdir -p acceptance-logs
+          git rev-parse HEAD | tee acceptance-logs/commit.txt
+      - name: Locked install
+        run: npm ci 2>&1 | tee acceptance-logs/install.txt
+        shell: bash
+      - name: TypeScript
+        run: npm run typecheck 2>&1 | tee acceptance-logs/typecheck.txt
+        shell: bash
+      - name: Regression
+        run: npm test 2>&1 | tee acceptance-logs/regression.txt
+        shell: bash
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Firestore rules and financial emulator regression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-profile-rules --config firebase.rules-emulator.json 'RUN_PROFILE_RULES_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9081 npm test -- src/lib/profile-rules.emulator.test.ts src/lib/student-activation.emulator.test.ts src/lib/iba-commission-config.emulator.test.ts src/lib/iba-reversal.emulator.test.ts src/lib/partial-refund-review.emulator.test.ts' 2>&1 | tee acceptance-logs/firestore-emulator.txt
+      - name: Wallet emulator regression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-wallet --config tests/firebase-wallet-emulator.json 'RUN_WALLET_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9080 npm test -- src/lib/wallet-reservations.emulator.test.ts' 2>&1 | tee acceptance-logs/wallet-emulator.txt
+      - name: Authenticated administration, history and closed registration
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --project demo-vidya-quiz --only auth,firestore --config firebase.quizclash-emulator.json 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-vidya-quiz FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:9082 npm test -- src/lib/ipr03.emulator.test.ts'
+      - name: Production build
+        run: npm run build 2>&1 | tee acceptance-logs/build.txt
+        shell: bash
+      - name: Built application smoke
+        run: |
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3180 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          sleep 4
+          bash scripts/ipr03-smoke.sh http://127.0.0.1:3180
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipr-03-acceptance-logs
+          path: acceptance-logs/
+
+  baseline:
+    if: github.ref == 'refs/heads/release/vidya-educare-ipr-03' || github.head_ref == 'release/vidya-educare-ipr-03'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate the signed-in production inventory for this application and named database
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          base=9cde5f9f8674ac72a06e265df87e3baa85696c8a
+          git diff --quiet c23df05a87c3b02909e0b7e96211c703a2c44c13 HEAD -- . ':!.github/workflows/ipr-03.yml' ':!scripts/ipr03-release.sh' ':!scripts/ipr03-smoke.sh'
+          git show "$base:firestore.rules" > "$RUNNER_TEMP/base.rules"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16679137857/zip" > "$RUNNER_TEMP/inventory.zip"
+          echo "bdc6b129978b512f6de8a1ad38bc299815a269f823c0b2bffdc7ad89656108ed  $RUNNER_TEMP/inventory.zip" | sha256sum -c -
+          cd "$RUNNER_TEMP"
+          unzip -q inventory.zip -d inventory
+          cd inventory
+          diff -BZq ../base.rules live-firestore.rules
+          jq -e '.name=="projects/vidyaeducare/locations/us-central1/backends/studio" and .serviceAccount=="firebase-app-hosting-compute@vidyaeducare.iam.gserviceaccount.com"' backend.json
+          jq -e '.reconciling==false and .current.splits[0].percent==100 and (.current.splits[0].build|endswith("/build-2026-12-13-002"))' traffic.json
+          jq -e '.rulesetName=="projects/vidyaeducare/rulesets/2d9ef01c-d201-4cb7-8b22-77f0ec743047"' live-release.json
+          jq -e '.name=="projects/vidyaeducare/databases/vidyaeducaredatabase"' database.json
+          jq -e '(.nextPageToken//"")=="" and all(.indexes[]?; .state=="READY")' indexes.json
+          jq -e '.state=="ENABLED" and .version=="6"' secret-version.json
+          jq -e '.geminiVersions==["6"] and .expiryEnabled==false and any(.trafficStatuses[]; .percent==100 and .revision=="studio-build-2026-12-13-002")' runtime.json
+
+  verify-and-protect:
+    needs: acceptance
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '9cde5f9f8674ac72a06e265df87e3baa85696c8a'
+    concurrency: ipr03-studio
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: google-github-actions/auth@v2
+        with:
+          project_id: vidyaeducare
+          workload_identity_provider: projects/759861893307/locations/global/workloadIdentityPools/vidyaeducare-github/providers/github
+          service_account: vidyaeducare-github-deploy@vidyaeducare.iam.gserviceaccount.com
+          token_format: access_token
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Confirm studio traffic and protect named history
+        run: bash scripts/ipr03-release.sh
+      - name: Inspect separate asia-south1 build metadata without changing it
+        if: always()
+        run: |
+          http=$(curl -sS -o "$RUNNER_TEMP/asia.json" -w '%{http_code}' -H "Authorization: Bearer $(gcloud auth print-access-token)" https://cloudbuild.googleapis.com/v1/projects/vidyaeducare/locations/asia-south1/builds/442ebc33-39c2-4ebe-b962-ed0f2cf94ae8)
+          echo "Asia build metadata HTTP $http"
+          jq -c '{status,failureType:.failureInfo.type,steps:[.steps[]?|{id,status,exitCode}],denied:.error.status}' "$RUNNER_TEMP/asia.json"

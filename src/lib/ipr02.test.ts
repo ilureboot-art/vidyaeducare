@@ -6,8 +6,8 @@ const page = (route: string) =>
 it("limits legacy history to the signed-in family and removes client settlements", () => {
   const history = page("quiz-clash/");
   expect(history).toContain('where("parentId", "==", uid)');
-  expect(history).toContain('where("userId", "==", uid)');
-  expect(history).toContain('where("studentId", "==", child.id)');
+  expect(history).toContain("/api/student/quizclash-v12/history");
+  expect(history).not.toContain('collection(db, "quizClashResults")');
   for (const route of [
     "quiz-clash/",
     "quiz-clash/results/",

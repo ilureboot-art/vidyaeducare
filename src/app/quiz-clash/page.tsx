@@ -11,46 +11,48 @@ type Score = { id: string; student: string; score: number; date: string };
 
 function History({ uid }: { uid: string }) {
   const db = useDb();
+  const { user } = useAuth();
   const [scores, setScores] = useState<Score[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!db) return;
     let active = true;
     async function load() {
-      if (!db) return;
+      if (!db || user?.uid !== uid) return;
+      const token = await user.getIdToken();
       const children = await getDocs(
         query(collection(db, "students"), where("parentId", "==", uid)),
       );
       const rows = await Promise.all(
         children.docs.map(async (child) => {
-          const results = await getDocs(
-            query(
-              collection(db, "quizClashResults"),
-              where("userId", "==", uid),
-              where("studentId", "==", child.id),
-            ),
-          );
-          const name = child.get("name");
-          return results.docs.flatMap((record) => {
-            const score = record.get("score");
-            const stamp = record.get("timestamp");
-            if (!Number.isFinite(score)) return [];
-            return [
+          const student =
+            typeof child.get("name") === "string"
+              ? child.get("name")
+              : "Student";
+          const scores: Score[] = [];
+          let after = "";
+          do {
+            const params = new URLSearchParams({ studentId: child.id, after });
+            const res = await fetch(
+              "/api/student/quizclash-v12/history?" + params,
               {
-                id: record.id,
-                student: typeof name === "string" ? name : "Student",
-                score,
-                date:
-                  typeof stamp?.toDate === "function"
-                    ? stamp
-                        .toDate()
-                        .toLocaleDateString("en-IN", {
-                          timeZone: "Asia/Kolkata",
-                        })
-                    : "",
+                headers: { Authorization: "Bearer " + token },
+                cache: "no-store",
               },
-            ];
-          });
+            );
+            if (!res.ok) throw Error("History unavailable");
+            const page = await res.json();
+            for (const row of page.rows)
+              if (Number.isFinite(row.score))
+                scores.push({
+                  id: row.id,
+                  score: row.score,
+                  date: row.date,
+                  student,
+                });
+            after = page.after;
+          } while (active && after);
+          return scores;
         }),
       );
       if (active) setScores(rows.flat());
@@ -61,7 +63,7 @@ function History({ uid }: { uid: string }) {
     return () => {
       active = false;
     };
-  }, [db, uid]);
+  }, [db, uid, user]);
 
   return (
     <section className="mx-auto max-w-2xl space-y-4 p-6">

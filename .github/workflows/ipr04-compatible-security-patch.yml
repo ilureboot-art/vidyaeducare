@@ -1,0 +1,39 @@
+name: IPR-04 compatible security patch candidate
+on:
+  push:
+    branches: [release/vidya-educare-ipr-04]
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Generate compatible lockfile candidate
+        run: |
+          mkdir -p patch-evidence
+          git rev-parse HEAD > patch-evidence/commit.txt
+          npm audit fix --package-lock-only --ignore-scripts --json > patch-evidence/fix.json || true
+          git diff --exit-code -- package.json
+          cp package-lock.json patch-evidence/package-lock.json
+          git diff -- package-lock.json > patch-evidence/lock.diff
+          npm ci
+          npm audit --omit=dev --json > patch-evidence/runtime.json || true
+          npm audit --json > patch-evidence/all.json || true
+          node -e 'for(const n of ["runtime","all"]){const a=require("./patch-evidence/"+n+".json");if(!a.metadata?.vulnerabilities)throw Error("Invalid audit");console.log(n,JSON.stringify(a.metadata.vulnerabilities));}'
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipr04-compatible-patch
+          path: patch-evidence/

@@ -12,7 +12,7 @@ defaults:
     shell: bash
 jobs:
   acceptance:
-    if: github.head_ref == 'release/vidya-educare-ipr-03' || github.ref == 'refs/heads/release/vidya-educare-ipr-03' || (github.ref == 'refs/heads/main' && github.event.before == '9cde5f9f8674ac72a06e265df87e3baa85696c8a')
+    if: github.ref == 'refs/heads/hotfix/production-security-ipr03' || github.head_ref == 'hotfix/production-security-ipr03' || github.head_ref == 'release/vidya-educare-ipr-03' || github.ref == 'refs/heads/release/vidya-educare-ipr-03' || (github.ref == 'refs/heads/main' && github.event.before == '9cde5f9f8674ac72a06e265df87e3baa85696c8a')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

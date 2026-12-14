@@ -32,6 +32,19 @@ jobs:
           p=Links();p.feed(open('evidence/home.html').read())
           open('evidence/navigation.json','w').write(json.dumps(sorted(p.links),indent=2))
           PY
+      - name: Verify discovered public routes
+        env:
+          BASE: https://studio--vidyaeducare.us-central1.hosted.app
+        run: |
+          set -u
+          failed=0
+          printf 'route\tstatus\tredirects\tseconds\tdestination\n' > evidence/routes.tsv
+          for route in signup login trial-mock-test ai-tutor ai-notes; do
+            printf '%s\t' "$route" >> evidence/routes.tsv
+            curl --silent --show-error --fail --location --max-redirs 5 --max-time 25 --proto '=https' --proto-redir '=https' --output /dev/null --write-out '%{http_code}\t%{num_redirects}\t%{time_total}\t%{url_effective}\n' "$BASE/$route" >> evidence/routes.tsv || failed=1
+          done
+          cat evidence/routes.tsv
+          exit "$failed"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

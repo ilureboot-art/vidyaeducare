@@ -59,7 +59,23 @@ jobs:
           pid=$!
           trap 'kill "$pid"' EXIT
           sleep 4
-          bash scripts/ipr03-smoke.sh http://127.0.0.1:3180
+          bash scripts/ipr02-smoke.sh http://127.0.0.1:3180
+          base=http://127.0.0.1:3180
+          check() {
+            local expected="$1"; shift
+            local code
+            code=$(curl --max-time 30 -sS -o /dev/null -w '%{http_code}' "$@")
+            echo "Expected $expected, got $code"
+            [[ "$code" == "$expected" ]]
+          }
+          check 401 "$base/api/quiz-clash/access?manage=1"
+          check 401 "$base/api/student/quizclash-v12/history?studentId=unavailable"
+          check 404 "$base/api/admin/quizclash-calendar/publish"
+          check 405 "$base/api/internal/quizclash-expiry"
+          check 404 -X POST "$base/api/internal/quizclash-expiry"
+          for action in start save submit; do
+            check 423 -X POST -H 'Content-Type: application/json' -d "{\"action\":\"$action\"}" "$base/api/student/quizclash-v12"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -38,28 +38,34 @@ it.skipIf(!enabled)("transactional duplicate finalization and late answer reject
   }
 },60000);
 
-it.skipIf(!enabled)("interrupted sweep preserves checkpoint and failed page remains retryable", async () => {
+it.skipIf(!enabled)("interrupted sweep preserves checkpoint and durable quarantine survives restart", async () => {
   const app = initializeApp({projectId:"demo-vidya-quiz"}, "ipr04-recovery-test");
   const db = getFirestore(app);
   const control = db.collection("quizClashExpiryControlV12").doc("cursor");
   const ref = db.collection("quizClashAttemptsV12").doc("zz-recovery-fixture");
+  const quarantine = db.collection("quizClashExpiryQuarantineV12").doc(ref.id);
+  const result = db.collection("quizClashResultsV12").doc(ref.id);
   const prior = await control.get();
   try {
+    await quarantine.delete(); await result.delete();
     await control.set({last:"zz-recovery"});
     await ref.set({status:"ACTIVE",state:{deadline:0}});
     await expect(sweepQuizExpiry(db,{afterChunk:async()=>{throw Error("synthetic interruption");}})).rejects.toThrow("synthetic interruption");
     expect((await control.get()).get("last")).toBe("zz-recovery");
-    const retry = await sweepQuizExpiry(db);
-    expect(retry.failed).toContain(ref.id);
-    expect(retry.checkpointAdvanced).toBe(false);
-    expect(retry.transactionAttempts).toBeGreaterThanOrEqual(1);
-    expect((await control.get()).get("last")).toBe("zz-recovery");
-    await ref.delete();
+    expect((await ref.get()).get("status")).toBe("QUARANTINED");
+    const record = (await quarantine.get()).data()!;
+    expect(record).toMatchObject({attemptId:ref.id,classification:"permanent-validation",reason:"Invalid attempt",state:"QUARANTINED",reviewState:"PENDING",observations:1});
+    expect(record.firstFailureAtMs).toBeLessThanOrEqual(record.latestFailureAtMs);
+    expect((await result.get()).exists).toBe(false);
     const recovered = await sweepQuizExpiry(db);
+    expect(recovered.failed).toEqual([]);
+    expect(recovered.finalized).toBe(0);
+    expect((await quarantine.get()).get("observations")).toBe(1);
     expect(recovered.checkpointAdvanced).toBe(true);
     expect((await control.get()).get("last")).toBeNull();
   } finally {
     await ref.delete();
+    await quarantine.delete(); await result.delete();
     if(prior.exists) await control.set(prior.data()!); else await control.delete();
     await db.terminate(); await deleteApp(app);
   }

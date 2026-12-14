@@ -4,7 +4,7 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [release/vidya-educare-ipr-03, main]
+    branches: [release/vidya-educare-ipr-03, main, hotfix/production-security-ipr03]
 permissions:
   contents: read
 defaults:

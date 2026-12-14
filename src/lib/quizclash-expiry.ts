@@ -44,10 +44,14 @@ export function finishAttempt(
 }
 
 // The single-field status scan also covers attempts created before this worker existed.
-export async function sweepQuizExpiry(db: Firestore) {
+export async function sweepQuizExpiry(db: Firestore, options: { afterChunk?: () => Promise<void> } = {}) {
+  const startedAt = Date.now();
+  let transactionAttempts = 0;
+  let transactionsStarted = 0;
   const audit = db.collection("quizClashExpiryRunsV12").doc();
   const control = db.collection("quizClashExpiryControlV12").doc("cursor");
-  const cursor = (await control.get()).get("last");
+  const checkpoint = await control.get();
+  const cursor = checkpoint.get("last");
   let query = db
     .collection("quizClashAttemptsV12")
     .where("status", "==", "ACTIVE")
@@ -62,7 +66,9 @@ export async function sweepQuizExpiry(db: Firestore) {
       page.docs.slice(i, i + 8).map(async (d) => {
         if (d.get("state.deadline") > Date.now()) return;
         try {
+          transactionsStarted++;
           const changed = await db.runTransaction(async (tx) => {
+            transactionAttempts++;
             const a = (await tx.get(d.ref)).data();
             const now = Date.now();
             if (a?.status !== "ACTIVE" || a.state?.deadline > now) return false;
@@ -136,15 +142,22 @@ export async function sweepQuizExpiry(db: Firestore) {
         }
       }),
     );
+    await options.afterChunk?.();
   }
-  const batch = db.batch();
-  batch.set(control, { last: page.size === 100 ? page.docs[99].id : null });
-  batch.create(audit, {
+  const metrics = { transactionAttempts, transactionsStarted, retries: transactionAttempts - transactionsStarted, durationMs: Date.now() - startedAt };
+  const checkpointAdvanced = await db.runTransaction(async tx => {
+    const current = await tx.get(control);
+    const unchanged = current.exists === checkpoint.exists && (!current.exists || current.updateTime?.isEqual(checkpoint.updateTime!) === true);
+    if (unchanged && failed.length === 0) tx.set(control, { last: page.size === 100 ? page.docs[99].id : null });
+    tx.create(audit, {
     completedAtMs: Date.now(),
     scanned: page.size,
     finalized,
-    failed,
+    failureCount: failed.length,
+    ...metrics,
+    checkpointAdvanced: unchanged && failed.length === 0,
+    });
+    return unchanged && failed.length === 0;
   });
-  await batch.commit();
-  return { scanned: page.size, finalized, failed };
+  return { scanned: page.size, finalized, failed, checkpointAdvanced, ...metrics };
 }

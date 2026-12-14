@@ -28,6 +28,11 @@ class Invalid extends Error {}
 export async function stagedAssessmentHandler(request: NextRequest) {
   // No production readiness evidence is provisioned. Fail closed independently of environment flags.
   if (!runtimeReady()) return NextResponse.json({ error: "Competition unavailable" }, { status: 423, headers: { "Cache-Control": "private, no-store" } });
+  return executeAssessment(request);
+}
+
+// Internal server function; only the fail-closed wrapper is routed in production.
+export async function executeAssessment(request: NextRequest) {
   const headers = { "Cache-Control": "private, no-store" };
   try {
     const { uid } = await verifyRequester(request);

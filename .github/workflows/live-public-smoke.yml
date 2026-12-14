@@ -1,0 +1,39 @@
+name: Live public smoke
+on:
+  push:
+    branches: [hotfix/nextjs-security-compatibility]
+    paths: ['.github/workflows/live-public-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Public HTTPS smoke
+        env:
+          BASE: https://studio--vidyaeducare.us-central1.hosted.app/
+        run: |
+          mkdir -p evidence
+          getent ahosts studio--vidyaeducare.us-central1.hosted.app > evidence/dns.txt
+          curl --fail --show-error --silent --location --max-time 30 --proto '=https' --output evidence/home.html --write-out '%{http_code} %{ssl_verify_result} %{url_effective}\n' "$BASE" | tee evidence/http.txt
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin,urlsplit
+          import os,json
+          class Links(HTMLParser):
+              def __init__(self): super().__init__(); self.links=set()
+              def handle_starttag(self,tag,attrs):
+                  if tag=='a':
+                      href=dict(attrs).get('href','')
+                      u=urljoin(os.environ['BASE'],href)
+                      if urlsplit(u).netloc==urlsplit(os.environ['BASE']).netloc and not urlsplit(u).query: self.links.add(u)
+          p=Links();p.feed(open('evidence/home.html').read())
+          open('evidence/navigation.json','w').write(json.dumps(sorted(p.links),indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-smoke-evidence
+          path: evidence/

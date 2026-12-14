@@ -1,0 +1,42 @@
+name: Next.js security compatibility
+on:
+  push:
+    branches: [hotfix/nextjs-security-compatibility]
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Inspect registry and advisory evidence
+        run: |
+          mkdir -p evidence
+          npm view next@16.5.1 version engines peerDependencies --json | tee evidence/next-registry.json
+          npm audit --omit=dev --json > evidence/before.json || true
+          for id in GHSA-p293-qw3h-jr36 GHSA-2xp9-vwfh-vxw4 GHSA-2464-fhr4-w9xw; do
+            curl --fail --silent --show-error "https://api.github.com/advisories/$id" > "evidence/$id.json"
+          done
+      - name: Generate isolated compatibility candidate
+        run: |
+          npm install --save-exact next@16.5.1 react@19 react-dom@19
+          npm install --save-dev --save-exact @types/react@19 @types/react-dom@19
+          cp package.json package-lock.json evidence/
+          npm audit --omit=dev --json > evidence/after.json || true
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+          node -e 'const a=require("./evidence/after.json");if(!a.metadata?.vulnerabilities||a.metadata.vulnerabilities.critical)process.exit(1)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nextjs-compatibility-evidence
+          path: evidence/

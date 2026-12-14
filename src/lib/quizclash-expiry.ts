@@ -79,8 +79,11 @@ export async function sweepQuizExpiry(db: Firestore, options: { afterChunk?: () 
   if (cursor) query = query.startAfter(cursor);
   const page = await query.get();
   const failed: string[] = [];
+  let quarantined = 0;
+  let suspended = false;
   let finalized = 0;
   for (let i = 0; i < page.size; i += 8) {
+    if (suspended) break;
     await Promise.all(
       page.docs.slice(i, i + 8).map(async (d) => {
         if (d.get("state.deadline") > Date.now()) return;
@@ -158,8 +161,37 @@ export async function sweepQuizExpiry(db: Firestore, options: { afterChunk?: () 
             });
           }, options.maxAttempts ?? 3);
           if (changed) finalized++;
-        } catch {
-          failed.push(d.id);
+        } catch (error) {
+          // Only explicit attempt validation failures are eligible for quarantine.
+          // Unknown and infrastructure failures retain the cursor and suspend the sweep.
+          const reason = error instanceof Error ? error.message : "";
+          if (!["Invalid attempt", "Invalid expiry evidence", "Invalid questions"].includes(reason)) {
+            failed.push(d.id);
+            suspended = true;
+            return;
+          }
+          try {
+            const recorded = await db.runTransaction(async tx => {
+              const current = await tx.get(d.ref);
+              const quarantine = db.collection("quizClashExpiryQuarantineV12").doc(d.id);
+              const previous = await tx.get(quarantine);
+              if (current.get("status") !== "ACTIVE") return false;
+              const now = Date.now();
+              tx.set(quarantine, {
+                attemptId: d.id, classification: "permanent-validation",
+                reason, retryCount: 0, firstFailureAtMs: previous.get("firstFailureAtMs") ?? now,
+                latestFailureAtMs: now, state: "QUARANTINED", reviewState: "PENDING",
+                replayHistory: previous.get("replayHistory") ?? [],
+                observations: (previous.get("observations") ?? 0) + 1
+              }, { merge: true });
+              tx.update(d.ref, { status: "QUARANTINED" });
+              return true;
+            });
+            if (recorded) quarantined++;
+          } catch {
+            failed.push(d.id);
+            suspended = true;
+          }
         }
       }),
     );
@@ -175,10 +207,12 @@ export async function sweepQuizExpiry(db: Firestore, options: { afterChunk?: () 
     scanned: page.size,
     finalized,
     failureCount: failed.length,
+    quarantined,
+    suspended,
     ...metrics,
     checkpointAdvanced: unchanged && failed.length === 0,
     });
     return unchanged && failed.length === 0;
   });
-  return { scanned: page.size, finalized, failed, checkpointAdvanced, ...metrics };
+  return { scanned: page.size, finalized, failed, quarantined, suspended, checkpointAdvanced, ...metrics };
 }

@@ -1,0 +1,40 @@
+name: Integrate reviewed compatible lockfile
+on:
+  push:
+    branches: [hotfix/production-security-ipr03]
+    paths: ['.github/workflows/integrate-compatible-lock.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ipr04-compatible-patch
+          run-id: 49221229785
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify exact reviewed candidate and baseline
+        run: |
+          test "$(cat candidate/commit.txt)" = "271eb08ef0fd9e28d21eaa73b9b9d7b10fea4493"
+          test "$(git hash-object package-lock.json)" = "ba4cb177063ed7dc8c857f5e8b6824ff7b62e395"
+          echo '0a6ae9573860121da80a59befd03e00773abf304dcd51c62831dafd87a81d0fb  candidate/package-lock.json' | sha256sum -c -
+          node -e 'const a=require("./package-lock.json"),b=require("./candidate/package-lock.json");for(const k of ["dependencies","devDependencies","optionalDependencies"])if(JSON.stringify(a.packages[""][k])!==JSON.stringify(b.packages[""][k]))throw Error("Root dependency change "+k);for(const [k,v] of Object.entries(b.packages)){if(v.resolved&&!v.resolved.startsWith("https://registry.npmjs.org/"))throw Error("Unexpected registry "+k);if(v.resolved&&!v.integrity)throw Error("Missing integrity "+k);if(a.packages[k]?.version!==v.version)console.log(k,a.packages[k]?.version,v.version)}'
+          cp candidate/package-lock.json package-lock.json
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+      - name: Commit only verified lockfile
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package-lock.json
+          git commit -m 'Integrate exact tested compatible security lockfile'
+          git push origin HEAD:refs/heads/hotfix/production-security-ipr03

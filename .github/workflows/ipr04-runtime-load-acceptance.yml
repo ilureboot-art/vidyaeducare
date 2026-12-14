@@ -1,0 +1,48 @@
+name: IPR-04 runtime load acceptance
+on:
+  push:
+    branches: [release/vidya-educare-ipr-04]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  load:
+    if: github.head_ref == 'release/vidya-educare-ipr-04' || github.ref == 'refs/heads/release/vidya-educare-ipr-04'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        count: [100, 1000, 5000, 10000]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Isolated synthetic expiry backlog
+        env:
+          IPR04_LOAD_COUNT: ${{ matrix.count }}
+          RUN_IPR04_LOAD: '1'
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: demo-vidya-quiz
+          FIRESTORE_EMULATOR_HOST: '127.0.0.1:9082'
+        run: |
+          mkdir -p load-evidence
+          git rev-parse HEAD > load-evidence/commit.txt
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-quiz --config firebase.quizclash-emulator.json 'npm test -- src/lib/ipr04-runtime-load.emulator.test.ts' 2>&1 | tee load-evidence/runner.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipr04-load-${{ matrix.count }}
+          path: load-evidence/

@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 import { initializeApp, deleteApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { finishAttempt } from "./quizclash-expiry";
+import { finishAttempt, sweepQuizExpiry } from "./quizclash-expiry";
 import { startQuiz, saveQuizAnswer } from "./quizclash-assessment-v12";
 const enabled = process.env.FIRESTORE_EMULATOR_HOST === "127.0.0.1:9082" && process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID === "demo-vidya-quiz";
 it.skipIf(!enabled)("transactional duplicate finalization and late answer rejection", async () => {
@@ -35,5 +35,32 @@ it.skipIf(!enabled)("transactional duplicate finalization and late answer reject
     expect((await ref.get()).get("status")).toBe("FINALIZED");
   } finally {
     await ref.delete(); await result.delete(); await db.terminate(); await deleteApp(app);
+  }
+},60000);
+
+it.skipIf(!enabled)("interrupted sweep preserves checkpoint and failed page remains retryable", async () => {
+  const app = initializeApp({projectId:"demo-vidya-quiz"}, "ipr04-recovery-test");
+  const db = getFirestore(app);
+  const control = db.collection("quizClashExpiryControlV12").doc("cursor");
+  const ref = db.collection("quizClashAttemptsV12").doc("zz-recovery-fixture");
+  const prior = await control.get();
+  try {
+    await control.set({last:"zz-recovery"});
+    await ref.set({status:"ACTIVE",state:{deadline:0}});
+    await expect(sweepQuizExpiry(db,{afterChunk:async()=>{throw Error("synthetic interruption");}})).rejects.toThrow("synthetic interruption");
+    expect((await control.get()).get("last")).toBe("zz-recovery");
+    const retry = await sweepQuizExpiry(db);
+    expect(retry.failed).toContain(ref.id);
+    expect(retry.checkpointAdvanced).toBe(false);
+    expect(retry.transactionAttempts).toBeGreaterThanOrEqual(1);
+    expect((await control.get()).get("last")).toBe("zz-recovery");
+    await ref.delete();
+    const recovered = await sweepQuizExpiry(db);
+    expect(recovered.checkpointAdvanced).toBe(true);
+    expect((await control.get()).get("last")).toBeNull();
+  } finally {
+    await ref.delete();
+    if(prior.exists) await control.set(prior.data()!); else await control.delete();
+    await db.terminate(); await deleteApp(app);
   }
 },60000);

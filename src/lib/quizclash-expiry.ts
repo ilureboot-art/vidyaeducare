@@ -10,6 +10,25 @@ import { finalizeQuiz, type QuizQuestion } from "./quizclash-assessment-v12";
 import { prepareQuestionReview } from "./quizclash-question-review-v12";
 import { quizClashCalendar } from "./quizclash-calendar-v12";
 
+// SDK terminal error classification; callback retries are counted separately.
+export function classifyExpiryFailure(error: unknown): { reason: string; retryable: boolean } {
+  const code = String((error as { code?: unknown } | null)?.code ?? "").toLowerCase().replace(/_/g, "-");
+  const reasons: Record<string, string> = {"10":"transaction-conflict","aborted":"transaction-conflict","14":"unavailable","unavailable":"unavailable","4":"deadline-exceeded","deadline-exceeded":"deadline-exceeded","8":"resource-exhausted","resource-exhausted":"resource-exhausted","7":"permission-denied","permission-denied":"permission-denied"};
+  const reason = reasons[code] ?? "unclassified";
+  return { reason, retryable: ["transaction-conflict","unavailable","deadline-exceeded","resource-exhausted"].includes(reason) };
+}
+
+export async function retryExpiry<T>(operation: () => Promise<T>, maxAttempts = 3, sleep: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms))): Promise<T> {
+  if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 5) throw new Error("Invalid retry limit");
+  for (let attempt = 1; ; attempt++) {
+    try { return await operation(); }
+    catch (error) {
+      if (attempt >= maxAttempts || !classifyExpiryFailure(error).retryable) throw error;
+      await sleep(100 * 2 ** (attempt - 1));
+    }
+  }
+}
+
 export function finishAttempt(
   db: Firestore,
   tx: Transaction,
@@ -44,7 +63,7 @@ export function finishAttempt(
 }
 
 // The single-field status scan also covers attempts created before this worker existed.
-export async function sweepQuizExpiry(db: Firestore, options: { afterChunk?: () => Promise<void> } = {}) {
+export async function sweepQuizExpiry(db: Firestore, options: { afterChunk?: () => Promise<void>; maxAttempts?: number } = {}) {
   const startedAt = Date.now();
   let transactionAttempts = 0;
   let transactionsStarted = 0;
@@ -66,8 +85,9 @@ export async function sweepQuizExpiry(db: Firestore, options: { afterChunk?: () 
       page.docs.slice(i, i + 8).map(async (d) => {
         if (d.get("state.deadline") > Date.now()) return;
         try {
-          transactionsStarted++;
-          const changed = await db.runTransaction(async (tx) => {
+          const changed = await retryExpiry(() => {
+            transactionsStarted++;
+            return db.runTransaction(async (tx) => {
             transactionAttempts++;
             const a = (await tx.get(d.ref)).data();
             const now = Date.now();
@@ -135,7 +155,8 @@ export async function sweepQuizExpiry(db: Firestore, options: { afterChunk?: () 
               "expiry",
             );
             return true;
-          });
+            });
+          }, options.maxAttempts ?? 3);
           if (changed) finalized++;
         } catch {
           failed.push(d.id);

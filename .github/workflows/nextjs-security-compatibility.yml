@@ -26,8 +26,11 @@ jobs:
           done
       - name: Generate isolated compatibility candidate
         run: |
-          npm install --save-exact next@16.5.1 react@19 react-dom@19
-          npm install --save-dev --save-exact @types/react@19 @types/react-dom@19
+          npm view next-themes@0.4.6 peerDependencies --json | tee evidence/themes-peers.json
+          npm view react-day-picker@8.10.1 peerDependencies --json | tee evidence/calendar-peers.json
+          node -e 'const fs=require("fs"),p=require("./package.json");Object.assign(p.dependencies,{next:"16.5.1",react:"19.3.1","react-dom":"19.3.1","next-themes":"0.4.6"});Object.assign(p.devDependencies,{"@types/react":"^19","@types/react-dom":"^19"});fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          npm install --package-lock-only
+          npm ci
           cp package.json package-lock.json evidence/
           npm audit --omit=dev --json > evidence/after.json || true
           npm ci

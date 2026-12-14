@@ -1,0 +1,44 @@
+name: Integrate reviewed framework
+on:
+  push:
+    branches: [hotfix/production-security-ipr03]
+    paths: ['.github/workflows/integrate-reviewed-framework.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  integrate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: nextjs-compatibility-evidence
+          run-id: 49244262715
+          github-token: ${{ github.token }}
+          path: /tmp/framework
+      - name: Verify and integrate exact candidate
+        run: |
+          set -euo pipefail
+          echo 'f457a58fb711e8693d8be533506541d754ffe706b510a63df331ede1b72313bf  /tmp/framework/package-lock.json' | sha256sum -c -
+          node -e 'const a=require("/tmp/framework/after.json");if(a.metadata.vulnerabilities.critical!==0)process.exit(1);const p=require("/tmp/framework/package.json");for(const [k,v] of Object.entries({next:"16.5.1",react:"19.3.1","react-dom":"19.3.1","next-themes":"0.4.6","react-day-picker":"9.11.1"}))if(p.dependencies[k]!==v)process.exit(1)'
+          cp /tmp/framework/package.json /tmp/framework/package-lock.json .
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+          npm audit --omit=dev --json > /tmp/runtime-audit.json || true
+          node -e 'const a=require("/tmp/runtime-audit.json");if(a.metadata?.vulnerabilities?.critical!==0)process.exit(1)'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json
+          git commit -m 'Integrate reviewed Next.js and React security candidate'
+          git push origin HEAD:hotfix/production-security-ipr03
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-framework-audit
+          path: /tmp/runtime-audit.json

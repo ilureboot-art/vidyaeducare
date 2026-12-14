@@ -4,11 +4,12 @@ import { adminDb } from "@/firebase/admin-init";
 import { RequestAuthError, verifyRequester } from "@/lib/server-auth";
 import { dispatchStorytellerRenderer } from "@/lib/storyteller-renderer";
 
-export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await verifyRequester(request);
-    const projectRef = adminDb.collection("storytellerProjects").doc(params.id);
-    const jobRef = adminDb.collection("storytellerJobs").doc(params.id);
+    const { id } = await params;
+    const projectRef = adminDb.collection("storytellerProjects").doc(id);
+    const jobRef = adminDb.collection("storytellerJobs").doc(id);
     await adminDb.runTransaction(async tx => {
       const [project, job] = await Promise.all([tx.get(projectRef), tx.get(jobRef)]);
       if (!project.exists || project.data()?.userId !== user.uid) throw new RetryError("Reel not found.", 404);
@@ -17,7 +18,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       tx.update(projectRef, { generationStatus: "QUEUED", updatedAt: FieldValue.serverTimestamp() });
       tx.update(jobRef, { status: "QUEUED", manualRetryRequested: true, updatedAt: FieldValue.serverTimestamp() });
     });
-    try { await dispatchStorytellerRenderer(params.id); }
+    try { await dispatchStorytellerRenderer(id); }
     catch (error) {
       await projectRef.set({ generationStatus: "DISPATCH_FAILED", lastError: error instanceof Error ? error.message : "Dispatch failed", updatedAt: FieldValue.serverTimestamp() }, { merge: true });
       await jobRef.set({ status: "DISPATCH_FAILED", lastError: error instanceof Error ? error.message : "Dispatch failed", updatedAt: FieldValue.serverTimestamp() }, { merge: true });

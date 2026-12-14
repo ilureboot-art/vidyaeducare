@@ -17,12 +17,14 @@ jobs:
           node-version: '22'
       - run: npm ci
       - name: Inspect registry and advisory evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p evidence
           npm view next@16.5.1 version engines peerDependencies --json | tee evidence/next-registry.json
           npm audit --omit=dev --json > evidence/before.json || true
           for id in GHSA-p293-qw3h-jr36 GHSA-2xp9-vwfh-vxw4 GHSA-2464-fhr4-w9xw; do
-            curl --fail --silent --show-error "https://api.github.com/advisories/$id" > "evidence/$id.json"
+            curl --fail-with-body --silent --show-error --retry 2 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -D "evidence/$id.headers" "https://api.github.com/advisories/$id" > "evidence/$id.json"
           done
       - name: Generate isolated compatibility candidate
         run: |

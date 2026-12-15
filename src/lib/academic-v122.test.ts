@@ -1,3 +1,4 @@
+import {transition} from './quiz-session-v122';
 import {reviewChapters} from './chapter-review';
 import {expect,it} from 'vitest';
 import {annualMockRows,calendar,chapterTitle,inventory} from './academic-v122';
@@ -100,4 +101,18 @@ it('maps exactly 500 unique approved pairs in order and rejects duplicate stems 
   sets[0].questions[0].correctAnswer.mr='1';
   sets[0].questions[0].text.en=sets[1].questions[2].text.en;
   expect(()=>annualMockRows(2026,sets)).toThrow();
+});
+
+it('reuses server deadlines, rejects stale answers and finalizes once at expiry',()=>{
+  const keys=Array.from({length:25},(_,i)=>({id:String(i),correctIndex:1,optionCount:4}));
+  const start=1000,end=start+3600000;
+  const {state}=transition(keys,undefined,{action:'start'},start,start,end);
+  expect(transition(keys,state,{action:'start'},start+1000,start,end).state).toBe(state);
+  const answer={action:'answer' as const,id:'0',index:1,revision:0};
+  const saved=transition(keys,state,answer,start+500,start,end).state;
+  expect(()=>transition(keys,saved,answer,start+999,start,end)).toThrow('Stale');
+  const closed=transition(keys,saved,{...answer,id:'1',revision:1},state.deadline,start,end);
+  expect(closed).toMatchObject({state:{status:'FINALIZED'},result:{score:1,unanswered:24,redeemable:false}});
+  expect(()=>transition(keys,closed.state,{action:'finish'},end,start,end)).toThrow();
+  expect(()=>transition(keys,undefined,{action:'start'},end-1199999,start,end)).toThrow();
 });

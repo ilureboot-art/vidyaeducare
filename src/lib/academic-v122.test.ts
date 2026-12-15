@@ -1,3 +1,4 @@
+import {reviewChapters} from './chapter-review';
 import {expect,it} from 'vitest';
 import {annualMockRows,calendar,chapterTitle,inventory} from './academic-v122';
 import {freezeMixed} from './mixed-v122';
@@ -81,10 +82,14 @@ it('maps exactly 500 unique approved pairs in order and rejects duplicate stems 
     standard:'5',approval:'APPROVED',setNumber:String(i+1),accessCategory:'FREE' as const,chapters:[chapter],
     questions:Array.from({length:25},(_,j)=>({id:i+'-'+j,text:{en:'e'+i+'-'+j,mr:'m'+i+'-'+j},
       options:{en:['a','b','c','d'],mr:['1','2','3','4']},correctAnswer:{en:'a',mr:'1'}}))}));
+  expect(reviewChapters(sets[0],'1',[chapter])).toEqual({setNumber:'1',chapters:[chapter]});
+  expect(()=>reviewChapters(sets[0],'1',[chapter,chapter])).toThrow('Repeated chapter');
+  expect(()=>reviewChapters(sets[0],'1',[{...chapter,mr:''}])).toThrow('Complete every chapter');
   const rows=annualMockRows(2026,sets);
   expect(rows[19]).toMatchObject({test_set_id:'s19',date:'2027-03-21',time:'11:00',duration_minutes:'20'});
   expect(()=>annualMockRows(2026,sets.slice(1))).toThrow();
   sets[0].questions[0].correctAnswer.mr='2';
+  expect(()=>reviewChapters(sets[0],'1',[chapter])).toThrow('25 valid');
   expect(()=>annualMockRows(2026,sets)).toThrow();
   sets[0].questions[0].correctAnswer.mr='1';
   sets[0].questions[0].text.en=sets[1].questions[2].text.en;

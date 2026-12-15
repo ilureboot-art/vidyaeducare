@@ -154,8 +154,9 @@ service cloud.firestore {
 
     match /testSets/{id} {
       allow read, list: if true;
-      allow create: if academicAdmin();
-      allow update: if academicAdmin();
+      // Only the audited Admin SDK transaction can issue an approval.
+      allow create, update: if academicAdmin()
+        && request.resource.data.get('approval', 'PENDING') != 'APPROVED';
       allow delete: if academicAdmin();
     }
 

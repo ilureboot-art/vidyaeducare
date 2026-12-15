@@ -1,4 +1,5 @@
 "use client";
+import { chapterTitle } from '@/lib/academic-v122';
 import { PageInstructions } from "@/components/PageInstructions";
 
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -984,7 +985,7 @@ function ProfilePageContent() {
                                                 isLive ? "border-primary/50 shadow-md ring-1 ring-primary/20" : "hover:border-primary/30"
                                             )}>
                                                 <div className="space-y-1">
-                                                    <p className="font-black text-sm leading-none text-primary">{test.testSetName}</p>
+                                                    <p className="font-black text-sm leading-none text-primary">{chapterTitle(test,selectedStudentForTest?.academic.language)}</p>
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">{format(testDate, "PPP p")}</p>
                                                         {eligibility.rankingEligible && <Badge className="h-4 px-1 text-[8px] animate-pulse bg-red-500 hover:bg-red-500 border-none">LIVE PRACTICE</Badge>}

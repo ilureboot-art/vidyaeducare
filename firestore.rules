@@ -181,7 +181,9 @@ service cloud.firestore {
       allow write: if false;
     }
     match /leaderboard/{id} {
-      allow read: if true;
+      // Never expose raw student identifiers or personal information to public clients.
+      // Student leaderboard uses the authenticated redacted API projection.
+      allow read: if isAdmin();
       allow write: if false;
     }
 

@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {OAuth2Client} from 'google-auth-library';
+import {adminDb} from '@/firebase/admin-init';
 import {attempts,session} from '@/lib/quiz-session-store';
 
 export async function POST(req:NextRequest){
@@ -23,7 +24,20 @@ export async function POST(req:NextRequest){
         catch{failed.push(row.id);}
       }));
     }
-    return NextResponse.json({examined:due.size,failed},{status:failed.length?503:200,headers:{'Cache-Control':'no-store'}});
+    const ended=await adminDb.collection('scheduledTests').where('availabilityEndsAt','<=',new Date()).get();
+    let completed=0;
+    for(const doc of ended.docs){
+      if(!doc.get('v122')||doc.get('status')!=='PUBLISHED') continue;
+      const changed=await adminDb.runTransaction(async tx=>{
+        const row=(await tx.get(doc.ref)).data();
+        if(!row?.v122||row.status!=='PUBLISHED'||row.published!==true||row.cancelled||row.activeAttempts||
+          !(Date.parse(row.closesAt)<=Date.now())||row.approval!=='APPROVED') return false;
+        tx.update(doc.ref,{status:'COMPLETED',completedAt:Date.parse(row.closesAt)});
+        return true;
+      });
+      if(changed) completed++;
+    }
+    return NextResponse.json({examined:due.size,failed,completed},{status:failed.length?503:200,headers:{'Cache-Control':'no-store'}});
   }catch(e){
     return NextResponse.json({error:'Expiry unavailable'},{status:e instanceof RequestAuthError?e.status:503});
   }

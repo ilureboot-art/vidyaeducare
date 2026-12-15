@@ -9,13 +9,14 @@ const labels={part:'Textbook part',number:'Official chapter number',en:'English 
 export function ChapterReview({set,refresh}:{set:TestSet;refresh:()=>void}){
   const {user}=useAuth();
   const [open,setOpen]=useState(false);
+  const [medium,setMedium]=useState('');
   const [category,setCategory]=useState('');
   const [number,setNumber]=useState('');
   const [rows,setRows]=useState([empty()]);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
   return <Dialog open={open} onOpenChange={next=>{
-    if(next){setCategory(set.accessCategory??'');setRows(set.chapters?.length?set.chapters:[empty()]);setNumber(set.setNumber??'');setError('');}
+    if(next){setMedium(set.medium??'');setCategory(set.accessCategory??'');setRows(set.chapters?.length?set.chapters:[empty()]);setNumber(set.setNumber??'');setError('');}
     setOpen(next);
   }}>
     <DialogTrigger asChild><Button size="sm" variant="outline">Review chapters</Button></DialogTrigger>
@@ -28,13 +29,18 @@ export function ChapterReview({set,refresh}:{set:TestSet;refresh:()=>void}){
         try{
           const response=await fetch('/api/admin/question-bank/chapters',{method:'POST',
             headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
-            body:JSON.stringify({original:set,category,setNumber:number,chapters:rows,confirmed:true})});
+            body:JSON.stringify({original:set,medium,category,setNumber:number,chapters:rows,confirmed:true})});
           if(!response.ok) throw Error((await response.json()).error);
           setOpen(false);refresh();
         }catch(e){setError(e instanceof Error?e.message:'Unable to save review');}
         finally{setBusy(false);}
       }}>
         <label>Test set number<input className="block w-full border p-2" required value={number} onChange={e=>setNumber(e.target.value)}/></label>
+        <label className="block">Approved medium
+          <select required value={medium} onChange={e=>setMedium(e.target.value)} className="block w-full border p-2">
+            <option value="">Select medium</option><option>Marathi</option><option>English</option><option>Semi-English</option>
+          </select>
+        </label>
         <label className="block">Planned access category
           <select className="block w-full border p-2" required value={category} onChange={e=>setCategory(e.target.value)}>
             <option value="">Choose category</option><option>FREE</option><option>PAID</option>

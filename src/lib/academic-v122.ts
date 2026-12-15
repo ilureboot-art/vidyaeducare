@@ -2,8 +2,8 @@ import { istParts, parseIstDateTime } from './bulk-test-schedule';
 import type { TestSet } from './question-bank';
 
 export type Chapter = { part:string; number:string; en:string; mr:string; concepts:string[] };
-export function chapterTitle(test:{testSetName:string; chapters?:Chapter[]}, medium='both'){
-  return [test.testSetName,...(test.chapters??[]).map(c=>
+export function chapterTitle(test:{testSetName:string; chapters?:Chapter[];setNumber?:string;subject?:string;accessCategory?:string}, medium='both'){
+  return [test.testSetName,...(test.setNumber?[test.subject,'Set '+test.setNumber,test.accessCategory].filter(Boolean):[]),...(test.chapters??[]).map(c=>
     [c.part,c.number,medium==='Marathi'?c.mr:medium==='English'?c.en:[c.en,c.mr].join(' / ')].join(' ')
   )].join(' · ');
 }

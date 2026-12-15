@@ -101,6 +101,12 @@ function MockTestContent() {
 
                 if (scheduledTestDoc.exists()) {
                     const scheduledTestData = scheduledTestDoc.data() as ScheduledTest;
+                    if(scheduledTestData.v122&&(scheduledTestData.medium!==studentData.academic.language||
+                      scheduledTestData.board!==studentData.academic.board||scheduledTestData.standard!==studentData.academic.standard)){
+                        toast({title:'This session is for another class or medium.'});
+                        router.push('/profile');
+                        return;
+                    }
                     const access = getMockTestAccess(studentData.mockTestSubscribed, scheduledTestData, studentData.mockTestEntitlement);
                     if (!access.hasAccess) {
                         toast({

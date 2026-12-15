@@ -1,4 +1,5 @@
 "use client";
+import {AnnualResult} from '@/components/AnnualResult';
 import {mockClose} from '@/lib/mock-window';
 import { chapterTitle } from '@/lib/academic-v122';
 import { PageInstructions } from "@/components/PageInstructions";
@@ -383,7 +384,7 @@ function ProfilePageContent() {
                 throw serverError;
             });
             const tests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ScheduledTest));
-            setAvailableTests(tests.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+            setAvailableTests(tests.filter(test=>!test.v122||test.medium===student.academic.language).sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
         } catch (e) {
             setAvailableTests([]);
         } finally {
@@ -912,6 +913,7 @@ function ProfilePageContent() {
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3 pt-4 max-h-[60vh] overflow-y-auto pr-2">
+                    {selectedStudentForTest&&<AnnualResult key={selectedStudentForTest.id} studentId={selectedStudentForTest.id}/>}
                     {isLoadingTests ? (
                         <div className="flex flex-col items-center justify-center py-12 space-y-4">
                             <Loader2 className="animate-spin text-primary" size={32} />

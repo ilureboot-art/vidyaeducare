@@ -243,10 +243,36 @@ it.skipIf(!enabled)(
       clock.mockReturnValue(start-50000); // Return to the authentication clock after simulating the academic year.
       await annualAction('publish',report.digest);
       await annualAction('allocate',report.digest,409);
+      const own=await import('@/app/api/student/championship/route');
+      expect((await call(own.GET,parent,undefined,200,'s&scope=2024-4')).result.champion).toBe(true);
+      await call(own.GET,foreign,undefined,404,'s&scope=2024-4');
       await annualAction('approveReward',report.digest);
       await annualAction('allocate',report.digest);
       await annualAction('allocate',report.digest,409);
       expect((await db.collection('annualChampionships/2024-4/claims').get()).size).toBe(1);
+      const mapping=await import('@/app/api/admin/schedules/reconcile/route');
+      const ids=Array.from({length:20},(_,i)=>'yearSet'+i);
+      const year=new Date(start).getUTCFullYear()+1;
+      const baseSet={standard:'5th',board:'SSC',subject:'Math',medium:'English',approval:'APPROVED',
+        accessCategory:'FREE',chapters:[{part:'I',number:'1',mr:'एक',en:'One',concepts:['a']}]};
+      await Promise.all(ids.map((id,i)=>write('testSets/'+id,{...baseSet,name:id,academicRevision:'r1',setNumber:String(i+1),
+        questions:Array.from({length:25},(_,j)=>pair(id+'-'+j))})));
+      await write('scheduledTests/preservedId',{...baseSet,testSetId:ids[0],duration:30,dateTime:year+'-06-02T05:30:00Z'});
+      const plan={year,ids,subjectId:'math',medium:'English',start:'11:00',close:'14:00'};
+      await call(mapping.POST,parent,plan,403);
+      const preview=await call(mapping.POST,admin,plan);
+      expect(preview.dryRun).toBe(true);
+      expect(preview.changes).toHaveLength(20);
+      expect(preview.changes[0].id).toBe('preservedId');
+      expect((await db.doc('scheduledTests/preservedId').get()).get('duration')).toBe(30);
+      const apply={...plan,confirm:preview.digest};
+      await call(mapping.POST,admin,apply,409);
+      vi.stubEnv('ENABLE_V122_MIGRATION','1');
+      await call(mapping.POST,admin,{...apply,close:'15:00'},409);
+      await call(mapping.POST,admin,apply);
+      expect((await db.doc('scheduledTests/preservedId').get()).get('duration')).toBe(20);
+      await call(mapping.POST,admin,apply,409);
+      expect((await db.collection('scheduledTests').where('standard','==','5th').get()).size).toBe(20);
     } finally {
       vi.unstubAllEnvs();
       clock.mockRestore();

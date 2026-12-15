@@ -18,5 +18,7 @@ export type TestSet = {
   approval?: string;
   accessCategory?: 'FREE' | 'PAID';
   setNumber?: string;
+  medium?: string;
+  academicRevision?: string;
   questions: Question[];
 };

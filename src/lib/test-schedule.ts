@@ -16,6 +16,8 @@ export type ScheduledTest = {
   accessCategory?: 'FREE' | 'PAID';
   setNumber?: string;
     closesAt?: string;
+    medium?: string;
+    v122?: boolean;
     duration: number; // Duration in minutes
     
     // NEW: Optional audit metadata fields (backward compatible)

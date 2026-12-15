@@ -188,6 +188,25 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
       toast({variant:'destructive',title:e instanceof Error?e.message:'Unable to review competition'});
     }finally{setBusy(false);}
   }
+  const [subjectId,setSubjectId]=useState('');
+  const [medium,setMedium]=useState('');
+  const [close,setClose]=useState('');
+  const [mapping,setMapping]=useState<{digest:string;changes:unknown;dryRun:boolean}>();
+  async function reconcile(confirm?:string){
+    if(!user||busy) return;
+    setBusy(true);
+    try{
+      const response=await fetch('/api/admin/schedules/reconcile',{method:'POST',
+        headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
+        body:JSON.stringify({ids:selected,year,medium,subjectId,start:startTime,close,confirm})});
+      const data=await response.json();
+      if(!response.ok) throw Error(data.error);
+      setMapping(data);
+      if(!data.dryRun) await onComplete();
+    }catch(e){setMapping(undefined);toast({variant:'destructive',title:e instanceof Error?e.message:'Invalid mapping'});}
+    finally{setBusy(false);}
+  }
+  useEffect(()=>setMapping(undefined),[selected,year,medium,subjectId,startTime,close]);
   function downloadYear(){
     try{
       const ordered=selected.map(id=>sets.find(s=>s.id===id)).filter((s):s is TestSet=>!!s);
@@ -249,6 +268,17 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
           <Button disabled={busy} onClick={()=>reviewMixed(preview.digest)}>Freeze reviewed revision</Button>}</>}
     </details>
     {mode==='schedule' && <div className="space-y-2">
+      <details>
+        <summary>Reconcile 20 selected sets with the academic year</summary>
+        <label>Official subject ID<Input value={subjectId} onChange={e=>setSubjectId(e.target.value)}/></label>
+        <label>Medium<select value={medium} onChange={e=>setMedium(e.target.value)}>
+          <option value="">Select</option><option>Marathi</option><option>English</option><option>Semi-English</option>
+        </select></label>
+        <label>Closing time (IST)<Input type="time" value={close} onChange={e=>setClose(e.target.value)}/></label>
+        <Button disabled={busy||!close||!medium||!subjectId||selected.length!==20} onClick={()=>reconcile()}>Review annual mapping</Button>
+        {mapping&&<><pre className="max-h-64 overflow-auto">{JSON.stringify(mapping.changes,null,2)}</pre>
+          {mapping.dryRun?<Button disabled={busy} onClick={()=>{if(window.confirm('Apply the reviewed future sessions?')) void reconcile(mapping.digest);}}>Apply reviewed dates</Button>:<p>Mapping committed</p>}</>}
+      </details>
       <p className="text-sm">Select 20 approved sets for one subject in delivery order. Review the Sunday dates, IST start and subject windows before importing.</p>
       <Button variant="outline" disabled={busy} onClick={downloadYear}>Download annual mock CSV ({selected.length}/20)</Button>
     </div>}

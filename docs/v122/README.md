@@ -21,3 +21,15 @@ No approved formula, championship publication or annual reward configuration was
 ## Acceptance and deployment
 
 TypeScript check passed. Vitest 234 passed and 15 skipped using threads and an in-memory correction to the mixed-bank fixture included here. Coverage includes calendar, late entry, expiry, mock preservation, mixed sources, chapter labels, annual preview, role mapping, wallet reconciliation and IBA rules. Next compiled before the workspace became read-only. Full build and emulator acceptance remain open. The prior release workflow is branch-specific. No production acceptance, live inventory, dry run, student verification, migrations or deployment. No new live QuizClash admission or scheduled expiry worker. No verified rollback point. Release approval outstanding.
+
+## Pre-deployment read-only command
+
+Use a project-scoped read-only Application Default Credential, an authorized study-material bucket and an academic-only prefix. Keep output outside the repository in restricted storage. Set FIREBASE_STORAGE_BUCKET and ACADEMIC_STORAGE_PREFIX in the environment before running. Use the year that starts in June.
+
+```sh
+npm ci
+npx --no-install tsc src/lib/academic-v122.ts --target es2020 --module commonjs --skipLibCheck --rootDir src/lib --outDir .academic-report
+node scripts/academic-inventory.cjs 2026
+```
+
+The command checks the App Hosting traffic split and build, discovers academic collection names, builds a Firestore manifest and lists Storage metadata. It reads no object contents. Inspect failures separately. No output constitutes migration approval. The local attempt stopped at ADC token retrieval, before production data was returned.

@@ -1,6 +1,9 @@
 name: Academic production inventory checks
 on:
   workflow_dispatch:
+  push:
+    branches: [academic/v12-2]
+    paths: [.github/workflows/academic-inventory.yml]
 permissions:
   contents: read
   id-token: write
@@ -10,6 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Verify non-secret OIDC claims
+        run: |
+          python3 - <<'PY'
+          import os,json,base64,urllib.request
+          req=urllib.request.Request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'],headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with urllib.request.urlopen(req) as r: token=json.load(r)['value']
+          p=token.split('.')[1]; claims=json.loads(base64.urlsafe_b64decode(p+'='*(-len(p)%4)))
+          for k in ('repository','repository_owner','repository_id','repository_owner_id','ref','workflow_ref','event_name','environment'): print(k,claims.get(k))
+          PY
       - uses: google-github-actions/auth@v2
         id: auth
         with:

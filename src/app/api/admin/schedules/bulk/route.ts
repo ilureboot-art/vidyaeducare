@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
         const existing = draft.schedule ? schedules.docs.find(doc => doc.id === draft.schedule!.id) : null;
         const id = existing?.id || adminDb.collection('scheduledTests').doc().id;
         const set = draft.testSet;
-        items.push({ id, before: existing?.data() || null, version: existing ? `${existing.updateTime.seconds}.${existing.updateTime.nanoseconds}` : null, after: { id, testSetId: set.id, testSetName: set.name, board: set.board, standard: set.standard, subject: set.subject, dateTime: draft.dateTime, duration: draft.duration, ...(!existing ? { createdAt: new Date().toISOString() } : {}) } });
+        items.push({ id, before: existing?.data() || null, version: existing ? `${existing.updateTime.seconds}.${existing.updateTime.nanoseconds}` : null, after: { id, testSetId: set.id, testSetName: set.name, ...(!existing && set.chapters ? { chapters: set.chapters } : {}), board: set.board, standard: set.standard, subject: set.subject, dateTime: draft.dateTime, duration: draft.duration, ...(!existing ? { createdAt: new Date().toISOString() } : {}) } });
       }
     }
     if (errors.length) return NextResponse.json({ errors, affected: items.length, blocked: errors.length }, { status: 400 });

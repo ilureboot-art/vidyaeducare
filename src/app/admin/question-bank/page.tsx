@@ -1,5 +1,6 @@
 "use client";
 
+import { chapterTitle } from '@/lib/academic-v122';
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Table,
@@ -667,7 +668,7 @@ const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
               {filteredTestSets.length > 0 ? filteredTestSets.map((ts) => (
                 <TableRow key={ts.id} className="even:bg-muted/40 transition-colors group">
                   <TableCell><Checkbox aria-label={`Select ${ts.id}`} checked={selectedSets.includes(ts.id)} onCheckedChange={checked => setSelectedSets(previous => checked ? [...previous, ts.id] : previous.filter(id => id !== ts.id))} /></TableCell>
-                  <TableCell className="font-medium">{ts.name}<span className="block text-xs text-muted-foreground font-mono">ID: {ts.id}</span></TableCell>
+                  <TableCell className="font-medium">{chapterTitle({testSetName:ts.name, chapters:ts.chapters})}<span className="block text-xs text-muted-foreground font-mono">ID: {ts.id}</span></TableCell>
                   <TableCell>{ts.subject}</TableCell>
                   <TableCell>{ts.standard}</TableCell>
                   <TableCell>{ts.board}</TableCell>

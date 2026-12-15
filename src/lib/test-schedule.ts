@@ -11,6 +11,10 @@ export type ScheduledTest = {
     board: "CBSE" | "ICSE" | "SSC";
     standard: string;
     subject: string;
+  chapters?: import('./academic-v122').Chapter[];
+  approval?: string;
+  accessCategory?: 'FREE' | 'PAID';
+  setNumber?: string;
     duration: number; // Duration in minutes
     
     // NEW: Optional audit metadata fields (backward compatible)

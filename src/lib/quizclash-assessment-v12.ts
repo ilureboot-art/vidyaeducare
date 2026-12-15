@@ -33,18 +33,20 @@ export function startQuiz(
   now: number,
   start: number,
   end: number,
+  durationMs = end - start === 900000 ? 900000 : 1200000,
 ): QuizState {
   validateQuizQuestions(q);
   if (
     ![now, start, end].every(Number.isSafeInteger) ||
-    end - start !== 900000 ||
+    !Number.isSafeInteger(durationMs) || durationMs <= 0 ||
+    now + durationMs > end ||
     now < start ||
     now >= end
   )
     throw Error("Event not live");
   return {
     startedAt: now,
-    deadline: end,
+    deadline: now + durationMs,
     revision: 0,
     answers: {},
     status: "ACTIVE",

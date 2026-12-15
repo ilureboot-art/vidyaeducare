@@ -14,5 +14,9 @@ export type TestSet = {
   board: "CBSE" | "ICSE" | "SSC";
   standard: string;
   subject: string;
+  chapters?: import('./academic-v122').Chapter[];
+  approval?: string;
+  accessCategory?: 'FREE' | 'PAID';
+  setNumber?: string;
   questions: Question[];
 };

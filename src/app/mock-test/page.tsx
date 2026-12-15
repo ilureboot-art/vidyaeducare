@@ -1,6 +1,7 @@
 
 "use client";
 
+import { chapterTitle } from '@/lib/academic-v122';
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -219,7 +220,7 @@ function MockTestContent() {
                 studentId: studentProfile.id,
                 studentName: studentProfile.name,
                 testId: scheduledTest.id,
-                testName: scheduledTest.testSetName,
+                testName: chapterTitle(scheduledTest, studentProfile?.academic.language),
                 score: finalAccuracy,
                 rawScore: correctAnswers,
                 totalQuestions: activeQuestions.length,
@@ -252,7 +253,7 @@ function MockTestContent() {
             
             const newTestsTaken = (currentStats.testsTaken || 0) + 1;
             const newAvgScore = Math.round(((currentStats.avgScore || 0) * (currentStats.testsTaken || 0) + finalAccuracy) / newTestsTaken);
-            const newPerformance = [...(currentStats.performance || []), { name: scheduledTest.testSetName, score: Math.round(finalAccuracy) }].slice(-10);
+            const newPerformance = [...(currentStats.performance || []), { name: chapterTitle(scheduledTest, studentProfile?.academic.language), score: Math.round(finalAccuracy) }].slice(-10);
             
             await updateDoc(studentRef, {
                 "stats.testsTaken": newTestsTaken,
@@ -328,7 +329,7 @@ function MockTestContent() {
                 standard: scheduledTest.standard,
                 board: scheduledTest.board,
                 performanceContext: score < 100 ? `The student struggled with these specific concepts: ${incorrectTopics}` : "The student performed well, generate advanced summary notes.",
-                topics: [scheduledTest.testSetName]
+                topics: [chapterTitle(scheduledTest, studentProfile?.academic.language)]
             });
             if (notes && 'error' in notes) {
                 toast({ variant: 'destructive', title: "Notes Generation Failed", description: notes.error as string });
@@ -360,7 +361,7 @@ function MockTestContent() {
             <Card className="w-full max-w-3xl">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
-                        <FileQuestion className="text-primary"/> Test Review: {scheduledTest.testSetName}
+                        <FileQuestion className="text-primary"/> Test Review: {chapterTitle(scheduledTest, studentProfile?.academic.language)}
                     </CardTitle>
                     <CardDescription>Reviewing answers for {studentProfile?.name}. Correct answers are marked in green.</CardDescription>
                 </CardHeader>
@@ -473,7 +474,7 @@ function MockTestContent() {
             <>
             <Card className="w-full max-w-2xl text-center">
                 <CardHeader>
-                    <CardTitle className="text-3xl text-primary">{rewardEligibility?.rankingEligible ? "Paid Live Arena Results" : "Practice Results"}: {scheduledTest.testSetName}</CardTitle>
+                    <CardTitle className="text-3xl text-primary">{rewardEligibility?.rankingEligible ? "Paid Live Arena Results" : "Practice Results"}: {chapterTitle(scheduledTest, studentProfile?.academic.language)}</CardTitle>
                     <CardDescription>For {studentProfile?.name}</CardDescription>
                     <div className="flex justify-center my-4">
                         <div className="relative">
@@ -601,7 +602,7 @@ function MockTestContent() {
             <CardHeader>
                 <div className="flex justify-between items-center">
                     <div>
-                        <CardTitle className="text-xl text-primary">{scheduledTest.testSetName}</CardTitle>
+                        <CardTitle className="text-xl text-primary">{chapterTitle(scheduledTest, studentProfile?.academic.language)}</CardTitle>
                         <CardDescription>For {studentProfile?.name}</CardDescription>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap justify-end">

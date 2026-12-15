@@ -39,9 +39,9 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     if (ids.length) setSelected(ids.filter(id => sets.some(set => set.id === id)));
   }, [sets]);
   const [startDate, setStartDate] = useState('');
-  const [startTime, setStartTime] = useState('10:00');
+  const [startTime, setStartTime] = useState('11:00');
   const [interval, setInterval] = useState('1440');
-  const [duration, setDuration] = useState('30');
+  const [duration, setDuration] = useState('20');
   const [drafts, setDrafts] = useState<ScheduleDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const options = useMemo(() => mode === 'schedule' ? sets.map(set => ({ id: set.id, label: `${set.name} (${set.id})` })) : schedules.filter(schedule => new Date(schedule.dateTime) > new Date()).map(schedule => ({ id: schedule.id, label: `${schedule.testSetName} (${schedule.id})` })), [mode, sets, schedules]);
@@ -59,7 +59,7 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     const rows = mode === 'schedule'
       ? (selected.length ? sets.filter(set => selected.includes(set.id)) : sets).map(set => ({
         test_set_id: set.id, test_set_name: set.name, standard: set.standard,
-        subject_name: set.subject, date: '', time: '', duration_minutes: '30',
+        subject_name: set.subject, date: '', time: '', duration_minutes: '20',
       }))
       : schedules.filter(schedule => selected.includes(schedule.id)).map(schedule => {
         const current = istParts(new Date(schedule.dateTime));
@@ -146,7 +146,34 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     } finally { setBusy(false); }
   };
 
+  const [year,setYear] = useState(()=>{
+    const [y,m]=istParts(new Date()).date.split('-').map(Number);
+    return y - Number(m<6);
+  });
+  async function downloadInventory(){
+    if(!user) return;
+    setBusy(true);
+    try {
+      const response=await fetch('/api/admin/schedules/inventory?year='+year,{
+        headers:{Authorization:'Bearer '+await user.getIdToken()}
+      });
+      if(!response.ok) throw Error('Inventory unavailable');
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(await response.blob());
+      link.download='academic-dry-run-'+year+'.json';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    } catch {toast({variant:'destructive', title:'Inventory unavailable. Check academic permissions and connection.'});}
+    finally {setBusy(false);}
+  }
+
   return <div className="space-y-4">
+    <div className="flex flex-wrap items-center gap-2">
+      <label>Academic year starting June
+        <Input type="number" min={2000} max={2099} value={year} onChange={e=>setYear(Number(e.target.value))}/>
+      </label>
+      <Button variant="outline" disabled={busy||!user} onClick={downloadInventory}>Download inventory and Sunday dry run</Button>
+    </div>
     <div className="flex flex-wrap gap-2"><Button variant={mode === 'schedule' ? 'default' : 'outline'} onClick={() => switchMode('schedule')}>New schedules</Button><Button variant={mode === 'reschedule' ? 'default' : 'outline'} onClick={() => switchMode('reschedule')}>Reschedule existing</Button></div>
     <p className="text-sm text-muted-foreground">CSV includes Test Set ID, Test Set Name, Std, Subject Name, Date, Time and Duration. Times use Asia/Kolkata (IST), YYYY-MM-DD and 24-hour HH:mm. Select sessions for the reschedule template.</p>
     <div className="max-h-40 overflow-y-auto rounded-md border p-2 space-y-1">

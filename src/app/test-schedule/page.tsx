@@ -1,5 +1,6 @@
 "use client";
 
+import { chapterTitle } from '@/lib/academic-v122';
 import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -208,7 +209,7 @@ export default function TestSchedulePage() {
                                     <TableRow key={test.id} className={test.status === 'Live' ? 'bg-primary/[0.02]' : ''}>
                                         <TableCell>
                                             <div>
-                                                <p className="font-bold text-sm">{test.testSetName}</p>
+                                                <p className="font-bold text-sm">{chapterTitle(test)}</p>
                                                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">{test.board} • {test.standard} • {test.subject}</p>
                                             </div>
                                         </TableCell>

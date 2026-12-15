@@ -25,3 +25,8 @@ env:
     value: "0"
     availability:
       - RUNTIME
+
+  - variable: ENABLE_SECURE_MOCK_ADMISSION
+    value: "0"
+    availability:
+      - RUNTIME

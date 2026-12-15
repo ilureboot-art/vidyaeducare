@@ -4,6 +4,8 @@ import {OAuth2Client} from 'google-auth-library';
 import {adminDb} from '@/firebase/admin-init';
 import {attempts,session} from '@/lib/quiz-session-store';
 
+import {mockSession} from '@/lib/mock-session-store';
+
 export async function POST(req:NextRequest){
   try{
     const service=process.env.V122_SCHEDULER_EMAIL;
@@ -24,6 +26,13 @@ export async function POST(req:NextRequest){
         catch{failed.push(row.id);}
       }));
     }
+    const mockDue=await adminDb.collection('mockAttemptsV122').where('expiresAt','>',0).where('expiresAt','<=',Date.now()).limit(200).get();
+    for(let i=0;i<mockDue.size;i+=10){
+      await Promise.all(mockDue.docs.slice(i,i+10).map(async row=>{
+        try{await mockSession(null,{studentId:row.get('studentId'),testId:row.get('testId'),action:'status'});}
+        catch{failed.push(row.id);}
+      }));
+    }
     const ended=await adminDb.collection('scheduledTests').where('availabilityEndsAt','<=',new Date()).get();
     let completed=0;
     for(const doc of ended.docs){
@@ -37,7 +46,7 @@ export async function POST(req:NextRequest){
       });
       if(changed) completed++;
     }
-    return NextResponse.json({examined:due.size,failed,completed},{status:failed.length?503:200,headers:{'Cache-Control':'no-store'}});
+    return NextResponse.json({examined:due.size,mockExamined:mockDue.size,failed,completed},{status:failed.length?503:200,headers:{'Cache-Control':'no-store'}});
   }catch(e){
     return NextResponse.json({error:'Expiry unavailable'},{status:e instanceof RequestAuthError?e.status:503});
   }

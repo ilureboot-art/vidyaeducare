@@ -45,6 +45,12 @@ it('freezes completed sources and blocks insufficient independent coverage',()=>
   const history=['a','b','c'].map(id=>({id,testSetId:id,standard:'5',subjectId:id,subject:id,chapters:[chapter],originalDate:'2026-06-07',completedAt:now-1,status:id==='c'?'CANCELLED':'COMPLETED',published:true,approval:'APPROVED',revision:'1',questionIds:['old']}));
   const bank=Array.from({length:25},(_,i)=>({id:String(i),sourceId:i<13?'a':'b',part:'I',chapter:'2',concept:'count',verified:true,equivalent:true,independent:true,text:{en:'e'+i,mr:'m'+i},options:{en:['a','b','c','d'],mr:['1','2','3','4']},correctAnswer:{en:'a',mr:'1'}}));
   expect(JSON.parse(freezeMixed(scope,history,bank,now)).references).toHaveLength(2);
+  const quota={subjectId:'a',part:'I',number:'2',count:13};
+  const approved=JSON.parse(freezeMixed({...scope,chapters:[quota]},history,bank,now));
+  expect(approved.mapping).toHaveLength(25);
+  expect(approved.mapping[0].sourceId).toBe('a');
+  expect(()=>freezeMixed({...scope,chapters:[{...quota,count:12}]},history,bank,now)).toThrow('Chapter quotas');
+  expect(()=>freezeMixed(scope,history,bank,now,[{...bank[0],id:'regular'}])).toThrow('found 12');
   bank[0].id='old';
   expect(()=>freezeMixed(scope,history,bank,now)).toThrow('a needs 13 verified questions, found 12');
   bank[0].id='0';

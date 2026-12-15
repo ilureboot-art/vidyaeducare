@@ -151,6 +151,23 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     const [y,m]=istParts(new Date()).date.split('-').map(Number);
     return y - Number(m<6);
   });
+  const [competition,setCompetition]=useState('');
+  const [preview,setPreview]=useState<{digest:string;review:unknown;frozen:boolean}|null>(null);
+  async function reviewMixed(confirm?:string){
+    if(!user||busy) return;
+    setBusy(true);
+    try{
+      const res=await fetch('/api/admin/schedules/mixed',{method:'POST',
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},
+        body:JSON.stringify({id:competition,confirm})});
+      const data=await res.json();
+      if(!res.ok) throw Error(data.error);
+      setPreview(data);
+    }catch(e){
+      setPreview(null);
+      toast({variant:'destructive',title:e instanceof Error?e.message:'Unable to review competition'});
+    }finally{setBusy(false);}
+  }
   function downloadYear(){
     try{
       const ordered=selected.map(id=>sets.find(s=>s.id===id)).filter((s):s is TestSet=>!!s);
@@ -184,6 +201,15 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
       </label>
       <Button variant="outline" disabled={busy||!user} onClick={downloadInventory}>Download inventory and Sunday dry run</Button>
     </div>
+    <details className="rounded border p-3">
+      <summary>Mixed QuizClash curriculum</summary>
+      <label>Approved draft competition ID<Input disabled={busy} value={competition}
+        onChange={e=>{setCompetition(e.target.value);setPreview(null);}}/></label>
+      <Button disabled={!competition||busy} onClick={()=>reviewMixed()}>Check sources and quotas</Button>
+      {preview&&<><pre className="max-h-72 overflow-auto text-xs">{JSON.stringify(preview.review,null,2)}</pre>
+        {preview.frozen?<p>Curriculum frozen. Publication remains on hold.</p>:
+          <Button disabled={busy} onClick={()=>reviewMixed(preview.digest)}>Freeze reviewed revision</Button>}</>}
+    </details>
     {mode==='schedule' && <div className="space-y-2">
       <p className="text-sm">Select 20 approved sets for one subject in delivery order. Review the Sunday dates, IST start and subject windows before importing.</p>
       <Button variant="outline" disabled={busy} onClick={downloadYear}>Download annual mock CSV ({selected.length}/20)</Button>

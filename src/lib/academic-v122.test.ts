@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {calendar,chapterTitle,inventory} from './academic-v122';
+import {annualMockRows,calendar,chapterTitle,inventory} from './academic-v122';
 import {freezeMixed} from './mixed-v122';
 import {annualPreview} from './annual-v122';
 import {startQuiz,finalizeQuiz,saveQuizAnswer} from './quizclash-assessment-v12';
@@ -63,4 +63,30 @@ it('requires academic permission',()=>{
   expect(role).toBe('academic');
   expect(adminPermissions('Academic Admin','Active',false)).toContain(role);
   expect(adminPermissions('Academic Admin','Disabled',false)).not.toContain(role);
+});
+
+it('reserves existing Sunday sessions and excludes archived profiles from impact counts',()=>{
+  const base={kind:'mock' as const,board:'SSC',subject:'Math',standard:'5',duration:20};
+  const events=[{...base,id:'new',dateTime:'2026-06-02T05:30:00Z'},
+    {...base,id:'keep',dateTime:'2026-06-07T05:30:00Z'},
+    {...base,id:'quiz',kind:'quiz' as const,dateTime:'2026-06-14T05:30:00Z'}];
+  const rows=inventory(2026,[],events,new Set(['quiz/quiz']),Date.parse('2026-06-01'),
+    [{...base,subjects:['Math']},{...base,archived:true}]).manifest;
+  expect(rows[0]).toMatchObject({potentialStudentCount:1,proposal:{date:'2026-06-21'}});
+  expect(rows[1].proposal?.date).toBe('2026-06-07');
+  expect(rows[2].status).toBe('PRESERVE');
+});
+it('maps exactly 500 unique approved pairs in order and rejects duplicate stems and keys',()=>{
+  const sets=Array.from({length:20},(_,i)=>({id:'s'+i,name:'set '+i,subject:'Math',board:'SSC' as const,
+    standard:'5',approval:'APPROVED',setNumber:String(i+1),accessCategory:'FREE' as const,chapters:[chapter],
+    questions:Array.from({length:25},(_,j)=>({id:i+'-'+j,text:{en:'e'+i+'-'+j,mr:'m'+i+'-'+j},
+      options:{en:['a','b','c','d'],mr:['1','2','3','4']},correctAnswer:{en:'a',mr:'1'}}))}));
+  const rows=annualMockRows(2026,sets);
+  expect(rows[19]).toMatchObject({test_set_id:'s19',date:'2027-03-21',time:'11:00',duration_minutes:'20'});
+  expect(()=>annualMockRows(2026,sets.slice(1))).toThrow();
+  sets[0].questions[0].correctAnswer.mr='2';
+  expect(()=>annualMockRows(2026,sets)).toThrow();
+  sets[0].questions[0].correctAnswer.mr='1';
+  sets[0].questions[0].text.en=sets[1].questions[2].text.en;
+  expect(()=>annualMockRows(2026,sets)).toThrow();
 });

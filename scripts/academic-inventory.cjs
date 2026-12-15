@@ -41,6 +41,8 @@ async function academic(){
     const quizzes=await tx.get(db.collection('quizClashTournaments'));
     const results=await tx.get(db.collection('testResults').select('testId'));
     const ranks=await tx.get(db.collection('leaderboard').select('testId'));
+    const students=await tx.get(db.collection('students').select('academic.standard','academic.board','academic.subjects','archived'));
+    const quizResults=await tx.get(db.collection('quizClashResults').select('eventId','competitionId','tournamentId'));
     const rows=(snapshot,kind)=>snapshot.docs.map(doc=>{
       const {standard,board,subject,testSetId,status,activeAttempts,dateTime,startsAt,duration,closesAt}=doc.data();
       return {id:doc.id,kind,standard,board,subject,testSetId,status,activeAttempts,
@@ -49,7 +51,12 @@ async function academic(){
     const banks=sets.docs.map(doc=>({...doc.data(),id:doc.id}));
     const events=[...rows(mocks,'mock'),...rows(quizzes,'quiz')];
     const protectedIds=new Set([...results.docs,...ranks.docs].map(d=>'mock/'+d.get('testId')));
-    return {collections,...inventory(Number(process.argv[2]),banks,events,protectedIds,Date.now())};
+    for(const result of quizResults.docs) for(const field of ['eventId','competitionId','tournamentId']){
+      const id=result.get(field);
+      if(id) protectedIds.add('quiz/'+id);
+    }
+    const cohort=students.docs.map(d=>({...d.get('academic'),archived:d.get('archived')}));
+    return {collections,...inventory(Number(process.argv[2]),banks,events,protectedIds,Date.now(),cohort)};
   },{readOnly:true});
 }
 async function main(){

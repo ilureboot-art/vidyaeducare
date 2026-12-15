@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { annualMockRows } from '@/lib/academic-v122';
 import Papa from 'papaparse';
 import { collection, doc, runTransaction, serverTimestamp, Timestamp, writeBatch, type Firestore } from 'firebase/firestore';
 import { useAuth } from '@/firebase';
@@ -150,6 +151,15 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     const [y,m]=istParts(new Date()).date.split('-').map(Number);
     return y - Number(m<6);
   });
+  function downloadYear(){
+    try{
+      const ordered=selected.map(id=>sets.find(s=>s.id===id)).filter((s):s is TestSet=>!!s);
+      const rows=annualMockRows(year,ordered,startTime);
+      downloadCsv('annual-mock-review-'+year+'.csv',rows,SCHEDULE_HEADERS);
+    }catch(error){
+      toast({variant:'destructive',title:error instanceof Error?error.message:'Invalid annual allocation'});
+    }
+  }
   async function downloadInventory(){
     if(!user) return;
     setBusy(true);
@@ -174,6 +184,10 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
       </label>
       <Button variant="outline" disabled={busy||!user} onClick={downloadInventory}>Download inventory and Sunday dry run</Button>
     </div>
+    {mode==='schedule' && <div className="space-y-2">
+      <p className="text-sm">Select 20 approved sets for one subject in delivery order. Review the Sunday dates, IST start and subject windows before importing.</p>
+      <Button variant="outline" disabled={busy} onClick={downloadYear}>Download annual mock CSV ({selected.length}/20)</Button>
+    </div>}
     <div className="flex flex-wrap gap-2"><Button variant={mode === 'schedule' ? 'default' : 'outline'} onClick={() => switchMode('schedule')}>New schedules</Button><Button variant={mode === 'reschedule' ? 'default' : 'outline'} onClick={() => switchMode('reschedule')}>Reschedule existing</Button></div>
     <p className="text-sm text-muted-foreground">CSV includes Test Set ID, Test Set Name, Std, Subject Name, Date, Time and Duration. Times use Asia/Kolkata (IST), YYYY-MM-DD and 24-hour HH:mm. Select sessions for the reschedule template.</p>
     <div className="max-h-40 overflow-y-auto rounded-md border p-2 space-y-1">

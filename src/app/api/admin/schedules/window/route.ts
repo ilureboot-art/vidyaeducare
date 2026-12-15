@@ -32,7 +32,7 @@ export async function POST(req:NextRequest){
         Date.parse(d.get('dateTime'))===Date.parse(changes.dateTime)&&d.get('status')!=='CANCELLED'))
         throw new RequestAuthError('Subject already scheduled at this time.',409);
       const before={dateTime:current.dateTime,closesAt:current.closesAt??null,duration:current.duration};
-      tx.update(ref,{...changes,closesAt:body.legacyWindow===true?FieldValue.delete():changes.closesAt,startsAt:Timestamp.fromDate(new Date(changes.dateTime)),updatedAt:FieldValue.serverTimestamp(),lastModifiedBy:actor.uid});
+      tx.update(ref,{...changes,availabilityEndsAt:body.legacyWindow===true?FieldValue.delete():Timestamp.fromDate(new Date(changes.closesAt)),closesAt:body.legacyWindow===true?FieldValue.delete():changes.closesAt,startsAt:Timestamp.fromDate(new Date(changes.dateTime)),updatedAt:FieldValue.serverTimestamp(),lastModifiedBy:actor.uid});
       tx.create(audit,{actorUid:actor.uid,entityId:ref.id,action:'mock_window',before,after:{...changes,closesAt:body.legacyWindow===true?null:changes.closesAt},createdAt:FieldValue.serverTimestamp()});
     });
     return NextResponse.json({updated:true});

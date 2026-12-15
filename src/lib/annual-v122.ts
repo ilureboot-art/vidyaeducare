@@ -1,6 +1,6 @@
-type Result={year:number;standard:number;studentId:string;eventId:string;kind:'mock'|'quiz';
+export type Result={year:number;standard:number;studentId:string;eventId:string;kind:'mock'|'quiz';
   subject:string;score:number;finalized:boolean;eligible:boolean};
-type Rules={year:number;standard:number;revision:string;approved:boolean;minParticipation:number;
+export type Rules={year:number;standard:number;revision:string;approved:boolean;minParticipation:number;
   qualifyingPercent:number;mockWeight:number;quizWeight:number;top:number;champion?:'all_first'|'single_first';tie:'shared'|'participation'};
 
 // Calculation only. No publication or financial effects.
@@ -36,4 +36,12 @@ export function annualPreview(r:Rules,results:Result[]){
   const leaders=toppers.filter(x=>x.rank===1);
   const requiresDecision=r.champion==='single_first'&&leaders.length>1;
   return {revision:r.revision,standings,toppers,requiresDecision,champions:requiresDecision?[]:leaders,published:false,rewardsEnabled:false};
+}
+
+export function annualCredit(before:number,amountPaise:number){
+  const cents=Math.round(before*100);
+  if(!Number.isFinite(before)||before<0||Math.abs(before*100-cents)>0.00001||
+    !Number.isSafeInteger(amountPaise)||amountPaise<=0||!Number.isSafeInteger(cents+amountPaise))
+    throw Error('Invalid wallet balance or reward amount');
+  return (cents+amountPaise)/100;
 }

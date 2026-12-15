@@ -50,7 +50,10 @@ service cloud.firestore {
         (scheduledTest.startsAt is timestamp &&
           scheduledTest.duration is int &&
           scheduledTest.startsAt <= request.time &&
-          request.time < scheduledTest.startsAt + duration.value(scheduledTest.duration * 60, 's'));
+          (('availabilityEndsAt' in scheduledTest && scheduledTest.availabilityEndsAt is timestamp &&
+            request.time < scheduledTest.availabilityEndsAt) ||
+           (!('availabilityEndsAt' in scheduledTest) &&
+            request.time < scheduledTest.startsAt + duration.value(scheduledTest.duration * 60, 's'))));
     }
 
     // --- GLOBAL CONFIGURATIONS ---
@@ -162,8 +165,11 @@ service cloud.firestore {
 
     match /scheduledTests/{id} {
       allow read, list: if true;
-      allow create: if academicAdmin();
-      allow update: if academicAdmin();
+      allow create: if academicAdmin() && !request.resource.data.keys().hasAny(['closesAt','availabilityEndsAt']);
+      allow update: if academicAdmin() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['closesAt','availabilityEndsAt']) &&
+        (!('availabilityEndsAt' in resource.data) ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['startsAt','dateTime','duration','testSetId']));
       allow delete: if false;
     }
 

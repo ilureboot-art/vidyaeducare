@@ -96,7 +96,7 @@ export function EditScheduledTestDialog({
     try {
       const [day,time]=closing.split('T');
       const close=closing?parseIstDateTime(day,time):new Date(updatedDateTime.getTime()+durationNum*60000).toISOString();
-      if(!close||Date.parse(close)<updatedDateTime.getTime()+durationNum*60000) throw Error('Allow a complete attempt before closing.');
+      if(!close||(closing&&Date.parse(close)<=updatedDateTime.getTime()+durationNum*60000)) throw Error('Set a window longer than the attempt, or leave the field blank for a fixed session.');
       const changes = {
         closesAt:close,legacyWindow:!closing,
         dateTime: updatedDateTime.toISOString(),

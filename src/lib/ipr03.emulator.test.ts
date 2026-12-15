@@ -190,7 +190,7 @@ it.skipIf(!enabled)(
       const subjects=['math','science'];
       const standard='4th';
       for(const subject of subjects){
-        await write('testSets/'+subject,{questions:Array.from({length:25},(_,i)=>pair(subject+i))});
+        await write('testSets/'+subject,{academicRevision:'mock1',approval:'APPROVED',questions:Array.from({length:25},(_,i)=>pair(subject+i))});
         await write('scheduledTests/'+subject,{standard,subject,subjectId:subject,testSetId:subject,
           dateTime:'2026-06-07T05:30:00Z',completedAt:base-86400000,status:'COMPLETED',approval:'APPROVED',
           published:true,revision:'mock1',chapters:[{part:'I',number:'1',mr:'एक',en:'One',concepts:['a']}]});
@@ -225,6 +225,28 @@ it.skipIf(!enabled)(
       expect((await call(sweep.POST,admin,{})).examined).toBe(1);
       expect((await call(sweep.POST,admin,{})).examined).toBe(0);
       expect((await call(attempt.POST,parent,{...command,action:'status'})).result.score).toBe(1);
+      const annual=await import('@/app/api/admin/schedules/championship/route');
+      const review=await import('@/app/api/admin/schedules/championship/review/route');
+      // Isolate the student and competition from legacy fixture records.
+      const settings={year:2026,standard:4,top:1,minParticipation:1,qualifyingPercent:0,mockWeight:0,quizWeight:100,
+        method:'weighted_mean',tie:'shared',champion:'all_first',eligibility:'All finalized quiz attempts',rewardType:'certificate',amountPaise:0};
+      const propose=await annual.POST(new NextRequest('http://localhost/api/admin/schedules/championship',{
+        method:'POST',headers:{Authorization:'Bearer '+admin.idToken},body:JSON.stringify(settings)}));
+      expect(propose.status).toBe(200);
+      const {revision}=await propose.json();
+      const annualAction=(action:string,digest?:string,status=200)=>call(review.POST,admin,{year:2026,standard:4,revision,action,digest},status);
+      await annualAction('approveRules');
+      const report=await annualAction('calculate');
+      expect(report.report.champions[0].studentId).toBe('s');
+      await annualAction('approveResults',report.digest);
+      await annualAction('publish',report.digest,409);
+      clock.mockReturnValue(Date.parse('2027-04-01T00:00:00+05:30'));
+      await annualAction('publish',report.digest);
+      await annualAction('allocate',report.digest,409);
+      await annualAction('approveReward',report.digest);
+      await annualAction('allocate',report.digest);
+      await annualAction('allocate',report.digest,409);
+      expect((await db.collection('annualChampionships/2026-4/claims').get()).size).toBe(1);
     } finally {
       vi.unstubAllEnvs();
       clock.mockRestore();

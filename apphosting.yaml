@@ -12,3 +12,16 @@ runConfig:
 env:
   - variable: GEMINI_API_KEY
     secret: GEMINI_API_KEY
+
+  - variable: ENABLE_V122_MIGRATION
+    value: "0"
+    availability:
+      - RUNTIME
+  - variable: ENABLE_V122_QUIZ_ADMISSION
+    value: "0"
+    availability:
+      - RUNTIME
+  - variable: ENABLE_V122_ANNUAL_CREDIT
+    value: "0"
+    availability:
+      - RUNTIME

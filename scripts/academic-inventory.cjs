@@ -29,6 +29,10 @@ async function rollout(token){
 async function materials(){
   const bucket=process.env.FIREBASE_STORAGE_BUCKET || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
   const prefix=process.env.ACADEMIC_STORAGE_PREFIX;
+  if(process.env.ACADEMIC_FIRESTORE_ONLY==='1') {
+    if(prefix) throw Error('Firestore-only mode must not specify an academic Storage prefix');
+    return {unavailable:true,skipped:true,reason:'Academic Storage discovery explicitly excluded; no verified academic prefix'};
+  }
   if(!bucket||!prefix) throw Error('Set FIREBASE_STORAGE_BUCKET and ACADEMIC_STORAGE_PREFIX for approved study materials');
   const [files]=await getStorage(app).bucket(bucket).getFiles({prefix});
   return files.map(f=>({name:f.name,generation:f.metadata.generation,size:f.metadata.size,hash:f.metadata.md5Hash}));

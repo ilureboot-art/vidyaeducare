@@ -8,24 +8,25 @@ import {createHash} from 'node:crypto';
 
 const invalid=()=>new RequestAuthError('Mock attempt unavailable',409);
 const safe=(v:unknown):v is string=>typeof v==='string'&&/^[-\w]{1,128}$/.test(v);
-export async function mockSession(owner:string,body:Record<string,unknown>){
+export async function mockSession(owner:string|null,body:Record<string,unknown>){
  const {studentId,testId,action}=body;
  if(!safe(studentId)||!safe(testId)||!['start','answer','finalize','status'].includes(String(action)))throw invalid();
  const key=createHash('sha256').update(JSON.stringify([studentId,testId])).digest('hex');
  const ref=adminDb.collection('mockAttemptsV122').doc(key);
  const resultRef=adminDb.collection('testResults').doc(studentId+'-'+testId);
  return adminDb.runTransaction(async tx=>{
-  const parent=(await tx.get(adminDb.collection('users').doc(owner))).data();
+  const parent=owner?(await tx.get(adminDb.collection('users').doc(owner))).data():undefined;
   const student=(await tx.get(adminDb.collection('students').doc(studentId))).data();
-  if(!activeParent(parent)||!student||student.parentId!==owner||student.archived)throw new RequestAuthError('Forbidden',403);
+  if(!student||(owner!==null&&(!activeParent(parent)||student.parentId!==owner||student.archived)))throw new RequestAuthError('Forbidden',403);
   const prior=(await tx.get(ref)).data();
-  if(prior&&prior.owner!==owner)throw new RequestAuthError('Forbidden',403);
+  if(owner!==null&&prior&&prior.owner!==owner)throw new RequestAuthError('Forbidden',403);
   const historical=(await tx.get(resultRef)).data();
   if(historical){if(historical.studentId!==studentId||historical.testId!==testId)throw invalid();
    return {status:'FINALIZED',result:{score:historical.score,rawScore:historical.rawScore,totalQuestions:historical.totalQuestions}};}
   const now=Date.now();
+  if(owner===null&&(!prior||action!=='status'||now<prior.deadline))throw invalid();
   if(!prior){
-   if(action!=='start'||process.env.ENABLE_SECURE_MOCK_ADMISSION!=='1')throw invalid();
+   if(!owner||action!=='start'||process.env.ENABLE_SECURE_MOCK_ADMISSION!=='1')throw invalid();
    const test=(await tx.get(adminDb.collection('scheduledTests').doc(testId))).data();
    if(!test||!safe(test.testSetId)||test.cancelled||test.standard!==student.academic?.standard||test.board!==student.academic?.board||(test.medium&&test.medium!==student.academic?.language))throw invalid();
    const access=getMockTestAccess(student.mockTestSubscribed,{dateTime:test.dateTime,accessCategory:test.accessCategory},student.mockTestEntitlement,new Date(now));
@@ -36,6 +37,7 @@ export async function mockSession(owner:string,body:Record<string,unknown>){
    const bank=(await tx.get(adminDb.collection('testSets').doc(test.testSetId))).data();
    const questions=bank?.questions as MockQuestion[]|undefined;
    const language=student.academic?.language==='Marathi'?'mr':'en';
+   if(test.v122&&(test.approval!=='APPROVED'||test.published!==true||duration!==20))throw invalid();
    if(!Array.isArray(questions)||questions.length>100||(test.v122&&questions.length!==25))throw invalid();
    scoreMock(questions,{},language);
    const deadline=now+duration*60000;

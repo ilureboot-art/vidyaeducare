@@ -1,0 +1,63 @@
+import {adminDb} from '@/firebase/admin-init';
+import {RequestAuthError} from '@/lib/server-auth';
+import {activeParent} from '@/lib/quiz-clash-access-policy';
+import {getMockTestAccess} from '@/lib/mock-test-access';
+import {mockClose} from '@/lib/mock-window';
+import {publicQuestions,scoreMock,type MockQuestion} from '@/lib/mock-runtime-security';
+import {createHash} from 'node:crypto';
+
+const invalid=()=>new RequestAuthError('Mock attempt unavailable',409);
+const safe=(v:unknown):v is string=>typeof v==='string'&&/^[-\w]{1,128}$/.test(v);
+export async function mockSession(owner:string,body:Record<string,unknown>){
+ const {studentId,testId,action}=body;
+ if(!safe(studentId)||!safe(testId)||!['start','answer','finalize','status'].includes(String(action)))throw invalid();
+ const key=createHash('sha256').update(JSON.stringify([studentId,testId])).digest('hex');
+ const ref=adminDb.collection('mockAttemptsV122').doc(key);
+ const resultRef=adminDb.collection('testResults').doc(studentId+'-'+testId);
+ return adminDb.runTransaction(async tx=>{
+  const parent=(await tx.get(adminDb.collection('users').doc(owner))).data();
+  const student=(await tx.get(adminDb.collection('students').doc(studentId))).data();
+  if(!activeParent(parent)||!student||student.parentId!==owner||student.archived)throw new RequestAuthError('Forbidden',403);
+  const prior=(await tx.get(ref)).data();
+  if(prior&&prior.owner!==owner)throw new RequestAuthError('Forbidden',403);
+  const historical=(await tx.get(resultRef)).data();
+  if(historical){if(historical.studentId!==studentId||historical.testId!==testId)throw invalid();
+   return {status:'FINALIZED',result:{score:historical.score,rawScore:historical.rawScore,totalQuestions:historical.totalQuestions}};}
+  const now=Date.now();
+  if(!prior){
+   if(action!=='start'||process.env.ENABLE_SECURE_MOCK_ADMISSION!=='1')throw invalid();
+   const test=(await tx.get(adminDb.collection('scheduledTests').doc(testId))).data();
+   if(!test||!safe(test.testSetId)||test.cancelled||test.standard!==student.academic?.standard||test.board!==student.academic?.board||(test.medium&&test.medium!==student.academic?.language))throw invalid();
+   const access=getMockTestAccess(student.mockTestSubscribed,{dateTime:test.dateTime,accessCategory:test.accessCategory},student.mockTestEntitlement,new Date(now));
+   if(!access.hasAccess)throw new RequestAuthError('Ineligible',403);
+   const start=Date.parse(test.dateTime),end=mockClose({dateTime:test.dateTime,duration:test.duration,closesAt:test.closesAt}).getTime();
+   const duration=test.duration||30;
+   if(!Number.isFinite(start)||!Number.isFinite(end)||now<start||!Number.isInteger(duration)||duration<1||duration>300||(now<end&&now+duration*60000>end))throw invalid();
+   const bank=(await tx.get(adminDb.collection('testSets').doc(test.testSetId))).data();
+   const questions=bank?.questions as MockQuestion[]|undefined;
+   const language=student.academic?.language==='Marathi'?'mr':'en';
+   if(!Array.isArray(questions)||questions.length>100||(test.v122&&questions.length!==25))throw invalid();
+   scoreMock(questions,{},language);
+   const deadline=now+duration*60000;
+   tx.create(ref,{owner,studentId,testId,questions,language,answers:{},startedAt:now,deadline,expiresAt:deadline,status:'ACTIVE',accessType:access.accessType,isLive:now<end,testName:test.testSetName||test.subject||testId});
+   return {status:'ACTIVE',questions:publicQuestions(questions),answers:{},deadline,serverTime:now};
+  }
+  if(prior.status!=='ACTIVE')throw invalid();
+  const questions=prior.questions as MockQuestion[];
+  const answers={...prior.answers} as Record<string,number>;
+  if(now>=prior.deadline||action==='finalize'){
+   const result={...scoreMock(questions,answers,prior.language),studentId,testId,studentName:student.name||'',testName:prior.testName,answers,date:new Date(now).toISOString(),isLive:prior.isLive,accessType:prior.accessType,testWindowStatus:'COMPLETED',eligibilityReason:'SECURE_RUNTIME_FINANCIAL_HOLD',timeTaken:String(Math.floor((Math.min(now,prior.deadline)-prior.startedAt)/1000)),serverVerified:true};
+   tx.create(resultRef,result);
+   tx.update(ref,{status:'FINALIZED',expiresAt:null,finalizedAt:now});
+   return {status:'FINALIZED',result};
+  }
+  if(action==='answer'){
+   const {questionId,index}=body;
+   const q=questions.find(q=>q.id===questionId);
+   if(!q||!safe(questionId)||typeof index!=='number'||!Number.isInteger(index)||index<0||index>=q.options[prior.language as 'en'|'mr'].length)throw invalid();
+   answers[questionId]=index;
+   tx.update(ref,{answers});
+  }
+  return {status:'ACTIVE',questions:publicQuestions(questions),answers,deadline:prior.deadline,serverTime:now};
+ });
+}

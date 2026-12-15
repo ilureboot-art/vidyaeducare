@@ -8,7 +8,8 @@ import {Card,CardContent,CardHeader,CardTitle} from '@/components/ui/card';
 import Link from 'next/link';
 
 type Question={id:string;text:{en:string;mr:string};options:{en:string[];mr:string[]}};
-type Session={status:'ACTIVE'|'FINALIZED';questions?:Question[];answers?:Record<string,number>;deadline?:number;serverTime?:number;result?:{score:number;rawScore:number;totalQuestions:number}};
+type ReviewQuestion=Question&{correctIndex:number;selectedIndex:number|null};
+type Session={status:'ACTIVE'|'FINALIZED';questions?:Question[];answers?:Record<string,number>;deadline?:number;serverTime?:number;result?:{score:number;rawScore:number;totalQuestions:number};review?:ReviewQuestion[];reviewUnavailable?:boolean};
 function Arena(){
  const {user}=useAuth(),params=useSearchParams();
  const studentId=params.get('studentId'),testId=params.get('testId');
@@ -37,7 +38,7 @@ function Arena(){
  return <Card className="w-full max-w-3xl mx-auto my-8"><CardHeader><CardTitle>Mock Test</CardTitle></CardHeader><CardContent className="space-y-4">
  {error&&<p role="alert">{error} <Button disabled={busy} onClick={()=>void command(session?'status':'start')}>Retry</Button></p>}
  {!session&&!error&&<p>Loading secure assessment...</p>}
- {session?.status==='FINALIZED'&&<><p>Accuracy: {session.result?.score}%</p><p>Marks: {session.result?.rawScore}/{session.result?.totalQuestions}</p><p>Competitive rewards are paused pending academic review.</p></>}
+ {session?.status==='FINALIZED'&&<><p>Accuracy: {session.result?.score}%</p><p>Marks: {session.result?.rawScore}/{session.result?.totalQuestions}</p><p>Competitive rewards are paused pending academic review.</p><Button disabled={busy} onClick={()=>void command('review')}>Review answers</Button><Link className="block underline" href="/ai-notes">AI Notes Generator</Link><Link className="block underline" href="/ai-tutor">AI Doubt Solver</Link><Link className="block underline" href="/profile">Historical results and performance</Link>{session.reviewUnavailable&&<p>Verified answer review is unavailable for this historical assessment. No answers have been guessed.</p>}{session.review?.map((item,n)=><section className="border rounded p-3" key={item.id}><h3>Question {n+1}: {item.text.mr}</h3><p>{item.text.en}</p><p>Your answer: {item.selectedIndex===null?'Unanswered':item.options.en[item.selectedIndex]}</p><p>Correct answer: {item.options.en[item.correctIndex]}</p></section>)}</>}
  {session?.status==='ACTIVE'&&q&&<><p>Time remaining: {Math.floor(seconds/60)}:{String(seconds%60).padStart(2,'0')}</p><p>Question {index+1} of {questions.length}</p><p>{q.text.mr}</p><p>{q.text.en}</p>
  {q.options.en.map((option,i)=><Button key={i} className="w-full h-auto whitespace-normal" variant={session.answers?.[q.id]===i?'default':'outline'} disabled={busy||seconds===0} onClick={()=>void command('answer',{questionId:q.id,index:i})}>{q.options.mr[i]} / {option}</Button>)}
  <div className="flex flex-wrap gap-2"><Button disabled={busy||index===0} onClick={()=>setIndex(i=>i-1)}>Previous</Button><Button disabled={busy||index===questions.length-1} onClick={()=>setIndex(i=>i+1)}>Next</Button><Button disabled={busy} onClick={()=>void command('finalize')}>Submit test</Button></div></>}

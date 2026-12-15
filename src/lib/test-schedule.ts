@@ -15,6 +15,7 @@ export type ScheduledTest = {
   approval?: string;
   accessCategory?: 'FREE' | 'PAID';
   setNumber?: string;
+    closesAt?: string;
     duration: number; // Duration in minutes
     
     // NEW: Optional audit metadata fields (backward compatible)

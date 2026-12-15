@@ -1,5 +1,6 @@
 "use client";
 
+import {mockClose} from '@/lib/mock-window';
 import { chapterTitle } from '@/lib/academic-v122';
 import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -99,7 +100,7 @@ export default function TestSchedulePage() {
                     .map(test => {
                         const testDate = new Date(test.dateTime);
                         const duration = test.duration || 30;
-                        const expiryDate = addMinutes(testDate, duration);
+                        const expiryDate = mockClose(test);
                         
                         let status: TestStatus = 'Upcoming';
                         if (isAfter(now, expiryDate)) {

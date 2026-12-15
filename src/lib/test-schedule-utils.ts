@@ -1,3 +1,4 @@
+import {mockClose} from '@/lib/mock-window';
 import { type ScheduledTest } from './test-schedule';
 import { addMinutes, isAfter, isBefore, isEqual, isValid } from 'date-fns';
 
@@ -54,7 +55,7 @@ export function calculateTestStatus(
 ): 'Upcoming' | 'Live' | 'Practice Only' {
     const testDate = new Date(test.dateTime);
     const durationMins = test.duration || 30;
-    const expiryDate = addMinutes(testDate, durationMins);
+    const expiryDate = mockClose(test);
     
     // Test has ended - available for practice
     if (isAfter(now, expiryDate) || isEqual(now, expiryDate)) {

@@ -1,4 +1,5 @@
 "use client";
+import {mockClose} from '@/lib/mock-window';
 import { chapterTitle } from '@/lib/academic-v122';
 import { PageInstructions } from "@/components/PageInstructions";
 
@@ -403,7 +404,7 @@ function ProfilePageContent() {
         const now = new Date();
         const testDate = new Date(test.dateTime);
         const duration = test.duration || 30;
-        const expiryDate = addMinutes(testDate, duration);
+        const expiryDate = mockClose(test);
         
         // Upcoming tests cannot be attempted early. Paid students enter the
         // competitive leaderboard only when they submit inside the live window.
@@ -924,7 +925,7 @@ function ProfilePageContent() {
                                 const hasLive = tests.some(test => {
                                     const testDate = new Date(test.dateTime);
                                     const duration = test.duration || 30;
-                                    const expiryDate = addMinutes(testDate, duration);
+                                    const expiryDate = mockClose(test);
                                     return isAfter(now, testDate) && isBefore(now, expiryDate);
                                 });
                                 
@@ -968,7 +969,7 @@ function ProfilePageContent() {
                                         const now = new Date();
                                         const testDate = new Date(test.dateTime);
                                         const duration = test.duration || 30;
-                                        const expiryDate = addMinutes(testDate, duration);
+                                        const expiryDate = mockClose(test);
                                         
                                         const isUpcoming = isBefore(now, testDate);
                                         const isLive = isAfter(now, testDate) && isBefore(now, expiryDate);

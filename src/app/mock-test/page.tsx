@@ -1,6 +1,7 @@
 
 "use client";
 
+import {mockClose} from '@/lib/mock-window';
 import { chapterTitle } from '@/lib/academic-v122';
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -113,13 +114,18 @@ function MockTestContent() {
 
                     const now = new Date();
                     const startsAt = new Date(scheduledTestData.dateTime);
-                    const endsAt = addMinutes(startsAt, scheduledTestData.duration || 30);
+                    const endsAt = mockClose(scheduledTestData);
                     if (now < startsAt) {
                         toast({ variant: 'destructive', title: 'Test Not Started', description: 'This test is upcoming. Please return when the scheduled session begins.' });
                         router.push('/profile');
                         return;
                     }
                     const isLive = now >= startsAt && now < endsAt;
+                    if (isLive && scheduledTestData.closesAt && now.getTime()+scheduledTestData.duration*60000>endsAt.getTime()) {
+                        toast({title:'Entry closed',description:'There is insufficient time for a full attempt. Practice opens after the window closes.'});
+                        router.push('/profile');
+                        return;
+                    }
                     setIsLiveTest(isLive);
                     setRewardEligibility(getMockTestRewardEligibility({
                         accessType: access.accessType,

@@ -215,7 +215,7 @@ export default function TestSchedulePage() {
             });
     };
 
-    const handleUpdateTest = async (changes: Pick<ScheduledTest, 'dateTime' | 'duration'>) => {
+    const handleUpdateTest = async (changes: Pick<ScheduledTest, 'dateTime' | 'duration' | 'closesAt'>) => {
         if (!db || !editingSchedule) return;
         setIsEditSaving(true);
         const docRef = doc(db, "scheduledTests", editingSchedule.id);
@@ -226,7 +226,12 @@ export default function TestSchedulePage() {
             lastModifiedBy: user?.uid || 'unknown-admin',
         };
         try {
-            await updateDoc(docRef, updateData);
+            if(!user) throw Error('Sign in again.');
+            const response=await fetch('/api/admin/schedules/window',{method:'POST',
+              headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
+              body:JSON.stringify({id:editingSchedule.id,previous:editingSchedule.dateTime,previousClose:editingSchedule.closesAt??null,
+                previousDuration:editingSchedule.duration,...changes})});
+            if(!response.ok) throw Error((await response.json()).error);
             await fetchPageData(true);
             toast({ title: "Test Rescheduled", description: `Date, time and duration for "${editingSchedule.testSetName}" were updated.` });
             setEditingSchedule(null);

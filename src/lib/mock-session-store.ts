@@ -29,7 +29,7 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
    if(action==='review'&&prior?.status==='FINALIZED'&&prior.owner===owner&&
       historical.serverVerified===true&&Array.isArray(prior.questions)){
      const questions=prior.questions as MockQuestion[];
-     return {status:'FINALIZED',result,review:questions.map(q=>({
+     return {status:'FINALIZED',result,metadata:prior.metadata??null,review:questions.map(q=>({
        ...publicQuestions([q])[0],
        correctIndex:q.options[prior.language as 'en'|'mr'].indexOf(q.correctAnswer[prior.language as 'en'|'mr']),
        selectedIndex:prior.answers?.[q.id]??null,
@@ -54,9 +54,19 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
    if(test.v122&&(test.approval!=='APPROVED'||test.published!==true||duration!==20))throw invalid();
    if(!Array.isArray(questions)||questions.length>100||(test.v122&&questions.length!==25))throw invalid();
    scoreMock(questions,{},language);
+   const verifiedChapters=Array.isArray(test.chapters)&&test.chapters.every((chapter:Record<string,unknown>)=>
+     typeof chapter.number==='string'&&chapter.number.trim()&&
+     typeof chapter.en==='string'&&chapter.en.trim()&&
+     typeof chapter.mr==='string'&&chapter.mr.trim()&&
+     typeof chapter.part==='string'&&chapter.part.trim())
+     ? test.chapters.map((chapter:{number:string;en:string;mr:string;part:string})=>({
+         number:chapter.number,part:chapter.part,en:chapter.en,mr:chapter.mr,
+       })):null;
+   const metadata={standard:String(test.standard),subject:String(test.subject??''),
+     testSetId:test.testSetId,chapters:verifiedChapters,chapterReviewRequired:verifiedChapters===null};
    const deadline=now+duration*60000;
-   tx.create(ref,{owner,studentId,testId,questions,language,answers:{},startedAt:now,deadline,expiresAt:deadline,status:'ACTIVE',accessType:access.accessType,isLive:now<end,testName:test.testSetName||test.subject||testId});
-   return {status:'ACTIVE',questions:publicQuestions(questions),answers:{},deadline,serverTime:now};
+   tx.create(ref,{owner,studentId,testId,questions,language,answers:{},metadata,startedAt:now,deadline,expiresAt:deadline,status:'ACTIVE',accessType:access.accessType,isLive:now<end,testName:test.testSetName||test.subject||testId});
+   return {status:'ACTIVE',questions:publicQuestions(questions),answers:{},metadata,deadline,serverTime:now};
   }
   if(prior.status!=='ACTIVE')throw invalid();
   const questions=prior.questions as MockQuestion[];
@@ -74,6 +84,6 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
    answers[questionId]=index;
    tx.update(ref,{answers});
   }
-  return {status:'ACTIVE',questions:publicQuestions(questions),answers,deadline:prior.deadline,serverTime:now};
+  return {status:'ACTIVE',questions:publicQuestions(questions),answers,metadata:prior.metadata??null,deadline:prior.deadline,serverTime:now};
  });
 }

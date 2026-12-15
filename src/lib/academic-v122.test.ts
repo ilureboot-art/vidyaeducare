@@ -118,3 +118,18 @@ it('reuses server deadlines, rejects stale answers and finalizes once at expiry'
   expect(()=>transition(keys,closed.state,{action:'finish'},end,start,end)).toThrow();
   expect(()=>transition(keys,undefined,{action:'start'},end-1199999,start,end)).toThrow();
 });
+
+it('preserves production-shaped legacy active and historical assessments with missing chapter metadata',()=>{
+  const bank={id:'legacy-set',name:'Legacy Math',standard:'5',subject:'Math',board:'SSC',questions:[
+    {id:'legacy-q',text:{mr:'प्रश्न',en:''},options:{mr:['1','2','3','4'],en:[]},correctAnswer:{mr:'1',en:''}}
+  ]} as unknown as Parameters<typeof inventory>[1][number];
+  const base={kind:'mock' as const,standard:'5',subject:'Math',board:'SSC',testSetId:bank.id,duration:30,dateTime:'2026-12-20T05:30:00Z'};
+  const events=[{...base,id:'active',activeAttempts:1},{...base,id:'history',dateTime:'2026-06-07T05:30:00Z'},{...base,id:'future'}];
+  const before=JSON.stringify({bank,events});
+  const result=inventory(2026,[bank],events,new Set(),Date.parse('2026-12-15T00:00:00Z'));
+  expect(chapterTitle({testSetName:bank.name},'Marathi')).toBe(bank.name);
+  expect(result.registry[0]).toMatchObject({id:bank.id,questionIds:['legacy-q'],chapters:[],invalidPairs:[1]});
+  expect(result.manifest.filter(x=>x.status==='PRESERVE')).toHaveLength(2);
+  expect(result.manifest.filter(x=>x.status==='BLOCKED')).toHaveLength(1);
+  expect(JSON.stringify({bank,events})).toBe(before);
+});

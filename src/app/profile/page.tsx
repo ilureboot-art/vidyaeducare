@@ -99,19 +99,16 @@ function ProfilePageContent() {
             try {
                 const mapping: Record<string, Set<string>> = {};
                 
-                // Query test sets
-                const testSetsCol = collection(db, "testSets");
-                const testSetsSnap = await getDocs(testSetsCol).catch(() => null);
-                if (testSetsSnap) {
-                    testSetsSnap.docs.forEach(docSnap => {
-                        const data = docSnap.data();
-                        if (data.standard && data.subject) {
-                            if (!mapping[data.standard]) {
-                                mapping[data.standard] = new Set();
-                            }
+                // Only allowlisted metadata is returned by the authenticated server.
+                if(user){
+                    const response=await fetch('/api/student/mock-metadata',{headers:{Authorization:'Bearer '+await user.getIdToken()},cache:'no-store'});
+                    if(response.ok){
+                        const {metadata}=await response.json() as {metadata:{standard:string;subject:string}[]};
+                        for(const data of metadata){
+                            if(!mapping[data.standard]) mapping[data.standard]=new Set();
                             mapping[data.standard].add(data.subject);
                         }
-                    });
+                    }
                 }
 
                 // Query scheduled tests
@@ -140,7 +137,7 @@ function ProfilePageContent() {
             }
         };
         fetchAdminSubjects();
-    }, [db]);
+    }, [db,user]);
 
     const [isActivateDialogOpen, setIsActivateDialogOpen] = useState(false);
     const [studentToActivate, setStudentToActivate] = useState<StudentProfile | null>(null);

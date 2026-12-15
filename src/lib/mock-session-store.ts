@@ -10,7 +10,7 @@ const invalid=()=>new RequestAuthError('Mock attempt unavailable',409);
 const safe=(v:unknown):v is string=>typeof v==='string'&&/^[-\w]{1,128}$/.test(v);
 export async function mockSession(owner:string|null,body:Record<string,unknown>){
  const {studentId,testId,action}=body;
- if(!safe(studentId)||!safe(testId)||!['start','answer','finalize','status'].includes(String(action)))throw invalid();
+ if(!safe(studentId)||!safe(testId)||!['start','answer','finalize','status','review'].includes(String(action)))throw invalid();
  const key=createHash('sha256').update(JSON.stringify([studentId,testId])).digest('hex');
  const ref=adminDb.collection('mockAttemptsV122').doc(key);
  const resultRef=adminDb.collection('testResults').doc(studentId+'-'+testId);
@@ -21,8 +21,22 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
   const prior=(await tx.get(ref)).data();
   if(owner!==null&&prior&&prior.owner!==owner)throw new RequestAuthError('Forbidden',403);
   const historical=(await tx.get(resultRef)).data();
-  if(historical){if(historical.studentId!==studentId||historical.testId!==testId)throw invalid();
-   return {status:'FINALIZED',result:{score:historical.score,rawScore:historical.rawScore,totalQuestions:historical.totalQuestions}};}
+  if(historical){
+   if(historical.studentId!==studentId||historical.testId!==testId)throw invalid();
+   const result={score:historical.score,rawScore:historical.rawScore,totalQuestions:historical.totalQuestions};
+   // Keys are never returned while an attempt is active. Historical records
+   // without a private session snapshot are not assigned fabricated answers.
+   if(action==='review'&&prior?.status==='FINALIZED'&&prior.owner===owner&&
+      historical.serverVerified===true&&Array.isArray(prior.questions)){
+     const questions=prior.questions as MockQuestion[];
+     return {status:'FINALIZED',result,review:questions.map(q=>({
+       ...publicQuestions([q])[0],
+       correctIndex:q.options[prior.language as 'en'|'mr'].indexOf(q.correctAnswer[prior.language as 'en'|'mr']),
+       selectedIndex:prior.answers?.[q.id]??null,
+     }))};
+   }
+   return {status:'FINALIZED',result,reviewUnavailable:action==='review'};
+  }
   const now=Date.now();
   if(owner===null&&(!prior||action!=='status'||now<prior.deadline))throw invalid();
   if(!prior){

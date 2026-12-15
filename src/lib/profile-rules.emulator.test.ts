@@ -105,6 +105,9 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     });
     await adminDb.doc('mockAttemptsV122/session1').set({owner:'parent1',studentId:'student1',answers:{q1:1},status:'ACTIVE'});
     await adminDb.doc('leaderboard/locked').set({studentId:'student1',score:22,displayName:'Alias'});
+    await expect(getDoc(doc(client('parent1'),'leaderboard/locked'))).rejects.toMatchObject({code:'permission-denied'});
+    await expect(getDocs(collection(client('parent1'),'leaderboard'))).rejects.toMatchObject({code:'permission-denied'});
+    expect((await getDoc(doc(client('master-public','admin@vidyaeducare.com'),'leaderboard/locked'))).data()?.score).toBe(22);
     const owner=client('parent1');
     const other=client('parent2');
     const academic=client('academic-admin','admin@vidyaeducare.com');

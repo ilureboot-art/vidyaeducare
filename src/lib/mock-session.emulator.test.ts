@@ -90,9 +90,9 @@ it.skipIf(!enabled)('authenticated legacy mock lifecycle, privacy, finalization,
   clock.mockReturnValue(active.deadline+1);
   const swept=await mockSession(null,{studentId:secondStudent,testId:'mock-live',action:'status'});
   expect(swept.status).toBe('FINALIZED');
-  expect(swept.result.rawScore).toBe(0);
+  expect(swept.result?.rawScore).toBe(0);
   const sweptAgain=await mockSession(null,{studentId:secondStudent,testId:'mock-live',action:'status'});
-  expect(sweptAgain.result.rawScore).toBe(0);
+  expect(sweptAgain.result?.rawScore).toBe(0);
   expect((await db.collection('testResults').where('testId','==','mock-live').get()).size).toBe(2);
   expect((await db.doc('testResults/mock-owner-mock-history').get()).get('rawScore')).toBe(18);
  }finally{clock.mockRestore();vi.unstubAllEnvs();}

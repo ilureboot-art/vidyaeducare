@@ -1,0 +1,68 @@
+name: Academic production inventory checks
+on:
+  push:
+    branches: [academic/v12-2]
+    paths: [.github/workflows/academic-inventory.yml]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  read-production:
+    if: github.repository == 'ilureboot-art/vidyaeducare' && github.ref == 'refs/heads/academic/v12-2'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: google-github-actions/auth@v2
+        id: auth
+        with:
+          project_id: vidyaeducare
+          workload_identity_provider: projects/759861893307/locations/global/workloadIdentityPools/vidyaeducare-github/providers/github
+          service_account: vidyaeducare-github-deploy@vidyaeducare.iam.gserviceaccount.com
+          create_credentials_file: false
+          export_environment_variables: false
+          token_format: access_token
+          access_token_lifetime: 600s
+      - name: Check recovery, serving revision and aggregate inventory only
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          errors=[]
+          def read(label,url,query=None):
+              req=urllib.request.Request(url,data=json.dumps(query).encode() if query else None,
+                  headers={'Authorization':'Bearer '+os.environ['TOKEN'],'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req,timeout=20) as r: return json.load(r)
+              except urllib.error.HTTPError as e:
+                  print(label,'HTTP',e.code)
+                  errors.append(label)
+                  return {} if not query else []
+          base='https://firestore.googleapis.com/v1/projects/vidyaeducare'
+          db=base+'/databases/vidyaeducaredatabase'
+          meta=read('database',db)
+          print('database', {k:meta.get(k) for k in ('locationId','pointInTimeRecoveryEnablement','earliestVersionTime')})
+          if meta.get('locationId'):
+              backups=read('backups',base+'/locations/'+meta['locationId']+'/backups')
+              print('ready snapshots',[x.get('snapshotTime') for x in backups.get('backups',[]) if x.get('database')=='projects/vidyaeducare/databases/vidyaeducaredatabase' and x.get('state')=='READY'])
+          service='https://firebaseapphosting.googleapis.com/v1beta/projects/vidyaeducare/locations/us-central1/backends/studio'
+          traffic=read('traffic',service+'/traffic')
+          for split in traffic.get('current',{}).get('splits',[]):
+              name=split.get('build','').split('/')[-1]
+              if not re.fullmatch('[A-Za-z0-9-]+',name): continue
+              build=read('build',service+'/builds/'+name)
+              print('studio',name,split.get('percent'),build.get('state'),build.get('source',{}).get('codebase',{}).get('hash'),'reconciling',traffic.get('reconciling',False))
+          runtime=read('runtime','https://run.googleapis.com/v2/projects/vidyaeducare/locations/us-central1/services/studio')
+          print('active revisions',[(s.get('revision'),s.get('percent')) for s in runtime.get('trafficStatuses',[])])
+          for collection in ['testSets','scheduledTests','quizClashTournaments','quizClashQuestionBank','quizClashAttemptsV122','testResults','quizClashResults','students','wallets','transactions','ibaSales','studyMaterials','academicProductionCheckpoints']:
+              q={'structuredAggregationQuery':{'structuredQuery':{'from':[{'collectionId':collection}]},'aggregations':[{'alias':'total','count':{}}]}}
+              result=read(collection,db+'/documents:runAggregationQuery',q)
+              for row in result:
+                  if 'result' in row: print(collection,row['result']['aggregateFields']['total']['integerValue'])
+          buckets=read('storage','https://storage.googleapis.com/storage/v1/b?project=vidyaeducare&fields=items(name)')
+          for b in buckets.get('items',[]):
+              if b['name'] in ['vidyaeducare.appspot.com','vidyaeducare.firebasestorage.app']:
+                  data=read('objects','https://storage.googleapis.com/storage/v1/b/'+b['name']+'/o?maxResults=1&fields=items(size)')
+                  print('default bucket object listing',bool(data))
+          if errors: raise SystemExit('Unavailable reads: '+','.join(errors))
+          PY

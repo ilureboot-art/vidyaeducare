@@ -1,17 +1,12 @@
 name: Academic production inventory checks
 on:
-  pull_request:
-    branches: [main]
-    types: [synchronize]
-  push:
-    branches: [academic/v12-2]
-    paths: [.github/workflows/academic-inventory.yml]
+  workflow_dispatch:
 permissions:
   contents: read
   id-token: write
 jobs:
   read-production:
-    if: github.repository == 'ilureboot-art/vidyaeducare' && (github.ref == 'refs/heads/academic/v12-2' || (github.event.pull_request.number == 36 && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'academic/v12-2'))
+    if: github.repository == 'ilureboot-art/vidyaeducare' && github.ref == 'refs/heads/academic/v12-2'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

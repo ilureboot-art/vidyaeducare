@@ -181,7 +181,52 @@ it.skipIf(!enabled)(
       expect(
         (await db.collection("quizClashAccessHistory").get()).size,
       ).toBeGreaterThanOrEqual(6);
+      const mixed=await import('@/app/api/admin/schedules/mixed/route');
+      const curriculum=await import('@/app/api/student/quizclash-v12/curriculum/route');
+      const attempt=await import('@/app/api/student/quizclash-v12/attempt/route');
+      const sweep=await import('@/app/api/admin/schedules/expiry/route');
+      const base=Date.parse('2026-06-14T05:30:00Z');
+      const pair=(id:string)=>({id,text:{en:'English '+id,mr:'मराठी '+id},options:{en:['a','b','c','d'],mr:['१','२','३','४']},correctAnswer:{en:'a',mr:'१'}});
+      const subjects=['math','science'];
+      const standard='4th';
+      for(const subject of subjects){
+        await write('testSets/'+subject,{questions:Array.from({length:25},(_,i)=>pair(subject+i))});
+        await write('scheduledTests/'+subject,{standard,subject,subjectId:subject,testSetId:subject,
+          dateTime:'2026-06-07T05:30:00Z',completedAt:base-86400000,status:'COMPLETED',approval:'APPROVED',
+          published:true,revision:'mock1',chapters:[{part:'I',number:'1',mr:'एक',en:'One',concepts:['a']}]});
+      }
+      await Promise.all(Array.from({length:25},(_,i)=>write('quizClashQuestionBank/q'+i,
+        {...pair('q'+i),standard,sourceId:i<13?'math':'science',part:'I',chapter:'1',concept:'a',verified:true,equivalent:true,independent:true})));
+      await write('quizClashTournaments/mixed',{standard,subjectIds:subjects,year:2026,revision:'v1',duration:20,
+        dateTime:new Date(base).toISOString(),closesAt:new Date(base+3600000).toISOString(),status:'DRAFT',
+        approval:'APPROVED',published:false});
+      clock.mockReturnValue(base-1000);
+      await call(mixed.POST,parent,{id:'mixed'},403);
+      const checked=await call(mixed.POST,admin,{id:'mixed'});
+      expect(checked.review.references).toHaveLength(2);
+      const confirm={id:'mixed',confirm:checked.digest};
+      await call(mixed.POST,admin,confirm);
+      await call(mixed.POST,admin,{...confirm,action:'publish'},409);
+      vi.stubEnv('ENABLE_V122_QUIZ_ADMISSION','1');
+      await call(mixed.POST,admin,{...confirm,action:'publish'});
+      await call(curriculum.GET,foreign,undefined,404);
+      const shown=await call(curriculum.GET,parent);
+      expect(shown.rows[0].references).toHaveLength(2);
+      expect(JSON.stringify(shown)).not.toContain('correctAnswer');
+      clock.mockReturnValue(base+2400000);
+      const command={eventId:'mixed',action:'start'};
+      const live=await call(attempt.POST,parent,command);
+      expect(live.state.deadline).toBe(base+3600000);
+      expect(JSON.stringify(live)).not.toContain('correctAnswer');
+      await call(attempt.POST,parent,{...command,action:'answer',id:'q0',index:0,revision:0});
+      clock.mockReturnValue(base+2400001);
+      await call(attempt.POST,parent,command,409,'t');
+      clock.mockReturnValue(base+3600000);
+      expect((await call(sweep.POST,admin,{})).examined).toBe(1);
+      expect((await call(sweep.POST,admin,{})).examined).toBe(0);
+      expect((await call(attempt.POST,parent,{...command,action:'status'})).result.score).toBe(1);
     } finally {
+      vi.unstubAllEnvs();
       clock.mockRestore();
     }
   },

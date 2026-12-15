@@ -10,7 +10,7 @@ const reject=(message:string)=>new RequestAuthError(message,409);
 export async function POST(req:NextRequest){
   try{
     const actor=await verifyRequester(req,true);
-    const {id,confirm}=await req.json();
+    const {id,confirm,action}=await req.json();
     if(typeof id!=='string'||!/^[-\w]{1,128}$/.test(id)) throw reject('Invalid competition ID');
     const event=adminDb.collection('quizClashTournaments').doc(id);
     const audit=adminDb.collection('adminAuditLogs').doc();
@@ -28,7 +28,8 @@ export async function POST(req:NextRequest){
       const scope:Scope={id,year:draft.year,standard:draft.standard,start,subjects:draft.subjectIds,
         revision:draft.revision,allocation:draft.allocation,chapters:draft.chapterQuotas};
       const frozen=event.collection('curriculumRevisions').doc(scope.revision);
-      if((await tx.get(frozen)).exists) throw reject('Revision already frozen. Review a new revision.');
+      const previous=await tx.get(frozen);
+      if(previous.exists&&action!=='publish'&&confirm!==undefined) throw reject('Revision already frozen.');
       const [mocks,sets,bank]=await Promise.all([
         tx.get(adminDb.collection('scheduledTests').where('standard','==',scope.standard)),
         tx.get(adminDb.collection('testSets')),
@@ -54,6 +55,16 @@ export async function POST(req:NextRequest){
       const {frozenAt,...review}=snapshot;
       const selected=candidates.filter(q=>snapshot.questionIds.includes(q.id));
       const digest=createHash('sha256').update(JSON.stringify({review,selected,end})).digest('hex');
+      if(action==='publish'){
+        if(process.env.ENABLE_V122_QUIZ_ADMISSION!=='1') throw reject('Competition admission is on hold.');
+        if(!previous.exists||previous.get('digest')!==digest||draft.curriculumDigest!==digest||
+          draft.frozenRevision!==draft.revision||confirm!==digest) throw reject('A matching frozen revision is required.');
+        if(Date.now()>=start) throw reject('This competition has started.');
+        tx.update(event,{status:'PUBLISHED',published:true,publishedAt:FieldValue.serverTimestamp()});
+        tx.create(audit,{actorUid:actor.uid,action:'publish_mixed_curriculum',entityId:id,
+          revision:scope.revision,digest,createdAt:FieldValue.serverTimestamp()});
+        return {digest,review,frozen:true,published:true};
+      }
       if(confirm!==undefined){
         if(confirm!==digest) throw reject('Draft or source content changed. Preview again.');
         tx.create(frozen,{...snapshot,questions:selected,digest,endsAt:end,actorUid:actor.uid});
@@ -61,7 +72,8 @@ export async function POST(req:NextRequest){
         tx.create(audit,{actorUid:actor.uid,action:'freeze_mixed_curriculum',entityId:id,revision:scope.revision,
           digest,createdAt:FieldValue.serverTimestamp()});
       }
-      return {digest,review,frozen:confirm!==undefined,published:false};
+      if(previous.exists&&previous.get('digest')!==digest) throw reject('Sources changed. Review a new revision.');
+      return {digest,review,frozen:previous.exists||confirm!==undefined,published:false};
     });
     return NextResponse.json(result,{headers:{'Cache-Control':'no-store'}});
   }catch(e){

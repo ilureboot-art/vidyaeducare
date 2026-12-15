@@ -21,11 +21,12 @@ export async function GET(req:NextRequest){
       for(const event of events.docs){
         const draft=event.data();
         if(draft.status!=='PUBLISHED'||draft.published!==true||draft.cancelled||draft.approval!=='APPROVED'||
-          !draft.frozenRevision||draft.revision!==draft.frozenRevision||!(Date.parse(draft.dateTime)>now)) continue;
+          !draft.frozenRevision||draft.revision!==draft.frozenRevision||!(Date.parse(draft.closesAt)>now)) continue;
         const frozen=(await tx.get(event.ref.collection('curriculumRevisions').doc(draft.frozenRevision))).data();
         if(!frozen||!frozen.digest||frozen.digest!==draft.curriculumDigest||frozen.scope.id!==event.id||
           frozen.scope.standard!==child.academic.standard||frozen.scope.start!==Date.parse(draft.dateTime)) continue;
-        output.push({id:event.id,start:frozen.scope.start,revision:draft.frozenRevision,
+        if(frozen.endsAt!==Date.parse(draft.closesAt)) continue;
+        output.push({id:event.id,end:frozen.endsAt,admission:process.env.ENABLE_V122_QUIZ_ADMISSION==='1',start:frozen.scope.start,revision:draft.frozenRevision,
           references:frozen.references.map((s:Source)=>({
             mock:s.id,set:s.testSetId,date:s.originalDate,
             title:chapterTitle({testSetName:s.subject,chapters:s.chapters},child.academic.language)

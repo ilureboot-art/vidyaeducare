@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { annualMockRows } from '@/lib/academic-v122';
+import { calendar, annualMockRows } from '@/lib/academic-v122';
 import { ChampionshipDraft } from './ChampionshipDraft';
 import Papa from 'papaparse';
 import { collection, doc, runTransaction, serverTimestamp, Timestamp, writeBatch, type Firestore } from 'firebase/firestore';
@@ -153,14 +153,33 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     return y - Number(m<6);
   });
   const [competition,setCompetition]=useState('');
-  const [preview,setPreview]=useState<{digest:string;review:unknown;frozen:boolean}|null>(null);
-  async function reviewMixed(confirm?:string){
+  const [preview,setPreview]=useState<{digest:string;review:unknown;frozen:boolean;published?:boolean}|null>(null);
+  const [revision,setRevision]=useState('');
+  async function saveCompetition(action:'approve'|'cancel',form?:FormData){
+    if(!user||busy) return;
+    setBusy(true);
+    try{
+      const fields=Object.fromEntries(form?.entries()??[]);
+      const response=await fetch('/api/admin/schedules/competition',{method:'POST',
+        headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
+        body:JSON.stringify({...fields,id:competition,year,revision:revision||undefined,action,
+          subjectIds:String(fields.subjects??'').split(',').map(s=>s.trim()),
+          allocation:fields.allocation?JSON.parse(String(fields.allocation)):undefined,
+          chapterQuotas:fields.quotas?JSON.parse(String(fields.quotas)):undefined})});
+      const result=await response.json();
+      if(!response.ok) throw Error(result.error);
+      setRevision(result.revision??'');setPreview(null);
+      toast({title:result.status==='DRAFT'?'Approved draft saved':'Competition cancelled'});
+    }catch(e){toast({variant:'destructive',title:e instanceof Error?e.message:'Invalid competition'});}
+    finally{setBusy(false);}
+  }
+  async function reviewMixed(confirm?:string,action?:string){
     if(!user||busy) return;
     setBusy(true);
     try{
       const res=await fetch('/api/admin/schedules/mixed',{method:'POST',
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},
-        body:JSON.stringify({id:competition,confirm})});
+        body:JSON.stringify({id:competition,confirm,action})});
       const data=await res.json();
       if(!res.ok) throw Error(data.error);
       setPreview(data);
@@ -206,10 +225,27 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     <details className="rounded border p-3">
       <summary>Mixed QuizClash curriculum</summary>
       <label>Approved draft competition ID<Input disabled={busy} value={competition}
-        onChange={e=>{setCompetition(e.target.value);setPreview(null);}}/></label>
+        onChange={e=>{setCompetition(e.target.value);setPreview(null);setRevision('');}}/></label>
+      <details className="my-3">
+        <summary>Schedule, revise or cancel a competition</summary>
+        <label>Current revision for changes<Input value={revision} onChange={e=>setRevision(e.target.value)}/></label>
+        <form className="grid gap-3 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();void saveCompetition('approve',new FormData(e.currentTarget));}}>
+          <label>Standard<select name="standard" className="block w-full border p-2">{[4,5,6,7,8,9,10].map(n=><option key={n}>{n}th</option>)}</select></label>
+          <label>Competition date (IST)<Input required type="date" name="date" list="sundays"/></label>
+          <datalist id="sundays">{Number.isInteger(year)&&year>=2000&&year<=2099&&calendar(year).filter(s=>s.kind==='quiz').map(s=><option key={s.date} value={s.date}/>)}</datalist>
+          <label>Start (IST)<Input required type="time" name="start" defaultValue="11:00"/></label>
+          <label>End (IST)<Input required type="time" name="end" defaultValue="12:00"/></label>
+          <label>All subject IDs, comma separated<Input required name="subjects"/></label>
+          <label>Exception reason<Input name="exception"/></label>
+          <label>Optional subject counts (JSON)<Input name="allocation" placeholder='{"math":13,"science":12}'/></label>
+          <label>Optional chapter quotas (JSON)<Input name="quotas" placeholder='[{"subjectId":"math","part":"I","number":"1","count":13}]'/></label>
+          <Button disabled={busy||!competition}>Approve scope and save draft</Button>
+        </form>
+        <Button type="button" variant="outline" disabled={!revision||busy} onClick={()=>{if(window.confirm('Cancel this future competition?')) void saveCompetition('cancel');}}>Cancel competition</Button>
+      </details>
       <Button disabled={!competition||busy} onClick={()=>reviewMixed()}>Check sources and quotas</Button>
       {preview&&<><pre className="max-h-72 overflow-auto text-xs">{JSON.stringify(preview.review,null,2)}</pre>
-        {preview.frozen?<p>Curriculum frozen. Publication remains on hold.</p>:
+        {preview.published?<p>Competition published</p>:preview.frozen?<Button disabled={busy} onClick={()=>reviewMixed(preview.digest,'publish')}>Publish frozen revision</Button>:
           <Button disabled={busy} onClick={()=>reviewMixed(preview.digest)}>Freeze reviewed revision</Button>}</>}
     </details>
     {mode==='schedule' && <div className="space-y-2">

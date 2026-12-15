@@ -250,6 +250,15 @@ it.skipIf(!enabled)(
       await annualAction('allocate',report.digest);
       await annualAction('allocate',report.digest,409);
       expect((await db.collection('annualChampionships/2024-4/claims').get()).size).toBe(1);
+      const upload=await import('@/app/api/admin/question-bank/mixed/route');
+      const {bilingualColumns}=await import('@/lib/academic-import');
+      const row=Object.fromEntries(bilingualColumns.map((field,i)=>[field,i===0?'Independent fixture':i===1?'स्वतंत्र नमुना':String(i<10?i:i-8)]));
+      const csv={sourceId:'math',chapter:'1',part:'I',concept:'a',textbook:'Test reference',columns:bilingualColumns,
+        rows:[row],verified:true,equivalent:true,independent:true};
+      await call(upload.POST,parent,csv,403);
+      expect((await call(upload.POST,admin,csv)).approved).toBe(1);
+      await call(upload.POST,admin,csv,400);
+      expect((await db.collection('quizClashQuestionBank').get()).size).toBe(26);
       const mapping=await import('@/app/api/admin/schedules/reconcile/route');
       const ids=Array.from({length:20},(_,i)=>'yearSet'+i);
       const year=new Date(start).getUTCFullYear()+1;

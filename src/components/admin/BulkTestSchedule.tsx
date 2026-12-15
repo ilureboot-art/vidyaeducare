@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { calendar, annualMockRows } from '@/lib/academic-v122';
 import { ChampionshipDraft } from './ChampionshipDraft';
+import { MixedImport } from './MixedImport';
 import Papa from 'papaparse';
 import { collection, doc, runTransaction, serverTimestamp, Timestamp, writeBatch, type Firestore } from 'firebase/firestore';
 import { useAuth } from '@/firebase';
@@ -241,6 +242,7 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
       <Button variant="outline" disabled={busy||!user} onClick={downloadInventory}>Download inventory and Sunday dry run</Button>
     </div>
     <ChampionshipDraft/>
+    <MixedImport/>
     <details className="rounded border p-3">
       <summary>Mixed QuizClash curriculum</summary>
       <label>Approved draft competition ID<Input disabled={busy} value={competition}

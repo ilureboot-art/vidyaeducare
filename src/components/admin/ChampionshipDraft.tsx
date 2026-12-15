@@ -55,7 +55,7 @@ export function ChampionshipDraft(){
         top:'Top ranks',amountPaise:'Proposed amount in paise (0 for non-cash)'}).map(([name,label])=>
         <label key={name}>{label}<Input required type="number" min={0} step={name.includes('Weight')||name==='qualifyingPercent'?0.01:1} name={name}/></label>)}
       <label>Eligibility criteria<Input name="eligibility" required maxLength={500}/></label>
-      {Object.entries({method:['Ranking method','weighted_mean'],tie:['Tie rule','shared','participation'],
+      {Object.entries({method:['Ranking method','weighted_mean','equal_subject_mean'],tie:['Tie rule','shared','participation'],
         champion:['Champion selection','all_first','single_first'],rewardType:['Reward proposal','none','certificate','cash']})
         .map(([key,[title,...options]])=><label key={key}>{title}
           <select className="block w-full border p-2" name={key} required defaultValue="">

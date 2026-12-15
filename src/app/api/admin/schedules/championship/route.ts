@@ -9,7 +9,7 @@ const proposal=z.object({
   year:z.number().int().min(2000).max(2099),standard:z.number().int().min(4).max(10),
   minParticipation:z.number().int().positive(),qualifyingPercent:percent,
   mockWeight:percent,quizWeight:percent,top:z.number().int().positive(),
-  tie:z.enum(['shared','participation']),method:z.literal('weighted_mean'),
+  tie:z.enum(['shared','participation']),method:z.enum(['weighted_mean','equal_subject_mean']),
   champion:z.enum(['all_first','single_first']),
   rewardType:z.enum(['none','certificate','cash']),amountPaise:z.number().int().safe().nonnegative(),
   eligibility:z.string().trim().min(1).max(500)

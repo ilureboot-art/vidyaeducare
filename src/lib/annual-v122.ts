@@ -1,6 +1,6 @@
 export type Result={year:number;standard:number;studentId:string;eventId:string;kind:'mock'|'quiz';
   subject:string;score:number;finalized:boolean;eligible:boolean};
-export type Rules={year:number;standard:number;revision:string;approved:boolean;minParticipation:number;
+export type Rules={method?:'weighted_mean'|'equal_subject_mean';year:number;standard:number;revision:string;approved:boolean;minParticipation:number;
   qualifyingPercent:number;mockWeight:number;quizWeight:number;top:number;champion?:'all_first'|'single_first';tie:'shared'|'participation'};
 
 // Calculation only. No publication or financial effects.
@@ -20,9 +20,11 @@ export function annualPreview(r:Rules,results:Result[]){
   const mean=(rows:Result[])=>rows.reduce((a,b)=>a+b.score,0)*4/(rows.length||1);
   const standings=Array.from(groups,([studentId,rows])=>{
     const mocks=rows.filter(x=>x.kind==='mock');
-    const mock=mean(mocks),quiz=mean(rows.filter(x=>x.kind==='quiz'));
-    const percent=(mock*r.mockWeight+quiz*r.quizWeight)/100;
     const subjects=Object.fromEntries([...new Set(mocks.map(x=>x.subject))].map(s=>[s,mean(mocks.filter(x=>x.subject===s))]));
+    const values=Object.values(subjects);
+    const mock=r.method==='equal_subject_mean'&&values.length?values.reduce((a,b)=>a+b,0)/values.length:mean(mocks);
+    const quiz=mean(rows.filter(x=>x.kind==='quiz'));
+    const percent=(mock*r.mockWeight+quiz*r.quizWeight)/100;
     return {studentId,percent,mock,quiz,subjects,participation:rows.length,qualified:rows.length>=r.minParticipation&&percent>=r.qualifyingPercent};
   });
   const order=(a:typeof standings[number],b:typeof standings[number])=>b.percent-a.percent||

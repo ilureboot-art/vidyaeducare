@@ -1,39 +1,34 @@
-# V12.2 implementation and release evidence
+# V12.2 release acceptance and reconciliation
 
-## Decision
+[Release PR 36](https://github.com/ilureboot-art/vidyaeducare/pull/36) tracks the current candidate and its latest CI run. The release remains on hold. A successful test run does not authorize merging, activating new liabilities or migrating an unidentified database.
 
-Hold release. GitHub main was 45f39bd5b4cd3ad886b4a44c65ccc05c4feebd45. The development checkpoint at resumption was 710ff053beed09ae26bbe8ca66a537ac1916ee3e. Neither identifies the live build without App Hosting traffic verification. Main and production were left untouched.
+## Evidence by change
 
-## Inventory and migration
+All counts below refer to synthetic demo projects unless explicitly stated. Production inventory remains unknown. No student data or production credentials are stored here.
 
-The authorized Google client could not find Application Default Credentials. No Storage listing, named database read, V5 checkpoint, production backup, active attempt ledger or actual production schedule was obtained. Unknown totals must not be treated as zero. The existing inventory command and Admin download are read-only. They now include protected competition results, potentially affected profile counts, simultaneous starts, exact stem repeats, invalid bilingual pairs and correctly placed Sunday reservations. Student counts estimate a cohort and cannot establish individual eligibility. Keep the actual manifest private once generated.
+| Change | Implementation | Acceptance and remaining work |
+| --- | --- | --- |
+| 01 Mixed subjects | 602bf44, c948036 | Server review checks approved completed source records, subject and chapter quotas, bilingual keys and duplicate IDs/text. The authenticated emulator freezes and publishes a two-subject competition. Independent academic review is still required for semantic equivalence. |
+| 02 QuizClash | 33cd714, c948036 | Admin draft, publication and cancellation, student attempt UI, server deadline, single finalization, scheduled sweep handler. Emulator covers last entry, late rejection and repeat sweeps. Provision the actual scheduler and test its identity before opening admission. |
+| 03 Chapter identification | a519c3c, 84ba6f7 | Admin review and audit, combined bilingual labels, student schedule and profile. Confirm official names and medium for each live set. |
+| 04 References | 602bf44, c948036 | Frozen revision with original mock and set IDs, chapters and concepts. Authenticated owner reads references and another family is denied. No key is returned. |
+| 05 Mock schedule | 5b23e9b, 84ba6f7 | IST calendar, overrides, close timestamp and sequential entry. Exercise actual browser timing and Firestore rules with the deployed configuration before opening sessions. |
+| 06 Championship | e050e32, 0f373e2, 84ba6f7 | Reviewed evidence, approved rule revisions, publication after March, private results, approval and per-student reward claims. Emulator verifies certificate approval and duplicate rejection. Cash enablement and live financial acceptance remain outstanding. |
+| 07 Reconciliation | 7151a4e, 84ba6f7 | Annual mock mapping checks 20 approved sets and 500 distinct bilingual pairs. Emulator preserves the pre-existing ID, applies 20 sessions and rejects replay. Existing QuizClash records require individual review and conversion to approved drafts. |
+| 08 Production | 84ba6f7 and PR head | 12-column validation, 50-pair staging, independent bank review. The real V5 checkpoint, source inventory, outstanding chapter allocation and production persistence are unverified. No real questions generated or imported. |
 
-The calendar CSVs are templates. The Admin annual CSV requires 20 distinct sets in selection order, matching board, standard and subject, bilingual metadata, approved status, access category, 500 distinct question IDs and no matching normalized stems. It does not verify textbook truth, semantic uniqueness or the previously approved distribution. It does not publish or modify schedules. Legacy schedule operations still require a separate review for active attempts, prior results, closing windows and access policy.
+## Reproducibility
 
-## Content integration and mixed curriculum
+An isolated checkout at 03911b2 resolved the prior dependency failures. The release workflow installs the lockfile, typechecks, runs Vitest, then exercises demo Firestore rules, IBA, wallet, authentication, production build and local smoke checks. [Run 49485346135](https://github.com/ilureboot-art/vidyaeducare/actions/runs/49485346135) passed for 84ba6f7. Check the PR for subsequent runs. The authenticated suite extends the existing emulator test with additional assertions.
 
-No authenticated source material, outstanding chapter ledger or verified completed mocks were available. Zero real MCQs produced, imported or assigned. Synthetic fixtures are excluded. Test set chapter approval writes metadata and an audit record through a role-checked transaction. Deploy and test the matching rules before enabling this feature. Changing question bank content requires fresh review. Existing schedule copies require separate reconciliation.
+## Production access and recovery
 
-The mixed Admin review expects a pre-approved DRAFT in quizClashTournaments with standard, year, subjectIds, dateTime, closesAt, duration in minutes, revision and optional allocation and chapterQuotas. It reads published completed scheduledTests with originalDate or dateTime, completedAt, subjectId, approval, revision and chapter snapshots. It reads verified independent bilingual candidates from quizClashQuestionBank. These are implementation contracts awaiting live schema reconciliation. Missing records must remain blocked. Freeze stores a private curriculumRevisions document, question mapping and audit entry. The student route projects references for a parent's own standard-matched child. No questions or keys are sent by that route.
+The [read-only identity check](https://github.com/ilureboot-art/vidyaeducare/actions/runs/49483022994) was rejected by the existing Workload Identity Federation attribute condition before reading project data. The workflow is now manual to avoid repeated failed exchanges. No provider or role settings changed. The aggregate probe does not replace a reviewed inventory. Use the existing read-only command in README.md on a trusted runner and store the raw manifest privately. Verify the project, database, active SHA, traffic split, PITR horizon, backup snapshot and a separate restore before a release. The application follows main, so even a merge is a deployment decision.
 
-New attempt admission defaults off. The session endpoint uses server deadlines, revisions and transactional finalization. Expired sessions finalize on access or through the privileged expiry endpoint in batches of 50. No automatic worker was activated. Publication, timed student play UI, live access verification, financial integration and reconciliation with historical 15-minute ranking limits remain outstanding. No existing competition was published, migrated or settled.
+## Controls and rollback
 
-## Championship and finance
-
-Admin proposals are isolated by academic starting year and standard. Explicit weights, participation, threshold, eligibility criteria, tie policy, champion rule and proposed reward are stored in immutable proposal documents with a separate audit entry. Non-empty reward proposals require finance permission. No annual formula or reward is active. Preview tests cover year, standard, duplicate results and unresolved single-winner ties. Approved result ingestion, approval workflow, publication, transaction deduplication and wallet integration remain outstanding.
-
-## Acceptance
-
-Latest focused Vitest run using in-memory branch sources, Node 24 and Vitest 2.1.9, passed 71 tests in seven suites.
-
-| Suite | Passed |
-| --- | ---: |
-| V12.2 academic logic | 14 |
-| Bulk schedule | 9 |
-| QuizClash prize policy | 18 |
-| QuizClash ranking | 13 |
-| IBA Firestore rule checks | 11 |
-| Wallet reconciliation | 3 |
-| Prior assessment regression | 3 |
-
-Earlier broad run in this workspace passed 202 tests with six skipped and 12 suites failing to load next/server. Local package files and .next were unreadable or corrupt. TypeScript reported invalid characters in lucide-react declarations. Workspace writes failed with EROFS. Syntax transpilation checks are limited and cannot certify type safety. No successful fresh full build, emulator suite, end-to-end Admin transaction, student smoke test, release approval, rollback rehearsal, production persistence or deployment evidence is available. The new branch-only workflow contains no deployment step. Verify a complete independent run before release.
+- Keep ENABLE_V122_MIGRATION, ENABLE_V122_QUIZ_ADMISSION and ENABLE_V122_ANNUAL_CREDIT unset during inspection. They gate independent operations.
+- Verify the deployed rules and exclusive scheduler caller. Set V122_SCHEDULER_EMAIL to a dedicated project service account. Run the reviewed scheduler script only after deployment and verify repeat sweeps and the overdue backlog. No job was provisioned here.
+- Validate scope, student impact, history, active attempts, exceptions, medium, semantic review, migration digest and actual database restore before mapping. Mapping writes a future-date transaction and an audit record. Historical rows remain unchanged. Re-read affected records after application.
+- On incident, close new admission and migration first. Preserve attempts, snapshots, audit records and reward claims. Restore the previously verified serving build and rules through the approved release process. Reconcile only affected records from the backup in an isolated database. Never reset the production database or replay wallet credits.
+- No production cleanup, migration, ranking publication, reward allocation, merge or rollout has been performed. UI smoke checks cover response codes, not a full authenticated browser walkthrough.

@@ -37,16 +37,47 @@ async function materials(){
   const [files]=await getStorage(app).bucket(bucket).getFiles({prefix});
   return files.map(f=>({name:f.name,generation:f.metadata.generation,size:f.metadata.size,hash:f.metadata.md5Hash}));
 }
+// Pin all pages to one server snapshot; never silently fall back to live reads.
+async function paged(query, label, readTime){
+  const {FieldPath}=require('firebase-admin/firestore');
+  const docs=[]; const seen=new Set(); let cursor;
+  const ordered=query.orderBy(FieldPath.documentId());
+  for(;;){
+    const page=await retry(async()=>db.runTransaction(tx=>tx.get(
+      (cursor?ordered.startAfter(cursor):ordered).limit(100)
+    ),{readOnly:true,readTime}));
+    for(const doc of page.docs){
+      if(seen.has(doc.id)) throw Error('Duplicate document in '+label);
+      seen.add(doc.id); docs.push(doc);
+    }
+    console.error(label+': '+docs.length+' documents');
+    if(page.size<100) break;
+    cursor=page.docs[page.docs.length-1];
+  }
+  const count=await retry(()=>db.runTransaction(tx=>tx.get(query.count()),{readOnly:true,readTime}));
+  if(count.data().count!==docs.length) throw Error('Incomplete snapshot: '+label);
+  return {docs};
+}
+async function retry(fn){
+  for(let i=0;;i++){
+    try{return await fn();}
+    catch(e){if(i>=3||![4,8,10,14].includes(Number(e.code)))throw e;
+      await new Promise(r=>setTimeout(r,1000*2**i));}
+  }
+}
 async function academic(){
   const collections=(await db.listCollections()).map(c=>c.id).filter(id=>/academic|question|mock|test|quizclash|study|chapter|material/i.test(id));
-  return db.runTransaction(async tx=>{
-    const sets=await tx.get(db.collection('testSets'));
-    const mocks=await tx.get(db.collection('scheduledTests'));
-    const quizzes=await tx.get(db.collection('quizClashTournaments'));
-    const results=await tx.get(db.collection('testResults').select('testId'));
-    const ranks=await tx.get(db.collection('leaderboard').select('testId'));
-    const students=await tx.get(db.collection('students').select('academic.standard','academic.board','academic.subjects','archived'));
-    const quizResults=await tx.get(db.collection('quizClashResults').select('eventId','competitionId','tournamentId'));
+  const anchor=await retry(()=>db.collection('testSets').limit(1).get());
+  const readTime=anchor.readTime;
+  if(!readTime) throw Error('Snapshot read time unavailable');
+  {
+    const sets=await paged(db.collection('testSets'),'testSets',readTime);
+    const mocks=await paged(db.collection('scheduledTests'),'scheduledTests',readTime);
+    const quizzes=await paged(db.collection('quizClashTournaments'),'quizClashTournaments',readTime);
+    const results=await paged(db.collection('testResults').select('testId'),'testResults',readTime);
+    const ranks=await paged(db.collection('leaderboard').select('testId'),'leaderboard',readTime);
+    const students=await paged(db.collection('students').select('academic.standard','academic.board','academic.subjects','archived'),'students',readTime);
+    const quizResults=await paged(db.collection('quizClashResults').select('eventId','competitionId','tournamentId'),'quizClashResults',readTime);
     const rows=(snapshot,kind)=>snapshot.docs.map(doc=>{
       const {standard,board,subject,testSetId,status,activeAttempts,dateTime,startsAt,duration,closesAt}=doc.data();
       return {id:doc.id,kind,standard,board,subject,testSetId,status,activeAttempts,
@@ -60,8 +91,11 @@ async function academic(){
       if(id) protectedIds.add('quiz/'+id);
     }
     const cohort=students.docs.map(d=>({...d.get('academic'),archived:d.get('archived')}));
-    return {collections,...inventory(Number(process.argv[2]),banks,events,protectedIds,Date.now(),cohort)};
-  },{readOnly:true});
+    const languageCounts={mr:0,en:0};
+    for(const bank of banks) for(const q of Array.isArray(bank.questions)?bank.questions:[])
+      for(const lang of ['mr','en']) if(typeof q?.text?.[lang]==='string'&&q.text[lang].trim()) languageCounts[lang]++;
+    return {collections,snapshotReadTime:readTime.toDate().toISOString(),languageCounts,...inventory(Number(process.argv[2]),banks,events,protectedIds,Date.now(),cohort)};
+  }
 }
 async function main(){
   if(process.env.FIRESTORE_EMULATOR_HOST||process.env.STORAGE_EMULATOR_HOST||process.env.FIREBASE_STORAGE_EMULATOR_HOST)

@@ -63,6 +63,8 @@ it('isolates annual rankings and rejects unapproved or duplicate input',()=>{
   const row={year:2026,standard:5,eventId:'a',studentId:'s',kind:'mock' as const,subject:'math',score:25,finalized:true,eligible:true};
   const rows=[row,{...row,year:2025},{...row,standard:6},{...row,kind:'quiz' as const,score:10}];
   expect(annualPreview(rules,rows)).toMatchObject({champions:[{percent:76,participation:2}],rewardsEnabled:false});
+  expect(annualPreview({...rules,champion:'single_first'},[...rows,...rows.map(r=>({...r,studentId:'t'}))]))
+    .toMatchObject({requiresDecision:true,champions:[],published:false,rewardsEnabled:false});
   expect(()=>annualPreview({...rules,approved:false},rows)).toThrow();
   expect(()=>annualPreview(rules,[row,row])).toThrow();
 });

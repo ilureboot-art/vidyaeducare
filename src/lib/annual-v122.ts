@@ -1,7 +1,7 @@
 type Result={year:number;standard:number;studentId:string;eventId:string;kind:'mock'|'quiz';
   subject:string;score:number;finalized:boolean;eligible:boolean};
 type Rules={year:number;standard:number;revision:string;approved:boolean;minParticipation:number;
-  qualifyingPercent:number;mockWeight:number;quizWeight:number;top:number;tie:'shared'|'participation'};
+  qualifyingPercent:number;mockWeight:number;quizWeight:number;top:number;champion?:'all_first'|'single_first';tie:'shared'|'participation'};
 
 // Calculation only. No publication or financial effects.
 export function annualPreview(r:Rules,results:Result[]){
@@ -11,9 +11,9 @@ export function annualPreview(r:Rules,results:Result[]){
     r.mockWeight+r.quizWeight!==100||!['shared','participation'].includes(r.tie)) throw Error('Approved annual rules required');
   const groups=new Map<string,Result[]>();
   for(const result of results){
-    if(result.year!==r.year||result.standard!==r.standard||!result.finalized||!result.eligible) continue;
+    if(result.year!==r.year||result.standard!==r.standard||result.finalized!==true||result.eligible!==true) continue;
     const rows=groups.get(result.studentId)??[];
-    if(!result.studentId||!result.eventId||!Number.isInteger(result.score)||result.score<0||result.score>25||
+    if(!['mock','quiz'].includes(result.kind)||!result.studentId||!result.eventId||!Number.isInteger(result.score)||result.score<0||result.score>25||
       rows.some(x=>x.eventId===result.eventId&&x.kind===result.kind)) throw Error('Invalid or duplicate annual result');
     groups.set(result.studentId,[...rows,result]);
   }
@@ -33,5 +33,7 @@ export function annualPreview(r:Rules,results:Result[]){
     if(!i||order(ranked[i-1],row)) rank=i+1;
     return {...row,rank};
   }).filter(x=>x.rank<=r.top);
-  return {revision:r.revision,standings,toppers,champions:toppers.filter(x=>x.rank===1),published:false,rewardsEnabled:false};
+  const leaders=toppers.filter(x=>x.rank===1);
+  const requiresDecision=r.champion==='single_first'&&leaders.length>1;
+  return {revision:r.revision,standings,toppers,requiresDecision,champions:requiresDecision?[]:leaders,published:false,rewardsEnabled:false};
 }

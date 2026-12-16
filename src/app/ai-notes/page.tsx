@@ -263,7 +263,7 @@ function AiNotesPageContent() {
         );
     }
 
-    const isLocked = !user && trialCount >= GUEST_TRIAL_LIMIT;
+    const isLocked = !user;
 
     return (
         <div className="w-full max-w-4xl mx-auto space-y-6">
@@ -280,12 +280,12 @@ function AiNotesPageContent() {
                 <Alert className={isLocked ? "bg-red-50 border-red-200 print:hidden" : "bg-primary/5 border-primary/20 print:hidden"}>
                     {isLocked ? <Lock className="h-4 w-4 text-red-600" /> : <Sparkles className="h-4 w-4 text-primary" />}
                     <AlertTitle className={isLocked ? "text-red-700 font-black" : "text-primary font-black uppercase tracking-tight"}>
-                        {isLocked ? "TRIAL LIMIT REACHED" : `FREE QUICKNOTES TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Generations Left)`}
+                        {isLocked ? "SIGN IN REQUIRED" : `FREE QUICKNOTES TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Generations Left)`}
                     </AlertTitle>
                     <AlertDescription className="text-xs">
                         {isLocked 
                             ? "You have reached the 5-page trial limit. Upgrade to use QuickNotes without limits." 
-                            : "No registration required. Instantly convert textbooks into bilingual structured summaries."}
+                            : "An authenticated account is required for limited free AI trials."}
                         <Link href="/signup" className="ml-2 underline font-bold">Sign up for full access.</Link>
                     </AlertDescription>
                 </Alert>

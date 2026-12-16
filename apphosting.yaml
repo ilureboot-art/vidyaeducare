@@ -35,3 +35,8 @@ env:
     value: "quizclash-scheduler@vidyaeducare.iam.gserviceaccount.com"
     availability:
       - RUNTIME
+
+  - variable: ENABLE_V122_AI_UNPAID_TRIAL
+    value: "0"
+    availability:
+      - RUNTIME

@@ -178,6 +178,7 @@ function AiNotesPageContent() {
             board: "Universal"
         };
 
+        if (!user || !hasActivePackage) { toast({variant:'destructive',title:'Sign in and activate AI Notes Generator'}); return; }
         setIsGenerating(true);
         setResult(null);
 
@@ -188,7 +189,7 @@ function AiNotesPageContent() {
                 subject: 'Academic General',
                 standard: academic.standard,
                 board: academic.board,
-            });
+            }, await user!.getIdToken());
             
             if (response && 'error' in response) {
                 toast({ variant: 'destructive', title: "QuickNotes Error", description: response.error as string });

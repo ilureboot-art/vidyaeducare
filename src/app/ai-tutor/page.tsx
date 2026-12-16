@@ -33,8 +33,21 @@ function AiTutorPageContent() {
     const [result, setResult] = useState<SolveDoubtOutput | null>(null);
     const [isLoadingAccess, setIsLoadingAccess] = useState(true);
     const [hasActivePackage, setHasActivePackage] = useState(false);
+    const [trialRemaining,setTrialRemaining] = useState(0);
     
     const [trialCount, setTrialCount] = useState(0);
+
+    useEffect(()=>{
+      if(!user){setTrialRemaining(0);return;}
+      let live=true;
+      void user.getIdToken().then(token=>fetch('/api/student/ai-trial-status',{
+        headers:{Authorization:'Bearer '+token},cache:'no-store'
+      })).then(response=>response.ok?response.json():null).then(data=>{
+        if(live)setTrialRemaining(data?.enabled?Number(data.doubtRemaining)||0:0);
+      }).catch(()=>{if(live)setTrialRemaining(0);});
+      return()=>{live=false;};
+    },[user]);
+
 
     useEffect(() => {
         if (typeof window !== 'undefined' && !user) {
@@ -180,7 +193,7 @@ function AiTutorPageContent() {
             board: "Universal"
         };
 
-        if (!user || !hasActivePackage) { toast({variant:'destructive',title:'Sign in and activate AI Doubt Solver'}); return; }
+        if (!user || (!hasActivePackage && trialRemaining<=0)) { toast({variant:'destructive',title:'Sign in or activate AI Doubt Solver'}); return; }
         setIsSolving(true);
         setResult(null);
 
@@ -190,6 +203,7 @@ function AiTutorPageContent() {
                 context: context,
                 image: undefined
             }, await user!.getIdToken());
+            if(!hasActivePackage)setTrialRemaining(n=>Math.max(0,n-1));
             if (response && 'error' in response) {
                 toast({ variant: 'destructive', title: "Doubt Solver Error", description: response.error as string });
             } else {
@@ -217,7 +231,7 @@ function AiTutorPageContent() {
         );
     }
 
-    if (user && !hasActivePackage) {
+    if (user && !hasActivePackage && trialRemaining<=0) {
         return (
             <div className="w-full max-w-2xl mx-auto py-12">
                 <Card className="text-center p-12 border-none shadow-2xl ring-1 ring-primary/10 overflow-hidden rounded-[3rem]">

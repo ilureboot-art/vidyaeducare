@@ -260,7 +260,7 @@ function AiTutorPageContent() {
         );
     }
 
-    const isLocked = !user && trialCount >= GUEST_TRIAL_LIMIT;
+    const isLocked = !user;
 
     return (
         <div className="w-full max-w-3xl mx-auto space-y-6">
@@ -277,12 +277,12 @@ function AiTutorPageContent() {
                 <Alert className={isLocked ? "bg-red-50 border-red-200 print:hidden" : "bg-accent/5 border-accent/20 print:hidden"}>
                     {isLocked ? <Lock className="h-4 w-4 text-red-600" /> : <Sparkles className="h-4 w-4 text-accent" />}
                     <AlertTitle className={isLocked ? "text-red-700 font-black" : "text-accent font-black"}>
-                        {isLocked ? "TRIAL LIMIT REACHED" : `FREE AI SOLVER TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Queries Left)`}
+                        {isLocked ? "SIGN IN REQUIRED" : `FREE AI SOLVER TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Queries Left)`}
                     </AlertTitle>
                     <AlertDescription className="text-xs">
                         {isLocked 
                             ? "You have used your 5 free trial queries. Please join Vidya EduCare for unlimited AI Doubt Solver access." 
-                            : "No registration required. Get instant conceptual clarity for your academic doubts."}
+                            : "An authenticated account is required for limited free AI trials."}
                         <Link href="/signup" className="ml-2 underline font-bold">Sign up now.</Link>
                     </AlertDescription>
                 </Alert>

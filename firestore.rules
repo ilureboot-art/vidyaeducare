@@ -92,6 +92,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Server-authoritative unpaid AI trial counters. Clients cannot mint quota.
+    match /aiTrialsV122/{uid} { allow read, write: if false; }
+
     match /aiAccess/{uid} {
       allow read: if isOwner(uid) || isAdmin();
       allow write: if configurationAdmin();

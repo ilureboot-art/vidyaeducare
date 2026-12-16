@@ -180,6 +180,7 @@ function AiTutorPageContent() {
             board: "Universal"
         };
 
+        if (!user || !hasActivePackage) { toast({variant:'destructive',title:'Sign in and activate AI Doubt Solver'}); return; }
         setIsSolving(true);
         setResult(null);
 
@@ -188,7 +189,7 @@ function AiTutorPageContent() {
                 userDoubt: queryText,
                 context: context,
                 image: undefined
-            });
+            }, await user!.getIdToken());
             if (response && 'error' in response) {
                 toast({ variant: 'destructive', title: "Doubt Solver Error", description: response.error as string });
             } else {

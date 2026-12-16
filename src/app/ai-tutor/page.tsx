@@ -98,7 +98,8 @@ function AiTutorPageContent() {
                             setIsLoadingAccess(false);
                         }
                     }, () => {
-                        setHasActivePackage(!studentSnap.empty);
+                        // An interrupted entitlement lookup cannot grant premium AI access.
+                        setHasActivePackage(false);
                         setIsLoadingAccess(false);
                     });
 

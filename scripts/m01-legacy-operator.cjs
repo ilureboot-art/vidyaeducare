@@ -49,7 +49,7 @@ async function docs(col){
  return all;
 }
 async function main(){
- const [tests,students]=await Promise.all([docs('scheduledTests'),docs('students')]);
+ const [tests,students,results]=await Promise.all([docs('scheduledTests'),docs('students'),docs('testResults')]);
  let latest=0;
  for(const row of tests){
   const t=row.data();
@@ -65,6 +65,25 @@ async function main(){
   }
  }
  if(latest)summary.latestKnownScheduledDeadline=format(latest);
+ summary.historicalResultCount=results.length;
+ summary.invalidResultRecords=0;
+ summary.duplicateStudentTestPairs=0;
+ summary.resultStudentReferencesMissing=0;
+ const studentIds=new Set(students.map(x=>x.id));
+ const existingPairs=new Set();
+ for(const row of results){
+  const data=row.data(),id=data.studentId,testId=data.testId;
+  if(typeof id!=='string'||!id||typeof testId!=='string'||!testId||
+     typeof data.rawScore!=='number'||!Number.isFinite(data.rawScore)||
+     typeof data.totalQuestions!=='number'||!Number.isFinite(data.totalQuestions)||
+     data.rawScore<0||data.rawScore>data.totalQuestions){
+   summary.invalidResultRecords++;continue;
+  }
+  if(!studentIds.has(id))summary.resultStudentReferencesMissing++;
+  const pair=JSON.stringify([id,testId]);
+  if(existingPairs.has(pair))summary.duplicateStudentTestPairs++;
+  existingPairs.add(pair);
+ }
  const parents=[...new Set(students.map(x=>x.get('parentId')).filter(x=>typeof x==='string'&&x))].sort();
  summary.parentsToNotify=parents.length;
  const noticePath=(uid)=>'notifications/m01-'+runId+'-'+crypto.createHash('sha256').update(uid).digest('hex').slice(0,24);
@@ -75,6 +94,8 @@ async function main(){
   freezeDoc.get('submissionDeadline')?.toDate?.().toISOString()===deadlineRaw;
  const blockers=[];
  if(summary.unknownWindowRecords)blockers.push('UNKNOWN_SCHEDULED_TEST_WINDOWS');
+ if(summary.invalidResultRecords||summary.duplicateStudentTestPairs||summary.resultStudentReferencesMissing)
+  blockers.push('LEGACY_RESULT_CONFLICTS_REQUIRE_RECONCILIATION');
  if(!parents.length)blockers.push('NO_PARENT_ACCOUNTS_FOUND');
  if(latest>deadlineMs)blockers.push('DRAIN_DEADLINE_PRECEDES_ACTIVE_SCHEDULE');
  if(summary.freezeDocumentExists&&!summary.freezeDocumentMatches)blockers.push('FREEZE_DOCUMENT_CONFLICT');

@@ -25,13 +25,14 @@ export function scheduledMonthInIndia(dateTime: string): number | null {
   return Number.isInteger(value) && value >= 1 && value <= 12 ? value : null;
 }
 
-export function isFreeMonthMockTest(test: Pick<ScheduledTest, 'dateTime'>): boolean {
+export function isFreeMonthMockTest(test: Pick<ScheduledTest, 'dateTime' | 'accessCategory'>): boolean {
+  if(test.accessCategory) return test.accessCategory==='FREE';
   return scheduledMonthInIndia(test.dateTime) === FREE_MOCK_TEST_MONTH;
 }
 
 export function getMockTestAccess(
   subscribed: boolean | undefined,
-  test: Pick<ScheduledTest, 'dateTime'>,
+  test: Pick<ScheduledTest, 'dateTime' | 'accessCategory'>,
   entitlement?: StudentProfile['mockTestEntitlement'],
   now = new Date(),
 ): MockTestAccess {

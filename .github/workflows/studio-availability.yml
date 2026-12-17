@@ -1,0 +1,29 @@
+name: Studio public availability
+on:
+  pull_request:
+    branches: [main]
+    types: [synchronize]
+    paths: [.github/workflows/studio-availability.yml]
+permissions: {}
+jobs:
+  public-pages:
+    if: github.event.pull_request.number == 36 && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check existing public pages and unauthenticated access responses
+        shell: bash
+        run: |
+          set -euo pipefail
+          site=https://studio--vidyaeducare.us-central1.hosted.app
+          failures=0
+          for route in / /test-schedule /quiz-clash /profile /login /api/quiz-clash/access?manage=1 /api/admin/schedules/inventory /api/student/quizclash-v12/curriculum; do
+            code=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$site$route") || code=000
+            echo "$route HTTP $code"
+            case "$route" in
+              /api/quiz-clash/*) [[ "$code" == 401 ]] || failures=1 ;;
+              /api/*) [[ "$code" == 401 || "$code" == 404 ]] || failures=1 ;;
+              *) [[ "$code" == 200 ]] || failures=1 ;;
+            esac
+          done
+          exit "$failures"

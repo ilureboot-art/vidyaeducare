@@ -12,3 +12,31 @@ runConfig:
 env:
   - variable: GEMINI_API_KEY
     secret: GEMINI_API_KEY
+
+  - variable: ENABLE_V122_MIGRATION
+    value: "0"
+    availability:
+      - RUNTIME
+  - variable: ENABLE_V122_QUIZ_ADMISSION
+    value: "0"
+    availability:
+      - RUNTIME
+  - variable: ENABLE_V122_ANNUAL_CREDIT
+    value: "0"
+    availability:
+      - RUNTIME
+
+  - variable: ENABLE_SECURE_MOCK_ADMISSION
+    value: "0"
+    availability:
+      - RUNTIME
+
+  - variable: V122_SCHEDULER_EMAIL
+    value: "quizclash-scheduler@vidyaeducare.iam.gserviceaccount.com"
+    availability:
+      - RUNTIME
+
+  - variable: ENABLE_V122_AI_UNPAID_TRIAL
+    value: "0"
+    availability:
+      - RUNTIME

@@ -1,3 +1,4 @@
+import {mockClose} from '@/lib/mock-window';
 import type { ScheduledTest } from './test-schedule';
 
 export type MockTestAccessType =
@@ -33,7 +34,7 @@ export function getMockTestWindowStatus(
 ): MockTestWindowStatus {
   const startsAt = new Date(test.dateTime);
   if (Number.isNaN(startsAt.getTime())) return 'COMPLETED';
-  const endsAt = new Date(startsAt.getTime() + (test.duration || 30) * 60_000);
+  const endsAt = mockClose(test);
   if (now < startsAt) return 'UPCOMING';
   if (now < endsAt) return 'LIVE';
   return 'COMPLETED';

@@ -46,13 +46,18 @@ export function scoreSelections(questions: Question[], answers: AnswerSelections
     return [id, { en: q.options.en[index], mr: q.options.mr[index] }];
   })) };
 }
-export function attemptWindow(test: { dateTime: string; duration: number }, now: number) {
+export function attemptWindow(test: { dateTime: string; duration: number; closesAt?:string }, now: number) {
   const startsAt = Date.parse(test.dateTime);
   if (!Number.isFinite(startsAt) || !Number.isInteger(test.duration) || test.duration < 1 || test.duration > 300) throw new TestEngineError('The test schedule requires academic review.', 409);
   if (now < startsAt) throw new TestEngineError('The scheduled test has not started.', 409);
-  const windowEnd = startsAt + test.duration * 60000;
+  const duration=test.duration*60000;
+  const windowEnd=test.closesAt?Date.parse(test.closesAt):startsAt+duration;
+  if(!Number.isFinite(windowEnd)||windowEnd<startsAt+duration)
+    throw new TestEngineError('Invalid availability window.',409);
+  if(test.closesAt&&now<windowEnd&&now+duration>windowEnd)
+    throw new TestEngineError('Full-duration entry has closed.',409);
   const live = now < windowEnd;
-  return { live, windowEnd, deadline: live ? windowEnd : now + test.duration * 60000 };
+  return { live, windowEnd, deadline: live && !test.closesAt ? windowEnd : now + test.duration * 60000 };
 }
 /** Never trust the legacy client-editable paid flag for a server attempt. */
 export function verifiedAccess(entitlement: any, order: any, uid: string, test: { dateTime: string }, now: Date): MockTestAccessType {

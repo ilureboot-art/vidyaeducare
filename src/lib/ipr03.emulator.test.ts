@@ -181,7 +181,109 @@ it.skipIf(!enabled)(
       expect(
         (await db.collection("quizClashAccessHistory").get()).size,
       ).toBeGreaterThanOrEqual(6);
+      const mixed=await import('@/app/api/admin/schedules/mixed/route');
+      const curriculum=await import('@/app/api/student/quizclash-v12/curriculum/route');
+      const attempt=await import('@/app/api/student/quizclash-v12/attempt/route');
+      const sweep=await import('@/app/api/admin/schedules/expiry/route');
+      const base=Date.parse('2024-06-14T05:30:00Z');
+      const pair=(id:string)=>({id,text:{en:'English '+id,mr:'मराठी '+id},options:{en:['a','b','c','d'],mr:['१','२','३','४']},correctAnswer:{en:'a',mr:'१'}});
+      const subjects=['math','science'];
+      const standard='4th';
+      for(const subject of subjects){
+        await write('testSets/'+subject,{academicRevision:'mock1',approval:'APPROVED',questions:Array.from({length:25},(_,i)=>pair(subject+i))});
+        await write('scheduledTests/'+subject,{standard,subject,subjectId:subject,testSetId:subject,
+          dateTime:'2024-06-07T05:30:00Z',completedAt:base-86400000,status:'COMPLETED',approval:'APPROVED',
+          published:true,revision:'mock1',chapters:[{part:'I',number:'1',mr:'एक',en:'One',concepts:['a']}]});
+      }
+      await Promise.all(Array.from({length:25},(_,i)=>write('quizClashQuestionBank/q'+i,
+        {...pair('q'+i),standard,sourceId:i<13?'math':'science',part:'I',chapter:'1',concept:'a',verified:true,equivalent:true,independent:true})));
+      await write('quizClashTournaments/mixed',{standard,subjectIds:subjects,year:2024,revision:'v1',duration:20,
+        dateTime:new Date(base).toISOString(),closesAt:new Date(base+3600000).toISOString(),status:'DRAFT',
+        approval:'APPROVED',published:false});
+      clock.mockReturnValue(base-1000);
+      await call(mixed.POST,parent,{id:'mixed'},403);
+      const checked=await call(mixed.POST,admin,{id:'mixed'});
+      expect(checked.review.references).toHaveLength(2);
+      const confirm={id:'mixed',confirm:checked.digest};
+      await call(mixed.POST,admin,confirm);
+      await call(mixed.POST,admin,{...confirm,action:'publish'},409);
+      vi.stubEnv('ENABLE_V122_QUIZ_ADMISSION','1');
+      await call(mixed.POST,admin,{...confirm,action:'publish'});
+      await call(curriculum.GET,foreign,undefined,404);
+      const shown=await call(curriculum.GET,parent);
+      expect(shown.rows[0].references).toHaveLength(2);
+      expect(JSON.stringify(shown)).not.toContain('correctAnswer');
+      clock.mockReturnValue(base+2400000);
+      const command={eventId:'mixed',action:'start'};
+      const live=await call(attempt.POST,parent,command);
+      expect(live.state.deadline).toBe(base+3600000);
+      expect(JSON.stringify(live)).not.toContain('correctAnswer');
+      await call(attempt.POST,parent,{...command,action:'answer',id:'q0',index:0,revision:0});
+      clock.mockReturnValue(base+2400001);
+      await call(attempt.POST,parent,command,409,'t');
+      clock.mockReturnValue(base+3600000);
+      expect((await call(sweep.POST,admin,{})).examined).toBe(1);
+      expect((await call(sweep.POST,admin,{})).examined).toBe(0);
+      expect((await call(attempt.POST,parent,{...command,action:'status'})).result.score).toBe(1);
+      const annual=await import('@/app/api/admin/schedules/championship/route');
+      const review=await import('@/app/api/admin/schedules/championship/review/route');
+      // Isolate the student and competition from legacy fixture records.
+      const settings={year:2024,standard:4,top:1,minParticipation:1,qualifyingPercent:0,mockWeight:0,quizWeight:100,
+        method:'weighted_mean',tie:'shared',champion:'all_first',eligibility:'All finalized quiz attempts',rewardType:'certificate',amountPaise:0};
+      const propose=await annual.POST(new NextRequest('http://localhost/api/admin/schedules/championship',{
+        method:'POST',headers:{Authorization:'Bearer '+admin.idToken},body:JSON.stringify(settings)}));
+      expect(propose.status).toBe(200);
+      const {revision}=await propose.json();
+      const annualAction=(action:string,digest?:string,status=200)=>call(review.POST,admin,{year:2024,standard:4,revision,action,digest},status);
+      await annualAction('approveRules');
+      const report=await annualAction('calculate');
+      expect(report.report.champions[0].studentId).toBe('s');
+      await annualAction('approveResults',report.digest);
+      await annualAction('publish',report.digest,409);
+      clock.mockReturnValue(start-50000); // Return to the authentication clock after simulating the academic year.
+      await annualAction('publish',report.digest);
+      await annualAction('allocate',report.digest,409);
+      const own=await import('@/app/api/student/championship/route');
+      expect((await call(own.GET,parent,undefined,200,'s&scope=2024-4')).result.champion).toBe(true);
+      await call(own.GET,foreign,undefined,404,'s&scope=2024-4');
+      await annualAction('approveReward',report.digest);
+      await annualAction('allocate',report.digest);
+      await annualAction('allocate',report.digest,409);
+      expect((await db.collection('annualChampionships/2024-4/claims').get()).size).toBe(1);
+      const upload=await import('@/app/api/admin/question-bank/mixed/route');
+      const {bilingualColumns}=await import('@/lib/academic-import');
+      const row=Object.fromEntries(bilingualColumns.map((field,i)=>[field,i===0?'Independent fixture':i===1?'स्वतंत्र नमुना':String(i<10?i:i-8)]));
+      const csv={sourceId:'math',chapter:'1',part:'I',concept:'a',textbook:'Test reference',columns:bilingualColumns,
+        rows:[row],verified:true,equivalent:true,independent:true};
+      await call(upload.POST,parent,csv,403);
+      expect((await call(upload.POST,admin,csv)).approved).toBe(1);
+      await call(upload.POST,admin,csv,400);
+      expect((await db.collection('quizClashQuestionBank').get()).size).toBe(26);
+      const mapping=await import('@/app/api/admin/schedules/reconcile/route');
+      const ids=Array.from({length:20},(_,i)=>'yearSet'+i);
+      const year=new Date(start).getUTCFullYear()+1;
+      const baseSet={standard:'5th',board:'SSC',subject:'Math',medium:'English',approval:'APPROVED',
+        accessCategory:'FREE',chapters:[{part:'I',number:'1',mr:'एक',en:'One',concepts:['a']}]};
+      await Promise.all(ids.map((id,i)=>write('testSets/'+id,{...baseSet,name:id,academicRevision:'r1',setNumber:String(i+1),
+        questions:Array.from({length:25},(_,j)=>pair(id+'-'+j))})));
+      await write('scheduledTests/preservedId',{...baseSet,testSetId:ids[0],duration:30,dateTime:year+'-06-02T05:30:00Z'});
+      const plan={year,ids,subjectId:'math',medium:'English',start:'11:00',close:'14:00'};
+      await call(mapping.POST,parent,plan,403);
+      const preview=await call(mapping.POST,admin,plan);
+      expect(preview.dryRun).toBe(true);
+      expect(preview.changes).toHaveLength(20);
+      expect(preview.changes[0].id).toBe('preservedId');
+      expect((await db.doc('scheduledTests/preservedId').get()).get('duration')).toBe(30);
+      const apply={...plan,confirm:preview.digest};
+      await call(mapping.POST,admin,apply,409);
+      vi.stubEnv('ENABLE_V122_MIGRATION','1');
+      await call(mapping.POST,admin,{...apply,close:'15:00'},409);
+      await call(mapping.POST,admin,apply);
+      expect((await db.doc('scheduledTests/preservedId').get()).get('duration')).toBe(20);
+      await call(mapping.POST,admin,apply,409);
+      expect((await db.collection('scheduledTests').where('standard','==','5th').get()).size).toBe(20);
     } finally {
+      vi.unstubAllEnvs();
       clock.mockRestore();
     }
   },

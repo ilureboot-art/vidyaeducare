@@ -1,0 +1,45 @@
+{
+  "checkpoint": "LOCAL-DRAFT-V41-100-PAIRS",
+  "status": "DRAFT_PENDING_ACADEMIC_REVIEW",
+  "standard": 4,
+  "subject": "Environmental Studies",
+  "textbookPart": 2,
+  "chapters": [
+    {
+      "number": 4,
+      "marathi": "शिवरायांचे बालपण",
+      "english": "Shivaji's Childhood",
+      "bilingualPairs": 50,
+      "englishTextbookPages": "22-26"
+    },
+    {
+      "number": 5,
+      "marathi": "शिवरायांचे शिक्षण",
+      "english": "Shivaji's Education",
+      "bilingualPairs": 50,
+      "englishTextbookPages": "27-30"
+    }
+  ],
+  "totalBilingualPairs": 100,
+  "totalLanguageVersions": 200,
+  "sourceTextbook": "403000869.pdf",
+  "sourceMarathiTextbook": "401000869.pdf",
+  "sourceNote": "English PDF directly inspected; Marathi legacy-font extraction needs human fidelity review",
+  "fileSha256": {
+    "std4_evs2_master_bilingual.csv": "d92792ed1dc33a273161725874370198cb7d1b74d5d266c3161667c14e2eefa4",
+    "std4_evs2_ch4_importer.csv": "e46163e21cc3a9d7d3e2351312087407ba930f07f03ac45fc2c85ba3460b16f5",
+    "std4_evs2_ch5_importer.csv": "1dfb0a69f07c094688d01df9c6e17feab5c9458d6bcd01a77ff7ace82db54d60"
+  },
+  "structuralValidation": "PASS",
+  "academicApproval": false,
+  "semanticApproval": false,
+  "productionImport": false,
+  "scheduled": false,
+  "contentLocation": "Conversation artifact VIDYA_EDUCARE_V12_2_V41_ACADEMIC_DRAFT_200_VERSIONS.zip; verify file SHA256 before ingestion",
+  "remaining": [
+    "Human academic approval",
+    "Existing checkpoint cross-bank duplicate comparison",
+    "Importer emulator validation",
+    "Authorized import and scheduling"
+  ]
+}

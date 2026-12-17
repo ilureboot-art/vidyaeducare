@@ -1,4 +1,7 @@
 "use client";
+import {AnnualResult} from '@/components/AnnualResult';
+import {mockClose} from '@/lib/mock-window';
+import { chapterTitle } from '@/lib/academic-v122';
 import { PageInstructions } from "@/components/PageInstructions";
 
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -96,19 +99,16 @@ function ProfilePageContent() {
             try {
                 const mapping: Record<string, Set<string>> = {};
                 
-                // Query test sets
-                const testSetsCol = collection(db, "testSets");
-                const testSetsSnap = await getDocs(testSetsCol).catch(() => null);
-                if (testSetsSnap) {
-                    testSetsSnap.docs.forEach(docSnap => {
-                        const data = docSnap.data();
-                        if (data.standard && data.subject) {
-                            if (!mapping[data.standard]) {
-                                mapping[data.standard] = new Set();
-                            }
+                // Only allowlisted metadata is returned by the authenticated server.
+                if(user){
+                    const response=await fetch('/api/student/mock-metadata',{headers:{Authorization:'Bearer '+await user.getIdToken()},cache:'no-store'});
+                    if(response.ok){
+                        const {metadata}=await response.json() as {metadata:{standard:string;subject:string}[]};
+                        for(const data of metadata){
+                            if(!mapping[data.standard]) mapping[data.standard]=new Set();
                             mapping[data.standard].add(data.subject);
                         }
-                    });
+                    }
                 }
 
                 // Query scheduled tests
@@ -137,7 +137,7 @@ function ProfilePageContent() {
             }
         };
         fetchAdminSubjects();
-    }, [db]);
+    }, [db,user]);
 
     const [isActivateDialogOpen, setIsActivateDialogOpen] = useState(false);
     const [studentToActivate, setStudentToActivate] = useState<StudentProfile | null>(null);
@@ -381,7 +381,7 @@ function ProfilePageContent() {
                 throw serverError;
             });
             const tests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ScheduledTest));
-            setAvailableTests(tests.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+            setAvailableTests(tests.filter(test=>!test.v122||test.medium===student.academic.language).sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
         } catch (e) {
             setAvailableTests([]);
         } finally {
@@ -402,7 +402,7 @@ function ProfilePageContent() {
         const now = new Date();
         const testDate = new Date(test.dateTime);
         const duration = test.duration || 30;
-        const expiryDate = addMinutes(testDate, duration);
+        const expiryDate = mockClose(test);
         
         // Upcoming tests cannot be attempted early. Paid students enter the
         // competitive leaderboard only when they submit inside the live window.
@@ -910,6 +910,7 @@ function ProfilePageContent() {
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3 pt-4 max-h-[60vh] overflow-y-auto pr-2">
+                    {selectedStudentForTest&&<AnnualResult key={selectedStudentForTest.id} studentId={selectedStudentForTest.id}/>}
                     {isLoadingTests ? (
                         <div className="flex flex-col items-center justify-center py-12 space-y-4">
                             <Loader2 className="animate-spin text-primary" size={32} />
@@ -923,7 +924,7 @@ function ProfilePageContent() {
                                 const hasLive = tests.some(test => {
                                     const testDate = new Date(test.dateTime);
                                     const duration = test.duration || 30;
-                                    const expiryDate = addMinutes(testDate, duration);
+                                    const expiryDate = mockClose(test);
                                     return isAfter(now, testDate) && isBefore(now, expiryDate);
                                 });
                                 
@@ -967,7 +968,7 @@ function ProfilePageContent() {
                                         const now = new Date();
                                         const testDate = new Date(test.dateTime);
                                         const duration = test.duration || 30;
-                                        const expiryDate = addMinutes(testDate, duration);
+                                        const expiryDate = mockClose(test);
                                         
                                         const isUpcoming = isBefore(now, testDate);
                                         const isLive = isAfter(now, testDate) && isBefore(now, expiryDate);
@@ -984,7 +985,7 @@ function ProfilePageContent() {
                                                 isLive ? "border-primary/50 shadow-md ring-1 ring-primary/20" : "hover:border-primary/30"
                                             )}>
                                                 <div className="space-y-1">
-                                                    <p className="font-black text-sm leading-none text-primary">{test.testSetName}</p>
+                                                    <p className="font-black text-sm leading-none text-primary">{chapterTitle(test,selectedStudentForTest?.academic.language)}</p>
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">{format(testDate, "PPP p")}</p>
                                                         {eligibility.rankingEligible && <Badge className="h-4 px-1 text-[8px] animate-pulse bg-red-500 hover:bg-red-500 border-none">LIVE PRACTICE</Badge>}

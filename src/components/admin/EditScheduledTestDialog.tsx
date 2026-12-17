@@ -1,5 +1,7 @@
 "use client";
 
+import {istParts,parseIstDateTime} from '@/lib/bulk-test-schedule';
+import {mockClose} from '@/lib/mock-window';
 import { useState, useEffect } from 'react';
 import {
   Dialog,
@@ -29,7 +31,7 @@ interface EditScheduledTestDialogProps {
   isOpen: boolean;
   test: ScheduledTest | null;
   onClose: () => void;
-  onSave: (changes: Pick<ScheduledTest, 'dateTime' | 'duration'>) => Promise<void>;
+  onSave: (changes: Pick<ScheduledTest, 'dateTime' | 'duration' | 'closesAt'>) => Promise<void>;
   isSaving?: boolean;
 }
 
@@ -46,12 +48,15 @@ export function EditScheduledTestDialog({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [isInternalSaving, setIsInternalSaving] = useState(false);
 
+  const [closing,setClosing]=useState('');
   // Initialize form when dialog opens
   useEffect(() => {
     if (isOpen && test) {
       const testDate = new Date(test.dateTime);
-      setEditDate(testDate);
-      setEditTime(extractTimeString(testDate));
+      const current=istParts(testDate), close=istParts(mockClose(test));
+      setEditDate(new Date(current.date+'T12:00:00'));
+      setEditTime(current.time);
+      setClosing(test.closesAt?close.date+'T'+close.time:'');
       setEditDuration(String(test.duration));
       setValidationError(null);
     }
@@ -71,7 +76,8 @@ export function EditScheduledTestDialog({
     }
 
     // Combine date and time
-    const updatedDateTime = combineDateAndTime(editDate, editTime);
+    const start=parseIstDateTime(format(editDate,'yyyy-MM-dd'),editTime);
+    const updatedDateTime=start?new Date(start):null;
     if (!updatedDateTime) {
       setValidationError("Invalid date or time format.");
       return;
@@ -88,7 +94,11 @@ export function EditScheduledTestDialog({
     setIsInternalSaving(true);
 
     try {
+      const [day,time]=closing.split('T');
+      const close=closing?parseIstDateTime(day,time):new Date(updatedDateTime.getTime()+durationNum*60000).toISOString();
+      if(!close||(closing&&Date.parse(close)<=updatedDateTime.getTime()+durationNum*60000)) throw Error('Set a window longer than the attempt, or leave the field blank for a fixed session.');
       const changes = {
+        closesAt:close,legacyWindow:!closing,
         dateTime: updatedDateTime.toISOString(),
         duration: durationNum,
       };
@@ -144,7 +154,7 @@ export function EditScheduledTestDialog({
           {/* Current Status */}
           <div className="text-sm text-muted-foreground">
             <p className="text-xs font-semibold uppercase tracking-wide mb-1">Current Schedule</p>
-            <p>{format(new Date(test.dateTime), "PPPP p")}</p>
+            <p>{istParts(new Date(test.dateTime)).date+' '+istParts(new Date(test.dateTime)).time+' IST'}</p>
             <p>Duration: {formatDuration(test.duration)}</p>
           </div>
 
@@ -188,7 +198,7 @@ export function EditScheduledTestDialog({
           {/* Time Input */}
           <div className="space-y-2">
             <Label htmlFor="edit-time" className="font-semibold">
-              New Test Time <span className="text-destructive">*</span>
+              New Test Time (IST) <span className="text-destructive">*</span>
             </Label>
             <Input
               id="edit-time"
@@ -200,6 +210,10 @@ export function EditScheduledTestDialog({
             />
           </div>
 
+          <Label>Availability closes (IST)
+            <Input type="datetime-local" value={closing} onChange={e=>setClosing(e.target.value)}/>
+          </Label>
+          <p className="text-xs">Leave blank to close one attempt duration after the start. Extend the window for sequential subjects.</p>
           {/* Duration Input */}
           <div className="space-y-2">
             <Label htmlFor="edit-duration" className="font-semibold">

@@ -76,3 +76,10 @@ describe("QuizClash ranking", () => {
       false,
     ));
 });
+
+it('accepts twenty minutes only for V12.2',()=>{
+  const items=[row('a',25,1200000)];
+  expect(()=>rankQuizResults(items,event)).toThrow();
+  expect(rankQuizResults(items,{...event,version:'V12.2'})).toHaveLength(1);
+  expect(()=>rankQuizResults([row('a',25,1200001)],{...event,version:'V12.2'})).toThrow();
+});

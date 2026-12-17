@@ -5,6 +5,7 @@
  */
 
 import { ai, z } from '@/ai/genkit';
+import {requireAiEntitlement} from '@/lib/ai-server-entitlement';
 
 const GenerateNotesInputSchema = z.object({
     subject: z.string().describe('The academic subject.'),
@@ -66,8 +67,9 @@ export const generateStudyNotesFlow = ai.defineFlow(
   }
 );
 
-export async function generateStudyNotes(input: GenerateNotesInput): Promise<GenerateNotesOutput & { error?: string }> {
+export async function generateStudyNotes(input: GenerateNotesInput, authToken?:string): Promise<GenerateNotesOutput & { error?: string }> {
   try {
+    await requireAiEntitlement(authToken,'notes');
     if (!process.env.GEMINI_API_KEY && !process.env.GOOGLE_GENAI_API_KEY && !process.env.GOOGLE_API_KEY) {
       return {
         error: "GEMINI_API_KEY is not defined in the Firebase App Hosting environment. Please configure it in Secret Manager."

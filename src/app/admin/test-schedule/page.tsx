@@ -32,7 +32,7 @@ import { EditScheduledTestDialog } from '@/components/admin/EditScheduledTestDia
 import { BulkTestSchedule } from '@/components/admin/BulkTestSchedule';
 import { Checkbox } from '@/components/ui/checkbox';
 import { query, where, writeBatch } from 'firebase/firestore';
-import { calculateTestStatus, combineDateAndTime, validateScheduleEdit } from '@/lib/test-schedule-utils';
+import { calculateTestStatus, validateScheduleEdit } from '@/lib/test-schedule-utils';
 
 type TestStatus = 'Live' | 'Upcoming' | 'Practice Only';
 
@@ -52,8 +52,8 @@ export default function TestSchedulePage() {
     
     // Form States
     const [date, setDate] = useState<Date | undefined>(undefined);
-    const [time, setTime] = useState('10:00'); 
-    const [duration, setDuration] = useState('30');
+    const [time, setTime] = useState('11:00');
+    const [duration, setDuration] = useState('20');
     const [selectedTestSetId, setSelectedTestSetId] = useState('');
     const [editingSchedule, setEditingSchedule] = useState<ScheduledTestWithStatus | null>(null);
     const [isEditSaving, setIsEditSaving] = useState(false);
@@ -165,9 +165,9 @@ export default function TestSchedulePage() {
              return;
         }
 
-        const combinedDateTime = combineDateAndTime(date, time);
+        const combinedDateTime = new Date(format(date, 'yyyy-MM-dd') + 'T' + time + ':00+05:30');
         const durationMinutes = Number(duration);
-        if (!combinedDateTime) {
+        if (!Number.isFinite(combinedDateTime.getTime())) {
             toast({ variant: 'destructive', title: "Invalid Time", description: "Please enter a valid test time." });
             return;
         }
@@ -182,6 +182,7 @@ export default function TestSchedulePage() {
             id: newTestId,
             testSetId: testSet.id,
             testSetName: testSet.name,
+            ...(testSet.chapters ? { chapters: testSet.chapters } : {}),
             dateTime: combinedDateTime.toISOString(),
             startsAt: Timestamp.fromDate(combinedDateTime),
             board: testSet.board,
@@ -201,8 +202,8 @@ export default function TestSchedulePage() {
                 });
                 setSelectedTestSetId('');
                 setDate(new Date());
-                setTime('10:00');
-                setDuration('30');
+                setTime('11:00');
+                setDuration('20');
             })
             .catch(async (e) => {
                 const permissionError = new FirestorePermissionError({
@@ -214,7 +215,7 @@ export default function TestSchedulePage() {
             });
     };
 
-    const handleUpdateTest = async (changes: Pick<ScheduledTest, 'dateTime' | 'duration'>) => {
+    const handleUpdateTest = async (changes: Pick<ScheduledTest, 'dateTime' | 'duration' | 'closesAt'>) => {
         if (!db || !editingSchedule) return;
         setIsEditSaving(true);
         const docRef = doc(db, "scheduledTests", editingSchedule.id);
@@ -225,7 +226,12 @@ export default function TestSchedulePage() {
             lastModifiedBy: user?.uid || 'unknown-admin',
         };
         try {
-            await updateDoc(docRef, updateData);
+            if(!user) throw Error('Sign in again.');
+            const response=await fetch('/api/admin/schedules/window',{method:'POST',
+              headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
+              body:JSON.stringify({id:editingSchedule.id,previous:editingSchedule.dateTime,previousClose:editingSchedule.closesAt??null,
+                previousDuration:editingSchedule.duration,...changes})});
+            if(!response.ok) throw Error((await response.json()).error);
             await fetchPageData(true);
             toast({ title: "Test Rescheduled", description: `Date, time and duration for "${editingSchedule.testSetName}" were updated.` });
             setEditingSchedule(null);

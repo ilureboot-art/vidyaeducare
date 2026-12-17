@@ -94,4 +94,47 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     await expect(setDoc(doc(admin, 'ibaCommissionConfigHistory/forged'), { adminId: 'real-admin' })).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
+  it('enforces private mock answer keys, result integrity, family history and server-only rankings',async()=>{
+    await adminDb.doc('testSets/secure-set').set({
+      standard:'4',subject:'Environmental Studies',
+      questions:[{id:'q1',correctAnswer:{en:'B',mr:'ब'}}]
+    });
+    await adminDb.doc('testResults/student1-test1').set({
+      studentId:'student1',testId:'test1',score:88,
+      rankingEligible:false,perTestCashPrizeEligible:false,monthlyCashPrizeEligible:false
+    });
+    await adminDb.doc('mockAttemptsV122/session1').set({owner:'parent1',studentId:'student1',answers:{q1:1},status:'ACTIVE'});
+    await adminDb.doc('leaderboard/locked').set({studentId:'student1',score:22,displayName:'Alias'});
+    await expect(getDoc(doc(client('parent1'),'leaderboard/locked'))).rejects.toMatchObject({code:'permission-denied'});
+    await expect(getDocs(collection(client('parent1'),'leaderboard'))).rejects.toMatchObject({code:'permission-denied'});
+    expect((await getDoc(doc(client('master-public','admin@vidyaeducare.com'),'leaderboard/locked'))).data()?.score).toBe(22);
+    const owner=client('parent1');
+    const other=client('parent2');
+    const academic=client('academic-admin','admin@vidyaeducare.com');
+    const app=initializeApp({projectId:'demo-vidya-profile-rules',apiKey:'demo-key'},'anonymous-mock-rules');
+    const anon=getFirestore(app);
+    connectFirestoreEmulator(anon,'127.0.0.1',9081);
+    clients.push({app,db:anon});
+    for(const db of [anon,owner,other]){
+      await expect(getDoc(doc(db,'testSets/secure-set'))).rejects.toMatchObject({code:'permission-denied'});
+    }
+    expect((await getDoc(doc(academic,'testSets/secure-set'))).data()?.questions?.[0].correctAnswer.en).toBe('B');
+    for(const db of [anon,owner,other,academic]){
+      await expect(getDoc(doc(db,'mockAttemptsV122/session1'))).rejects.toMatchObject({code:'permission-denied'});
+      await expect(setDoc(doc(db,'mockAttemptsV122/forged'),{status:'FINALIZED'})).rejects.toMatchObject({code:'permission-denied'});
+      await expect(setDoc(doc(db,'testResults/forged'),{studentId:'student1',score:25,rankingEligible:true})).rejects.toMatchObject({code:'permission-denied'});
+      await expect(updateDoc(doc(db,'testResults/student1-test1'),{score:25})).rejects.toMatchObject({code:'permission-denied'});
+      await expect(setDoc(doc(db,'leaderboard/forged'),{studentId:'student1',score:25,accessType:'PAID_SUBSCRIPTION'})).rejects.toMatchObject({code:'permission-denied'});
+      await expect(updateDoc(doc(db,'leaderboard/locked'),{score:25})).rejects.toMatchObject({code:'permission-denied'});
+    }
+    expect((await getDoc(doc(owner,'testResults/student1-test1'))).data()?.score).toBe(88);
+    expect((await getDocs(query(collection(owner,'testResults'),where('studentId','==','student1')))).size).toBe(1);
+    await expect(getDoc(doc(other,'testResults/student1-test1'))).rejects.toMatchObject({code:'permission-denied'});
+    await expect(getDocs(collection(owner,'testResults'))).rejects.toMatchObject({code:'permission-denied'});
+    await expect(getDoc(doc(anon,'testResults/student1-test1'))).rejects.toMatchObject({code:'permission-denied'});
+    await expect(updateDoc(doc(owner,'students/student1'),{stats:{testsTaken:999}})).rejects.toMatchObject({code:'permission-denied'});
+    await expect(updateDoc(doc(owner,'students/student1'),{performance:{avgScore:100}})).rejects.toMatchObject({code:'permission-denied'});
+    expect((await adminDb.doc('testResults/student1-test1').get()).get('score')).toBe(88);
+  });
+
 });

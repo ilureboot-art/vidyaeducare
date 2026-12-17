@@ -203,7 +203,9 @@ service cloud.firestore {
 
     match /leaderboard/{id} {
       allow read, list: if true;
-      allow create: if signedIn() &&
+      // During drain, retain eligible legacy testResults for reconciliation,
+      // but prevent NEW client-created competitive ranking records.
+      allow create: if legacyAdmissionOpen() && signedIn() &&
         isPaidStudent(request.resource.data.studentId) &&
         request.resource.data.testId is string &&
         isScheduledTestLive(request.resource.data.testId) &&

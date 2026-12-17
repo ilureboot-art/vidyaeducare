@@ -61,11 +61,11 @@ service cloud.firestore {
     }
     match /configs/{document=**} {
       allow read: if true;
-      allow create: if configurationAdmin() && (document != /store ||
+      allow create: if configurationAdmin() && document != /legacyAdmissionFreezeV122 && (document != /store ||
         !request.resource.data.keys().hasAny(['ibaCommissionRate', 'freeIbaCommissionRate', 'ibaPrimarySplitPercentage']));
-      allow update: if configurationAdmin() && (document != /store ||
+      allow update: if configurationAdmin() && document != /legacyAdmissionFreezeV122 && (document != /store ||
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ibaCommissionRate', 'freeIbaCommissionRate', 'ibaPrimarySplitPercentage']));
-      allow delete: if configurationAdmin() && document != /store;
+      allow delete: if configurationAdmin() && document != /store && document != /legacyAdmissionFreezeV122;
     }
 
     match /ibaCommissionConfigHistory/{id} {
@@ -168,7 +168,7 @@ service cloud.firestore {
     }
 
     match /testSets/{id} {
-      allow read, list: if legacyAdmissionOpen();
+      allow read, list: if academicAdmin() || legacyAdmissionOpen();
       allow create: if academicAdmin();
       allow update: if academicAdmin();
       allow delete: if academicAdmin();

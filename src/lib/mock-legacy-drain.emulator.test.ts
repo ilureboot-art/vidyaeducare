@@ -50,6 +50,8 @@ describe.skipIf(!enabled)('M01 legacy freeze and drain transitional Firestore ru
   expect((await getDoc(doc(academic,'testSets/legacy-questions'))).exists()).toBe(true);
   await setDoc(doc(parent,'testResults/student1-legacy-after'),result('after'));
   expect((await getDoc(doc(parent,'testResults/student1-legacy-after'))).exists()).toBe(true);
+  await expect(getDoc(doc(client('unrelated'),'testResults/student1-legacy-after'))).rejects.toMatchObject({code:'permission-denied'});
+  expect((await getDoc(doc(academic,'testResults/student1-legacy-after'))).exists()).toBe(true);
   await expect(setDoc(doc(client('foreign'),'testResults/foreign'),result('foreign'))).rejects.toMatchObject({code:'permission-denied'});
  });
  it('protects freeze config against all browser edits and rejects new submissions after deadline',async()=>{

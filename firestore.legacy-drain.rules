@@ -182,7 +182,7 @@ service cloud.firestore {
     }
 
     match /testResults/{id} {
-      allow read, list: if signedIn();
+      allow read: if ownsStudent(resource.data.studentId) || academicAdmin();
       allow create: if legacySubmissionOpen() && signedIn() &&
         ownsStudent(request.resource.data.studentId) &&
         request.resource.data.testId is string &&

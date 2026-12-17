@@ -51,6 +51,7 @@ async function docs(col){
 async function main(){
  const [tests,students,results]=await Promise.all([docs('scheduledTests'),docs('students'),docs('testResults')]);
  let latest=0;
+ let lastPossibleFinish=0;
  for(const row of tests){
   const t=row.data();
   const start=toMillis(t.dateTime||t.startsAt);
@@ -59,6 +60,10 @@ async function main(){
    summary.unknownWindowRecords++;continue;
   }
   const close=Math.max(start+duration*60000,toMillis(t.closesAt)||0,toMillis(t.availabilityEndsAt)||0);
+  // Legacy clients start a full timer even at the end of the entry window.
+  // Require a quiet transition, never extend client-controlled live scoring.
+  if(start<=freezeMs && close+duration*60000>=freezeMs)
+   lastPossibleFinish=Math.max(lastPossibleFinish,close+duration*60000);
   if(start<=freezeMs&&close>=freezeMs){
    summary.knownActiveScheduledTests++;
    latest=Math.max(latest,close);
@@ -92,7 +97,11 @@ async function main(){
  summary.freezeDocumentExists=freezeDoc.exists;
  summary.freezeDocumentMatches=freezeDoc.exists&&freezeDoc.get('freezeAt')?.toDate?.().toISOString()===freezeRaw&&
   freezeDoc.get('submissionDeadline')?.toDate?.().toISOString()===deadlineRaw;
+ summary.latestPotentialLateFinish=lastPossibleFinish?format(lastPossibleFinish):null;
+ summary.studentsWithoutParent=students.filter(x=>typeof x.get('parentId')!=='string'||!x.get('parentId').trim()).length;
  const blockers=[];
+ if(lastPossibleFinish)blockers.push('FREEZE_OVERLAPS_POSSIBLE_LEGACY_TIMER');
+ if(summary.studentsWithoutParent)blockers.push('MISSING_PARENT_NOTICE_TARGET');
  if(summary.unknownWindowRecords)blockers.push('UNKNOWN_SCHEDULED_TEST_WINDOWS');
  if(summary.invalidResultRecords||summary.duplicateStudentTestPairs||summary.resultStudentReferencesMissing)
   blockers.push('LEGACY_RESULT_CONFLICTS_REQUIRE_RECONCILIATION');

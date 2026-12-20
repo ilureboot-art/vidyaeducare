@@ -10,6 +10,7 @@ export function normalizeStudentInput(value: any) {
   const academic = value?.academic;
   if (!name || !dob || !/^\d{4}-\d{2}-\d{2}$/.test(dob) || !Number.isFinite(Date.parse(dob)) || new Date(dob).toISOString().slice(0, 10) !== dob || new Date(dob) > new Date()) throw new StudentActionError('Enter a valid student name and date of birth.');
   if (!academic || !['CBSE', 'ICSE', 'SSC'].includes(academic.board) || !text(academic.standard, 40)) throw new StudentActionError('Enter a valid board and standard.');
+  if (/^1[12](th)?$/.test(academic.standard.trim()) && !['Arts','Commerce','Science'].includes(academic.stream)) throw new StudentActionError('Select an HSC stream.');
   const subjects = normalizeSubjects(academic.subjects);
   return { name, dob, academic: { board: academic.board, standard: academic.standard.trim(), stream: typeof academic.stream === 'string' ? academic.stream.slice(0, 80) : '', language: typeof academic.language === 'string' ? academic.language.slice(0, 40) : 'English', academicYear: typeof academic.academicYear === 'string' ? academic.academicYear.slice(0, 30) : '', subjects } };
 }

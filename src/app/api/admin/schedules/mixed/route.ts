@@ -1,3 +1,4 @@
+import {regularWindow} from '@/lib/season';
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from '@/firebase/admin-init';
@@ -19,10 +20,11 @@ export async function POST(req:NextRequest){
       if(!draft||draft.status!=='DRAFT'||draft.published||draft.activeAttempts||draft.approval!=='APPROVED')
         throw reject('Requires an academically approved unpublished draft without attempts');
       const start=Date.parse(draft.dateTime),end=Date.parse(draft.closesAt);
+      if(!regularWindow(start,end,draft.summerExceptionApproved===true))throw reject('Summer requires approval and a non-GK window');
       if(!Number.isFinite(start)||!Number.isFinite(end)||end-start<1200000||draft.duration!==20)
         throw reject('Confirm start, closing time and 20-minute duration');
       if(!Array.isArray(draft.subjectIds)||!draft.subjectIds.every((v:unknown)=>typeof v==='string'&&v.trim())||
-        !/^(4th|5th|6th|7th|8th|9th|10th|[4-9]|10)$/.test(draft.standard)||
+        !/^(4th|5th|6th|7th|8th|9th|1[012]th|[4-9]|1[012])$/.test(draft.standard)||
         !Number.isInteger(draft.year)||typeof draft.revision!=='string'||!/^[-\w]{1,100}$/.test(draft.revision))
         throw reject('Missing approved subject list, standard, starting year or revision');
       const scope:Scope={id,year:draft.year,standard:draft.standard,start,subjects:draft.subjectIds,

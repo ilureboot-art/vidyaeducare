@@ -8,7 +8,7 @@ import UserLayout from "@/components/UserLayout";
 import { useAuth, useDb } from "@/firebase";
 import { quizNotice } from "@/lib/academic-hold";
 
-type Coverage={studentId:string;admission:boolean;end:number;id:string;student:string;start:number;revision:string;
+type Coverage={gk?:boolean;access?:string;studentId:string;admission:boolean;end:number;id:string;student:string;start:number;revision:string;
   references:Array<{mock:string;set:string;date:string;title:string}>};
 type Score = { id: string; student: string; score: number; date: string };
 
@@ -42,6 +42,13 @@ function History({ uid }: { uid: string }) {
             if(!response.ok) throw Error();
             const data=await response.json();
             upcoming.push(...data.rows.map((row:Coverage)=>({...row,student,studentId:child.id})));
+          }catch{if(active)setCoverageFailed(true);}
+          try{
+            const res=await fetch('/api/student/gk?studentId='+encodeURIComponent(child.id),
+              {headers:{Authorization:'Bearer '+token},cache:'no-store'});
+            if(!res.ok)throw Error();
+            const events:Coverage[]=await res.json();
+            upcoming.push(...events.filter(e=>e.end>Date.now()).map(e=>({...e,gk:true,student,studentId:child.id,references:[]})));
           }catch{if(active)setCoverageFailed(true);}
           let after = "";
           do {
@@ -85,8 +92,9 @@ function History({ uid }: { uid: string }) {
       {coverageFailed&&<p role="status">Upcoming curriculum is unavailable.</p>}
       {coverage.map((event,i)=><article key={event.id+":"+event.studentId} className="rounded border p-4">
         <h2 className="font-semibold">{event.student} · {new Date(event.start).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</h2>
+        {event.gk&&<p>Summer Special GK · {event.access} · Independent leaderboard · No annual championship impact</p>}
         <p>Competition {event.id} · Revision {event.revision}</p>
-        {event.admission&&<QuizAttempt eventId={event.id} studentId={event.studentId} start={event.start} end={event.end}/>}
+        {event.admission&&<QuizAttempt gk={event.gk} eventId={event.id} studentId={event.studentId} start={event.start} end={event.end}/>}
         <ul>{event.references.map(r=><li key={r.mock} className="mt-2">
           <strong>{r.title}</strong>
           <p>Mock {r.mock} · Set {r.set} · {new Date(r.date).toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata'})}</p>

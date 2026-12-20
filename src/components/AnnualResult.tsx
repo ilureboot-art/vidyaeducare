@@ -22,7 +22,7 @@ export function AnnualResult({studentId}:{studentId:string}){
         onChange={e=>{setYear(Number(e.target.value));setResult(undefined);setNotice('');}}/></label>
       <label>Standard<select className="block w-full border p-2" value={standard} disabled={loading}
         onChange={e=>{setStandard(e.target.value);setResult(undefined);setNotice('');}}>
-        <option value="">Choose</option>{[4,5,6,7,8,9,10].map(s=><option key={s}>{s}</option>)}
+        <option value="">Choose</option>{[4,5,6,7,8,9,10,11,12].map(s=><option key={s}>{s}</option>)}
       </select></label>
       <Button type="button" disabled={!standard||!user||loading} onClick={async()=>{
         if(!user) return;

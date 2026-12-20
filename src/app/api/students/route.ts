@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
         tx.set(adminDb.collection('activationCodes').doc(uid), { codes: FieldValue.arrayRemove(code) }, { merge: true });
         tx.set(adminDb.collection('studentEntitlements').doc(studentId), { parentId: uid, studentId, ...entitlement, activationClaimId: claimRef.id, updatedAt: FieldValue.serverTimestamp() });
       }
+      if (action === 'subjects' && student?.get('academic.curriculumRevision')) throw new StudentActionError('Promoted subjects require verified curriculum.',409);
       if (action === 'subjects') tx.update(studentRef!, { 'academic.subjects': normalizeSubjects(body.subjects) });
       if (action === 'goals') {
         const g = body.goals;

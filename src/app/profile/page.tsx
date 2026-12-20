@@ -1,4 +1,6 @@
 "use client";
+import {schoolYear} from '@/lib/season';
+import {Progression} from '@/components/Progression';
 import {AnnualResult} from '@/components/AnnualResult';
 import {mockClose} from '@/lib/mock-window';
 import { chapterTitle } from '@/lib/academic-v122';
@@ -292,7 +294,7 @@ function ProfilePageContent() {
         const formData = new FormData(e.currentTarget);
         const student = { name: formData.get('name'), dob: formData.get('dob'), academic: {
             standard: formData.get('standard'), board: formData.get('board'), stream: formData.get('stream') || '',
-            language: 'English', academicYear: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
+            language: 'English', academicYear: schoolYear(Date.now()),
             subjects: selectedSubjectsForNewStudent.length ? selectedSubjectsForNewStudent : ['Maths', 'Science', 'English', 'History', 'General Knowledge'],
         } };
         const code = isTrialSignup ? '' : activationCode;
@@ -623,6 +625,7 @@ function ProfilePageContent() {
                                     </Select>
                                 </div>
                            </div>
+                            {["11th","12th"].includes(newStudentStandard)&&<label>HSC stream <select name="stream" required><option value="">Select stream</option>{["Arts","Commerce","Science"].map(s=><option key={s}>{s}</option>)}</select></label>}
                             <div className="space-y-2">
                                 <Label>Subjects Enrolled</Label>
                                 <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto border p-3 rounded-xl bg-background">
@@ -693,6 +696,7 @@ function ProfilePageContent() {
                                  )}
                             </div>
                             <div className="flex items-center gap-4 mt-1">
+                            <Progression studentId={student.id} year={student.academic.academicYear} standard={student.academic.standard}/>
                                 <p className="text-sm font-bold text-muted-foreground flex items-center gap-1.5">
                                     <GraduationCap size={16} className="text-primary"/> {student.academic.standard} Standard
                                 </p>

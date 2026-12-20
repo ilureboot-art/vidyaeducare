@@ -6,7 +6,7 @@ import type {QuizState} from '@/lib/quizclash-assessment-v12';
 import type {Question} from '@/lib/question-bank';
 
 type Data={state:QuizState;serverTime?:number;questions?:Pick<Question,'id'|'text'|'options'>[];result?:{score:number}};
-export function QuizAttempt({eventId,studentId,start,end}:{eventId:string;studentId:string;start:number;end:number}){
+export function QuizAttempt({eventId,studentId,start,end,gk}:{gk?:boolean;eventId:string;studentId:string;start:number;end:number}){
   const {user}=useAuth();
   const [data,setData]=useState<Data>();
   const [busy,setBusy]=useState(false);
@@ -22,7 +22,7 @@ export function QuizAttempt({eventId,studentId,start,end}:{eventId:string;studen
     try{
       const res=await fetch('/api/student/quizclash-v12/attempt',{method:'POST',
         headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
-        body:JSON.stringify({action,eventId,studentId,revision:data?.state.revision,id:data?.questions?.[index]?.id,index:answer})});
+        body:JSON.stringify({kind:gk?"gk":"quiz",action,eventId,studentId,revision:data?.state.revision,id:data?.questions?.[index]?.id,index:answer})});
       const body=await res.json();
       if(!res.ok) throw Error(body.error);
       setData(body);

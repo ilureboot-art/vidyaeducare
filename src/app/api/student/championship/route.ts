@@ -8,7 +8,7 @@ export async function GET(req:NextRequest){
     const {uid}=await verifyRequester(req);
     const id=req.nextUrl.searchParams.get('studentId')??'';
     const scope=req.nextUrl.searchParams.get('scope')??'';
-    if(!/^[\w-]{1,128}$/.test(id)||!/^20\d\d-(?:[4-9]|10)$/.test(scope)) throw new RequestAuthError('Invalid input',400);
+    if(!/^[\w-]{1,128}$/.test(id)||!/^20\d\d-(?:[4-9]|1[012])$/.test(scope)) throw new RequestAuthError('Invalid input',400);
     const result=await adminDb.runTransaction(async tx=>{
       const student=(await tx.get(adminDb.collection('students').doc(id))).data();
       if(student?.parentId!==uid||!activeParent((await tx.get(adminDb.collection('users').doc(uid))).data()))

@@ -22,7 +22,7 @@ export function rankQuizResults(
     !event.id.trim() ||
     !Number.isInteger(event.standard) ||
     event.standard < 4 ||
-    event.standard > 10
+    event.standard > (event.version==="V12.2"?12:10)
   )
     throw Error("Invalid event");
   if (

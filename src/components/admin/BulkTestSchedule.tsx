@@ -1,5 +1,6 @@
 "use client";
 
+import {SeasonalControls} from './SeasonalControls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { calendar, annualMockRows } from '@/lib/academic-v122';
 import { ChampionshipDraft } from './ChampionshipDraft';
@@ -242,6 +243,7 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
       <Button variant="outline" disabled={busy||!user} onClick={downloadInventory}>Download inventory and Sunday dry run</Button>
     </div>
     <ChampionshipDraft/>
+    <SeasonalControls/>
     <MixedImport/>
     <details className="rounded border p-3">
       <summary>Mixed QuizClash curriculum</summary>

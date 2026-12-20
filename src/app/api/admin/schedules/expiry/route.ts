@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {OAuth2Client} from 'google-auth-library';
 import {adminDb} from '@/firebase/admin-init';
-import {attempts,session} from '@/lib/quiz-session-store';
+import {attempts,session,seasonalAttempts} from '@/lib/quiz-session-store';
 
 import {mockSession} from '@/lib/mock-session-store';
 
@@ -26,6 +26,11 @@ export async function POST(req:NextRequest){
         catch{failed.push(row.id);}
       }));
     }
+    const seasonal=await seasonalAttempts.where('expiresAt','>',0).where('expiresAt','<=',Date.now()).limit(200).get();
+    for(const row of seasonal.docs){
+      try{await session(row.get('eventId'),row.get('studentId'),{action:'status'},null,true);}
+      catch{failed.push(row.id);}
+    }
     const mockDue=await adminDb.collection('mockAttemptsV122').where('expiresAt','>',0).where('expiresAt','<=',Date.now()).limit(200).get();
     for(let i=0;i<mockDue.size;i+=10){
       await Promise.all(mockDue.docs.slice(i,i+10).map(async row=>{
@@ -46,7 +51,7 @@ export async function POST(req:NextRequest){
       });
       if(changed) completed++;
     }
-    return NextResponse.json({examined:due.size,mockExamined:mockDue.size,failed,completed},{status:failed.length?503:200,headers:{'Cache-Control':'no-store'}});
+    return NextResponse.json({seasonalExamined:seasonal.size,examined:due.size,mockExamined:mockDue.size,failed,completed},{status:failed.length?503:200,headers:{'Cache-Control':'no-store'}});
   }catch(e){
     return NextResponse.json({error:'Expiry unavailable'},{status:e instanceof RequestAuthError?e.status:503});
   }

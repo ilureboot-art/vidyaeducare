@@ -6,7 +6,7 @@ import {RequestAuthError,verifyRequester} from '@/lib/server-auth';
 
 const percent=z.number().min(0).max(100);
 const proposal=z.object({
-  year:z.number().int().min(2000).max(2099),standard:z.number().int().min(4).max(10),
+  year:z.number().int().min(2000).max(2099),standard:z.number().int().min(4).max(12),
   minParticipation:z.number().int().positive(),qualifyingPercent:percent,
   mockWeight:percent,quizWeight:percent,top:z.number().int().positive(),
   tie:z.enum(['shared','participation']),method:z.enum(['weighted_mean','equal_subject_mean']),

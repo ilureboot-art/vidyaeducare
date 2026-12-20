@@ -1,3 +1,4 @@
+import {academicOnly} from './season';
 import {adminDb} from '@/firebase/admin-init';
 import {RequestAuthError} from '@/lib/server-auth';
 import {competitionStandard} from '@/lib/quiz-clash-access-policy';
@@ -15,7 +16,7 @@ export async function annualEvidence(tx:Transaction,rules:Rules){
     const records=await tx.get(adminDb.collection(collection).where('standard','in',[rules.standard+'th',String(rules.standard),rules.standard]));
     return records.docs.filter(d=>{
       const time=Date.parse(d.get('dateTime'));
-      return time>=from&&time<end&&!d.get('cancelled')&&d.get('status')!=='CANCELLED';
+      return academicOnly(d.data())&&time>=from&&time<end&&!d.get('cancelled')&&d.get('status')!=='CANCELLED';
     });
   };
   for(const event of await events('scheduledTests')){
@@ -31,6 +32,7 @@ export async function annualEvidence(tx:Transaction,rules:Rules){
     const results=await tx.get(adminDb.collection('testResults').where('testId','==',event.id));
     for(const result of results.docs){
       const row=result.data();
+      if(!academicOnly(row)) continue;
       if(row.isLive!==true) continue;
       const created=result.createTime.toMillis(),start=Date.parse(s.dateTime);
       if(created<start||created>=(s.closesAt?Date.parse(s.closesAt):start+s.duration*60000)) throw reject(result.id);
@@ -49,6 +51,7 @@ export async function annualEvidence(tx:Transaction,rules:Rules){
     const attempts=await tx.get(adminDb.collection('quizClashAttemptsV122').where('eventId','==',event.id));
     for(const attempt of attempts.docs){
       const row=attempt.data();
+      if(!academicOnly(row)) continue;
       if(row.state?.status!=='FINALIZED'||row.digest!==s.curriculumDigest||row.revision!==s.frozenRevision||
         row.result?.max!==25) throw reject(attempt.id);
       rows.push({year:rules.year,standard:rules.standard,studentId:row.studentId,eventId:event.id,
@@ -61,7 +64,10 @@ export async function annualEvidence(tx:Transaction,rules:Rules){
   for(const id of new Set(rows.map(r=>r.studentId))){
     if(!/^[\w-]{1,128}$/.test(id)) throw reject('student');
     const child=(await tx.get(adminDb.collection('students').doc(id))).data();
-    if(!child||!child.parentId||competitionStandard(child.academic?.standard)!==rules.standard) throw reject(id);
+    if(!child?.parentId)throw reject(id);
+    const history=(await tx.get(adminDb.collection('students').doc(id).collection('academicPromotions').doc(String(rules.year)))).data();
+    const grade=history?.status==='VERIFIED'?history.previous?.standard:child.academic?.standard;
+    if(competitionStandard(grade)!==rules.standard)throw reject(id);
     owners[id]=child.parentId;
   }
   return {ranking:annualPreview(rules,rows),owners,rows};

@@ -1,3 +1,4 @@
+import {timedService} from './season';
 import 'server-only';
 import {adminAuth,adminDb} from '@/firebase/admin-init';
 
@@ -17,10 +18,7 @@ export async function requireAiEntitlement(token:unknown,tool:'doubt'|'notes',no
  const flag=tool==='doubt'?'hasDoubtSolver':'hasNotesGenerator';
  const expiry=tool==='doubt'?'doubtSolverExpiresAt':'notesGeneratorExpiresAt';
  const until=data?.[expiry];
- const expiresAt=typeof until?.toMillis==='function'?until.toMillis():
-   typeof until==='string'||typeof until==='number'||until instanceof Date?
-     new Date(until).getTime():NaN;
- const paid=data?.[flag]===true||(Number.isFinite(expiresAt)&&expiresAt>now);
+ const paid=timedService(data?.[flag],typeof until?.toMillis==='function'?until.toMillis():until,now);
  const complimentary=config.data()?.grantFreeAiToolsWithMockArena===true&&
    (!students.empty||(Array.isArray(codes.data()?.codes)&&codes.data()!.codes.length>0));
  if(paid||complimentary)return {uid:identity.uid,access:paid?'PAID_OR_ACTIVATED':'ADMIN_FREE_GRANT'};

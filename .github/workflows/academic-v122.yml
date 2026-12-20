@@ -51,6 +51,9 @@ jobs:
       - name: M01 legacy transitional admission freeze and drain emulator
         run: |
           npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-m01-drain --config firebase.legacy-drain-emulator.json 'RUN_M01_DRAIN_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9083 npm test -- src/lib/mock-legacy-drain.emulator.test.ts' 2>&1 | tee acceptance-logs/m01-drain-emulator.txt
+      - name: Summer GK separation and concurrent progression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-season --config firebase.season-emulator.json 'RUN_SEASON_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9085 npm test -- src/lib/season.emulator.test.ts'
       - name: Wallet emulator regression
         run: |
           npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-wallet --config tests/firebase-wallet-emulator.json 'RUN_WALLET_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9080 npm test -- src/lib/wallet-reservations.emulator.test.ts' 2>&1 | tee acceptance-logs/wallet-emulator.txt

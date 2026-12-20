@@ -51,7 +51,7 @@ export function SeasonalControls(){
    <button disabled={busy}>Freeze and publish competition</button>
   </form>
   <form className="grid gap-2" onSubmit={e=>{e.preventDefault();void submit(e.currentTarget,'progression');}}>
-   <select name="action"><option value="monitor">Check subscription validity</option><option value="verify">Verify progression after parent confirmation</option></select>
+   <select name="action"><option value="monitor">Check subscription validity</option><option value="verify">Verify progression after parent confirmation</option><option value="correct">Reverse mistaken progression using a new evidence ID</option></select>
    <label>Up to 25 students, one per line. For promotion include stream after grade 10, evidence ID and approved curriculum ID. Leave unused columns blank.</label>
    <textarea required name="rows" className="border p-2" placeholder="Student ID,stream,evidence ID,curriculum ID"/>
    <button disabled={busy}>Submit selected operation</button>

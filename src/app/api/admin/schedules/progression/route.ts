@@ -3,11 +3,12 @@ import {adminDb} from '@/firebase/admin-init';
 import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {activeParent,competitionStandard} from '@/lib/quiz-clash-access-policy';
 import {progression} from '@/lib/season';
+import {isDeepStrictEqual} from 'node:util';
 import {z} from 'zod';
 
 const id=z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const input=z.object({
- action:z.enum(['request','confirm','verify','monitor']),
+ action:z.enum(['request','confirm','verify','monitor','correct']),
  students:z.array(z.object({studentId:id,year:z.number().int().min(2000).max(2099),
   stream:z.enum(['Arts','Commerce','Science','']).default(''),evidence:id.optional(),curriculum:id.optional()})).min(1).max(25)
 });
@@ -15,7 +16,7 @@ const reject=()=>new RequestAuthError('Check ownership, progression evidence and
 export async function POST(req:NextRequest){
  try{
   const {action,students}=input.parse(await req.json());
-  const admin=action==='verify'||action==='monitor';
+  const admin=action==='verify'||action==='monitor'||action==='correct';
   const actor=await verifyRequester(req,admin);
   if(new Set(students.map(x=>x.studentId)).size!==students.length||(!admin&&students.length!==1))throw reject();
   const results=await adminDb.runTransaction(async tx=>{
@@ -35,8 +36,34 @@ export async function POST(req:NextRequest){
     }
     const history=ref.collection('academicPromotions').doc(String(year));
     const prior=(await tx.get(history)).data();
+    if(action==='correct'){
+     if(!item.evidence||actor.uid===child.parentId||!prior||prior.parentId!==child.parentId)throw reject();
+     const record=history.collection('corrections').doc(item.evidence);
+     if((await tx.get(record)).exists){statuses.push({studentId,status:'CORRECTED'});continue;}
+     if(!prior.previous||!['VERIFIED','REQUESTED','CONFIRMED'].includes(prior.status))throw reject();
+     const applied=prior.status==='VERIFIED';
+     if(applied){
+      if(!isDeepStrictEqual(academic,prior.target))throw reject();
+      const later=await tx.get(ref.collection('academicPromotions').doc(String(year+1)));
+      if(later.exists)throw reject();
+      for(const collection of ['mockAttemptsV122','quizClashAttemptsV122','quizClashGKAttempts']){
+       const attempts=await tx.get(adminDb.collection(collection).where('studentId','==',studentId));
+       if(attempts.docs.some(d=>d.createTime.toMillis()>=prior.at||
+          d.get('status')==='ACTIVE'||d.get('state.status')==='ACTIVE'))throw reject();
+      }
+     }
+     const audit={action:'ACADEMIC_CORRECTION',status:'CORRECTED',studentId,year,actor:actor.uid,at:Date.now(),evidence:item.evidence};
+     writes.push(()=>{
+      tx.create(record,{...audit,original:prior});
+      if(applied)tx.update(ref,{academic:prior.previous});
+      tx.update(history,audit);
+      tx.create(adminDb.collection('adminAuditLogs').doc(),audit);
+     });
+     statuses.push({studentId,status:audit.status});continue;
+    }
     const status=action==='verify'?'VERIFIED':action==='confirm'?'CONFIRMED':'REQUESTED';
     if(prior?.status===status&&prior.parentId===child.parentId&&prior.stream===item.stream){
+     if(status==='VERIFIED'&&(prior.evidence!==item.evidence||(!prior.target?.completed&&prior.target?.curriculumId!==item.curriculum)))throw reject();
      statuses.push({studentId,status});continue;
     }
     const grade=competitionStandard(academic?.standard);
@@ -45,8 +72,8 @@ export async function POST(req:NextRequest){
     const next=progression(grade,year,grade===11?academic.stream:item.stream);
     const stamp={actor:actor.uid,at:Date.now(),studentId,year,status};
     if(action==='request'){
-     if(prior)throw reject();
-     writes.push(()=>tx.create(history,{...stamp,parentId:child.parentId,previous:academic,stream:item.stream}));
+     if(prior&&prior.status!=='CORRECTED')throw reject();
+     writes.push(()=>tx.set(history,{...stamp,parentId:child.parentId,previous:academic,stream:item.stream}));
     }else{
      if(!prior||prior.parentId!==child.parentId||prior.stream!==item.stream||
         prior.previous.standard!==academic.standard||prior.previous.stream!==academic.stream||

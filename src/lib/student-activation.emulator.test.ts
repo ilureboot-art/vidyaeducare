@@ -38,6 +38,16 @@ describe.skipIf(!enabled)('isolated server activation transactions', () => {
     expect((await db.doc(`studentEntitlements/${winner}`).get()).data()).toMatchObject({ status: 'ACTIVE', verifiedPaid: true, purchaseTransactionId: 'activation_order' });
     expect((await db.doc('activationCodes/activation_owner').get()).data()?.codes).toEqual(['PROD-LEGACY123']);
     expect((await call({ action: 'activate', studentId: winner, code: 'PROD-TEST123' })).status).toBe(200);
+    const renew=db.doc('studentActivationClaims/'+activationClaimId('activation_owner','PROD-RENEW123'));
+    await db.doc('transactions/renew_order').set({ user:'activation_owner', type:'Purchase', status:'Completed',amount:-100,finalPrice:100 });
+    await renew.set({parentId:'activation_owner',status:'AVAILABLE',purchaseTransactionId:'renew_order',productId:'annual',startsAt:'2026-01-01',expiresAt:'2099-02-01',accessType:'PAID_SUBSCRIPTION'});
+    const request={action:'activate',studentId:winner,code:'PROD-RENEW123'};
+    expect((await call(request)).status).toBe(409);
+    expect((await renew.get()).get('status')).toBe('AVAILABLE');
+    await db.doc('students/'+winner).update({'mockTestEntitlement.expiresAt':new Date(Date.now()-1).toISOString()});
+    expect((await call(request)).status).toBe(200);
+    expect((await call(request)).status).toBe(200);
+    expect((await db.doc('students/'+winner).get()).get('mockTestEntitlement.purchaseTransactionId')).toBe('renew_order');
     handles.uid = 'activation_other';
     expect((await call({ action: 'subjects', studentId: winner, subjects: ['Science'] })).status).toBe(404);
     handles.uid = 'activation_owner';

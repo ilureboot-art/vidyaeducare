@@ -40,6 +40,15 @@ it.skipIf(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:9085'||process.env.RU
   expect(both.every(r=>r.ok)).toBe(true);
   expect((await child.get()).data()).toMatchObject({academic:{standard:'11th',stream:'Science'},mockTestEntitlement:entitlement});
   expect((await child.collection('academicPromotions').get()).size).toBe(1);
+  const correction=()=>progress(request('operator',{action:'correct',students:[{...students[0],evidence:'correction'}]}));
+  expect((await correction()).ok).toBe(true);
+  expect((await correction()).ok).toBe(true);
+  expect((await child.get()).data()).toMatchObject({academic:{standard:'10th'},mockTestEntitlement:entitlement});
+  expect((await child.collection('academicPromotions/2026/corrections').get()).size).toBe(1);
+  expect((await act('verify','operator')).ok).toBe(false);
+  expect((await act('request')).ok).toBe(true);
+  expect((await act('confirm')).ok).toBe(true);
+  expect((await act('verify','operator')).ok).toBe(true);
   const ids=Array.from({length:25},(_,i)=>'q'+i);
   const batch=db.batch();
   for(const id of ids)batch.set(db.doc('quizClashGKBank/'+id),{approval:'APPROVED',question:{id,standard:'11th',text:{en:id,mr:id},options:{en:['a','b','c','d'],mr:['१','२','३','४']},correctAnswer:{en:'a',mr:'१'}}});
@@ -52,6 +61,7 @@ it.skipIf(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:9085'||process.env.RU
   const attempts=await Promise.all([start('student'),start('student')]);
   expect(JSON.stringify(attempts)).not.toContain('correctAnswer');
   expect((await db.collection('quizClashGKAttempts').get()).size).toBe(1);
+  expect((await progress(request('operator',{action:'correct',students:[{...students[0],evidence:'late'}]}))).ok).toBe(false);
   await db.doc('students/expired').set((await child.get()).data()!);
   clock.mockReturnValue(expiry);
   await expect(start('expired')).rejects.toThrow();

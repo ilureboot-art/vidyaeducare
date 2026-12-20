@@ -45,6 +45,11 @@ export async function POST(request: NextRequest) {
       if (action === 'verify-code') return { valid: true, expiresAt: entitlement?.expiresAt };
       const now = new Date().toISOString();
       if (action === 'create') tx.create(studentRef!, { id: studentId, parentId: uid, ...input, avatarUrl: `https://picsum.photos/seed/${studentId}/100/100`, createdAt: now, registrationFingerprint: fingerprint, mockTestSubscribed: entitlement?.verifiedPaid === true, ...(entitlement ? { mockTestEntitlement: entitlement } : {}), stats: { totalEarnings: 0, testsTaken: 0, avgScore: 0, performance: [], recentActivity: [] }, badges: [] });
+      if (action === 'activate') {
+        const current=student?.get('mockTestEntitlement');
+        if(current?.status==='ACTIVE'&&!(Date.parse(current.expiresAt)<=Date.now()))
+          throw new StudentActionError('Existing entitlement is still active or needs verification. Your code remains unused.',409);
+      }
       if (action === 'activate') tx.update(studentRef!, { mockTestSubscribed: entitlement?.verifiedPaid === true, mockTestEntitlement: entitlement });
       if ((action === 'create' || action === 'activate') && claimRef) {
         tx.update(claimRef, { status: 'USED', studentId, redeemedAt: FieldValue.serverTimestamp() });

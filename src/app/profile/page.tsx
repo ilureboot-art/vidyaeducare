@@ -53,6 +53,20 @@ function ProfilePageContent() {
     
     const [parentProfile, setParentProfile] = useState<DocumentData | null>(null);
     const [students, setStudents] = useState<StudentProfile[]>([]);
+    const [accessTime,setAccessTime]=useState(Date.now);
+    useEffect(()=>{
+        const times=students.flatMap(s=>s.mockTestEntitlement?[Date.parse(s.mockTestEntitlement.startsAt),Date.parse(s.mockTestEntitlement.expiresAt)]:[]);
+        const next=Math.min(...times.filter(t=>t>accessTime));
+        if(!Number.isFinite(next))return;
+        const timer=setTimeout(()=>setAccessTime(Date.now()),Math.min(2147483647,Math.max(1,next-Date.now())));
+        return ()=>clearTimeout(timer);
+    },[students,accessTime]);
+    const paidNow=(profile?:StudentProfile|null)=>{
+        const grant=profile?.mockTestEntitlement;
+        return grant?.status==='ACTIVE'&&grant.accessType==='PAID_SUBSCRIPTION'&&grant.verifiedPaid===true&&
+          Date.parse(grant.startsAt)<=accessTime&&accessTime<Date.parse(grant.expiresAt);
+    };
+
     const [validCodes, setValidCodes] = useState<string[]>([]);
     const registrationRequest = useRef<{ payload: string; id: string } | null>(null);
     const studentAction = async (body: Record<string, unknown>) => {
@@ -394,7 +408,7 @@ function ProfilePageContent() {
     const handleStartTest = (test: ScheduledTest) => {
         if (!selectedStudentForTest) return;
         
-        const access = getMockTestAccess(selectedStudentForTest.mockTestSubscribed, test, selectedStudentForTest.mockTestEntitlement);
+        const access = getMockTestAccess(paidNow(selectedStudentForTest), test, selectedStudentForTest.mockTestEntitlement);
         if (!access.hasAccess) {
             setStudentToActivate(selectedStudentForTest);
             setIsPurchasePopupOpen(true);
@@ -674,7 +688,7 @@ function ProfilePageContent() {
                                     {student.name}
                                 </CardTitle>
                                  <Badge variant="outline" className="bg-white/50 text-[10px] font-black uppercase tracking-widest">{student.academic.board}</Badge>
-                                 {student.mockTestSubscribed ? (
+                                 {paidNow(student) ? (
                                      <Badge className="bg-green-100 hover:bg-green-100 text-green-700 border-green-200 text-[10px] font-bold">MockArena Active</Badge>
                                  ) : (
                                      <div className="flex items-center gap-1.5">
@@ -690,7 +704,7 @@ function ProfilePageContent() {
                                                  setIsActivateDialogOpen(true);
                                              }}
                                          >
-                                             ACTIVATE
+                                             {student.mockTestEntitlement?'RENEW':'ACTIVATE'}
                                          </Button>
                                      </div>
                                  )}
@@ -701,8 +715,8 @@ function ProfilePageContent() {
                                     <GraduationCap size={16} className="text-primary"/> {student.academic.standard} Standard
                                 </p>
                                 <p className="text-sm font-bold text-muted-foreground flex items-center gap-1.5">
-                                    <Star size={16} className={student.mockTestSubscribed ? "text-yellow-500 fill-yellow-500" : "text-muted-foreground"}/>
-                                    {student.mockTestSubscribed ? "Paid Ranking Eligible" : "Free Practice • Not Ranked"}
+                                    <Star size={16} className={paidNow(student) ? "text-yellow-500 fill-yellow-500" : "text-muted-foreground"}/>
+                                    {paidNow(student) ? "Paid Ranking Eligible" : "Free Practice • Not Ranked"}
                                 </p>
                             </div>
                         </div>
@@ -798,7 +812,7 @@ function ProfilePageContent() {
                             </div>
                              <div className="flex justify-between items-center p-3 bg-primary/10 rounded-xl border border-primary/10">
                                 <span className="text-xs font-black text-primary uppercase">Competition Access</span>
-                                <span className="text-sm font-black text-primary">{student.mockTestSubscribed ? "PAID • ELIGIBLE" : "FREE • PRACTICE"}</span>
+                                <span className="text-sm font-black text-primary">{paidNow(student) ? "PAID • ELIGIBLE" : "FREE • PRACTICE"}</span>
                              </div>
                         </div>
                     </div>
@@ -808,11 +822,11 @@ function ProfilePageContent() {
                             <h3 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
                                 <Trophy size={15}/> Reward Eligibility Centre
                             </h3>
-                            <Badge className={student.mockTestSubscribed ? "bg-green-600" : "bg-slate-500"}>
-                                {student.mockTestSubscribed ? "Paid Competition Access" : "June Free Practice Access"}
+                            <Badge className={paidNow(student) ? "bg-green-600" : "bg-slate-500"}>
+                                {paidNow(student) ? "Paid Competition Access" : "June Free Practice Access"}
                             </Badge>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                {student.mockTestSubscribed
+                                {paidNow(student)
                                     ? "Your paid access includes scheduled practice and score reports. New rankings and rewards are paused."
                                     : "Free promotional attempts provide scores and analytics only. They never enter per-test or monthly rankings and receive no cash prize."}
                             </p>
@@ -838,7 +852,7 @@ function ProfilePageContent() {
                                 <ShieldCheck size={15}/> Subscription & Access
                             </h3>
                             {(() => {
-                                const access = getProfileAccessSummary(student.mockTestSubscribed === true);
+                                const access = getProfileAccessSummary(paidNow(student) === true);
                                 return (
                                     <div className="space-y-2 text-xs">
                                         <Badge className={access.tone === "active" ? "bg-green-600" : "bg-slate-500"}>{access.plan}</Badge>
@@ -976,7 +990,7 @@ function ProfilePageContent() {
                                         
                                         const isUpcoming = isBefore(now, testDate);
                                         const isLive = isAfter(now, testDate) && isBefore(now, expiryDate);
-                                        const access = getMockTestAccess(selectedStudentForTest?.mockTestSubscribed, test, selectedStudentForTest?.mockTestEntitlement);
+                                        const access = getMockTestAccess(paidNow(selectedStudentForTest), test, selectedStudentForTest?.mockTestEntitlement);
                                         const eligibility = getMockTestRewardEligibility({
                                             accessType: access.accessType,
                                             test,
@@ -1000,7 +1014,7 @@ function ProfilePageContent() {
                                                     <Badge variant={isLive ? "default" : isUpcoming ? "outline" : "secondary"} className="text-[9px] font-black uppercase tracking-tighter px-2 h-5">
                                                         {isLive ? "Live Arena" : isUpcoming ? "Upcoming" : "Practice Only"}
                                                     </Badge>
-                                                    {!selectedStudentForTest?.mockTestSubscribed && (
+                                                    {!paidNow(selectedStudentForTest) && (
                                                         <Badge variant={isFreeMonthMockTest(test) ? "secondary" : "destructive"} className="text-[8px] font-bold uppercase">
                                                             {isFreeMonthMockTest(test) ? "June Free • No Rank • No Cash" : "Purchase Required"}
                                                         </Badge>

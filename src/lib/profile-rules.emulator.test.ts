@@ -59,6 +59,7 @@ describe.skipIf(!enabled)('isolated profile and ReferBolt rules enforcement', ()
     const owner = client('parent1'), other = client('parent2');
     expect((await getDoc(doc(owner, 'students/student1'))).exists()).toBe(true);
     await expect(getDoc(doc(other, 'students/student1'))).rejects.toMatchObject({ code: 'permission-denied' });
+    await expect(updateDoc(doc(owner, 'students/student1'), { 'academic.standard':'12th' })).rejects.toMatchObject({ code:'permission-denied' });
     await updateDoc(doc(owner, 'students/student1'), { name: 'Updated test student' });
     await expect(updateDoc(doc(other, 'students/student1'), { parentId: 'parent2' })).rejects.toMatchObject({ code: 'permission-denied' });
     await expect(updateDoc(doc(owner, 'students/student1'), { parentId: 'parent2' })).rejects.toMatchObject({ code: 'permission-denied' });

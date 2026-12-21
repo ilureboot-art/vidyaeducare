@@ -1,3 +1,4 @@
+import {regularWindow} from '@/lib/season';
 import {adminDb} from '@/firebase/admin-init';
 import {RequestAuthError} from '@/lib/server-auth';
 import {activeParent} from '@/lib/quiz-clash-access-policy';
@@ -42,10 +43,12 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
   if(!prior){
    if(!owner||action!=='start'||process.env.ENABLE_SECURE_MOCK_ADMISSION!=='1')throw invalid();
    const test=(await tx.get(adminDb.collection('scheduledTests').doc(testId))).data();
-   if(!test||!safe(test.testSetId)||test.cancelled||test.standard!==student.academic?.standard||test.board!==student.academic?.board||(test.medium&&test.medium!==student.academic?.language))throw invalid();
-   const access=getMockTestAccess(student.mockTestSubscribed,{dateTime:test.dateTime,accessCategory:test.accessCategory},student.mockTestEntitlement,new Date(now));
+   if(student.academic?.completed||!test||!safe(test.testSetId)||test.cancelled||test.standard!==student.academic?.standard||test.board!==student.academic?.board||(test.medium&&test.medium!==student.academic?.language))throw invalid();
+   const access=getMockTestAccess(false,{dateTime:test.dateTime,accessCategory:test.accessCategory},student.mockTestEntitlement,new Date(now));
    if(!access.hasAccess)throw new RequestAuthError('Ineligible',403);
    const start=Date.parse(test.dateTime),end=mockClose({dateTime:test.dateTime,duration:test.duration,closesAt:test.closesAt}).getTime();
+   if(now<end&&!regularWindow(start,end,test.summerExceptionApproved===true))throw invalid();
+   if(['11th','12th'].includes(test.standard)&&(!student.academic.stream||test.stream!==student.academic.stream))throw invalid();
    const duration=test.duration||30;
    if(!Number.isFinite(start)||!Number.isFinite(end)||now<start||!Number.isInteger(duration)||duration<1||duration>300||(now<end&&now+duration*60000>end))throw invalid();
    const bank=(await tx.get(adminDb.collection('testSets').doc(test.testSetId))).data();
@@ -64,6 +67,7 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
        })):null;
    const metadata={standard:String(test.standard),subject:String(test.subject??''),
      testSetId:test.testSetId,chapters:verifiedChapters,chapterReviewRequired:verifiedChapters===null};
+   if(access.reason==='subscribed'&&!(Date.parse(student.mockTestEntitlement?.expiresAt)>Date.now()))throw invalid();
    const deadline=now+duration*60000;
    tx.create(ref,{owner,studentId,testId,questions,language,answers:{},metadata,startedAt:now,deadline,expiresAt:deadline,status:'ACTIVE',accessType:access.accessType,isLive:now<end,testName:test.testSetName||test.subject||testId});
    return {status:'ACTIVE',questions:publicQuestions(questions),answers:{},metadata,deadline,serverTime:now};

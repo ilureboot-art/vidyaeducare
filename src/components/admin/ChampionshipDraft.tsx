@@ -50,7 +50,7 @@ export function ChampionshipDraft(){
       }catch{setNotice('Unable to confirm draft. Check audit history before retrying.');}
       finally{setBusy(false);}
     }}>
-      {Object.entries({year:'Starting year',standard:'Standard (4–10)',minParticipation:'Minimum attempts',
+      {Object.entries({year:'Starting year',standard:'Standard (4–12)',minParticipation:'Minimum attempts',
         qualifyingPercent:'Minimum score (%)',mockWeight:'Mock weight (%)',quizWeight:'QuizClash weight (%)',
         top:'Top ranks',amountPaise:'Proposed amount in paise (0 for non-cash)'}).map(([name,label])=>
         <label key={name}>{label}<Input required type="number" min={0} step={name.includes('Weight')||name==='qualifyingPercent'?0.01:1} name={name}/></label>)}

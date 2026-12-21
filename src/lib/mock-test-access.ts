@@ -38,7 +38,7 @@ export function getMockTestAccess(
 ): MockTestAccess {
   if (entitlement) {
     const active = entitlement.status === 'ACTIVE' && new Date(entitlement.startsAt) <= now && new Date(entitlement.expiresAt) > now;
-    if (active && ['PAID_SUBSCRIPTION', 'ADMIN_COMPLIMENTARY'].includes(entitlement.accessType)) {
+    if (active && (entitlement.accessType==='ADMIN_COMPLIMENTARY'||(entitlement.accessType==='PAID_SUBSCRIPTION'&&entitlement.verifiedPaid===true))) {
       const paid = entitlement.accessType === 'PAID_SUBSCRIPTION' && entitlement.verifiedPaid === true;
       return { hasAccess: true, reason: 'subscribed', accessType: paid ? 'PAID_SUBSCRIPTION' : 'ADMIN_COMPLIMENTARY', isPaid: paid };
     }

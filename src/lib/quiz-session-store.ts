@@ -1,6 +1,7 @@
+import {regularWindow} from '@/lib/season';
 import {adminDb} from '@/firebase/admin-init';
 import {RequestAuthError} from '@/lib/server-auth';
-import {accessRecord,activeParent} from '@/lib/quiz-clash-access-policy';
+import {accessRecord,activeParent,competitionStandard} from '@/lib/quiz-clash-access-policy';
 import {transition,type SessionAction} from '@/lib/quiz-session-v122';
 import {validPair} from '@/lib/academic-v122';
 import type {Candidate} from '@/lib/mixed-v122';
@@ -11,27 +12,31 @@ const invalid=()=>new RequestAuthError('Attempt unavailable',409);
 const safe=(id:unknown):id is string=>typeof id==='string'&&/^[-\w]{1,128}$/.test(id);
 export const attempts=adminDb.collection('quizClashAttemptsV122');
 
-export async function session(eventId:string,studentId:string,command:SessionAction,owner:string|null){
+export const seasonalAttempts=adminDb.collection("quizClashGKAttempts");
+export async function session(eventId:string,studentId:string,command:SessionAction,owner:string|null,gk=false){
   if(!safe(eventId)||!safe(studentId)||(!owner&&command.action!=='status')) throw invalid();
   const key=createHash('sha256').update(JSON.stringify([eventId,studentId])).digest('hex');
-  const ref=attempts.doc(key);
-  const event=adminDb.collection('quizClashTournaments').doc(eventId);
+  const ref=(gk?seasonalAttempts:attempts).doc(key);
+  const event=adminDb.collection(gk?'quizClashGKEvents':'quizClashTournaments').doc(eventId);
   return adminDb.runTransaction(async tx=>{
     const prior=(await tx.get(ref)).data();
     if(prior&&(prior.eventId!==eventId||prior.studentId!==studentId)) throw invalid();
     const draft=(await tx.get(event)).data();
+    let paidUntil:number|undefined;
     if(owner){
       const parent=(await tx.get(adminDb.collection('users').doc(owner))).data();
       const student=(await tx.get(adminDb.collection('students').doc(studentId))).data();
       if(!activeParent(parent)||!student||student.parentId!==owner||student.archived||
         (prior&&prior.owner!==owner)) throw new RequestAuthError('Forbidden',403);
       if(!prior){
-        if(process.env.ENABLE_V122_QUIZ_ADMISSION!=='1'||!draft||draft.status!=='PUBLISHED'||
+        if(student.academic?.completed||(gk&&process.env.ENABLE_GK_ADMISSION!=="1")||process.env.ENABLE_V122_QUIZ_ADMISSION!=='1'||!draft||draft.status!=='PUBLISHED'||
           draft.published!==true||draft.cancelled||draft.approval!=='APPROVED'||draft.revision!==draft.frozenRevision||
-          draft.standard!==student.academic?.standard||draft.duration!==20) throw invalid();
+          !competitionStandard(draft.standard)||competitionStandard(draft.standard)!==competitionStandard(student.academic?.standard)||draft.duration!==20) throw invalid();
         const policy=(await tx.get(adminDb.collection('quizClashAccessConfig').doc('policy'))).data();
         const grant=(await tx.get(adminDb.collection('quizClashAccessApprovals').doc(studentId))).data();
-        if(accessRecord(studentId,student,policy?.mode,grant,Date.now()).decision!=='ELIGIBLE')
+        const access=accessRecord(studentId,student,policy?.mode,grant,Date.now());
+        if(draft.accessCategory==='PAID') paidUntil=Date.parse(student.mockTestEntitlement?.expiresAt);
+        if(access.decision!=='ELIGIBLE'||(draft.accessCategory==='PAID'&&!access.paid))
           throw new RequestAuthError('Ineligible',403);
       }
     }else if(!prior) throw invalid();
@@ -45,10 +50,12 @@ export async function session(eventId:string,studentId:string,command:SessionAct
     const end=snapshot.endsAt;
     if(!prior&&(snapshot.scope.standard!==draft?.standard||start!==Date.parse(draft?.dateTime)||
       end!==Date.parse(draft?.closesAt))) throw invalid();
+    if(!prior&&!gk&&!regularWindow(start,end,draft?.summerExceptionApproved===true))throw invalid();
     const questions:Candidate[]=snapshot.questions;
     if(!Array.isArray(questions)||questions.some(q=>!validPair(q))) throw invalid();
     const keys=questions.map(q=>({id:q.id,optionCount:4,correctIndex:q.options.en.indexOf(q.correctAnswer.en)}));
     const now=Date.now();
+    if(paidUntil!==undefined&&!(paidUntil>now))throw invalid();
     const previous:QuizState|undefined=prior?.state;
     if(previous&&now<previous.deadline&&draft?.cancelled) throw invalid();
     let next;

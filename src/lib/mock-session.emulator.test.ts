@@ -19,6 +19,7 @@ it.skipIf(!enabled)('authenticated legacy mock lifecycle, privacy, finalization,
  const q=(id:string)=>({id,text:{en:'Question '+id,mr:'प्रश्न '+id},options:{en:['No','Yes'],mr:['नाही','हो']},correctAnswer:{en:'Yes',mr:'हो'}});
  const questions=Array.from({length:25},(_,i)=>q('question-'+i));
  const start=Date.now()+120000,end=start+3600000;
+ const mockTestEntitlement={status:'ACTIVE',accessType:'PAID_SUBSCRIPTION',verifiedPaid:true,startsAt:new Date(start).toISOString(),expiresAt:new Date(end).toISOString()};
  const clock=vi.spyOn(Date,'now').mockReturnValue(start+1000);
  const write=(path:string,data:object)=>db.doc(path).set(data);
  async function call(actor:{idToken:string},studentId:string,testId:string,action:string,extra:Record<string,unknown>={},status=200){
@@ -50,6 +51,8 @@ it.skipIf(!enabled)('authenticated legacy mock lifecycle, privacy, finalization,
   await call(foreign,'mock-owner','mock-history','status',{},403);
   vi.stubEnv('ENABLE_SECURE_MOCK_ADMISSION','1');
   await call(owner,'mock-free','mock-live','start',{},403);
+  await call(owner,'mock-owner','mock-live','start',{},403);
+  await db.doc('students/mock-owner').update({mockTestEntitlement});
   await call(owner,'mock-owner','mock-live','start',{score:25},200);
   const started=await call(owner,'mock-owner','mock-live','status');
   expect(started.status).toBe('ACTIVE');
@@ -84,7 +87,7 @@ it.skipIf(!enabled)('authenticated legacy mock lifecycle, privacy, finalization,
   // A second independent student expires without revisiting the student browser.
   vi.stubEnv('ENABLE_SECURE_MOCK_ADMISSION','1');
   const secondStudent='mock-expire';
-  await write('students/'+secondStudent,{parentId:owner.localId,mockTestSubscribed:true,academic:{standard:'4th',board:'SSC',language:'English'}});
+  await write('students/'+secondStudent,{parentId:owner.localId,mockTestEntitlement,mockTestSubscribed:true,academic:{standard:'4th',board:'SSC',language:'English'}});
   const active=await call(owner,secondStudent,'mock-live','start');
   expect(active.status).toBe('ACTIVE');
   clock.mockReturnValue(active.deadline+1);

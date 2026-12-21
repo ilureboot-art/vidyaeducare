@@ -8,7 +8,7 @@ import {annualCredit,type Rules} from '@/lib/annual-v122';
 import {z} from 'zod';
 
 const code=z.string().regex(/^[\w-]{1,128}$/);
-const input=z.object({year:z.number().int().min(2000).max(2099),standard:z.number().int().min(4).max(10),
+const input=z.object({year:z.number().int().min(2000).max(2099),standard:z.number().int().min(4).max(12),
   revision:code,action:z.enum(['inspect','approveRules','calculate','approveResults','publish','approveReward','allocate']),
   digest:z.string().optional(),studentId:code.optional()});
 const conflict=(message:string)=>new RequestAuthError(message,409);

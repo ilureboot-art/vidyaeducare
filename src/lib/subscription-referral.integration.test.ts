@@ -9,6 +9,7 @@ vi.mock('@/firebase/admin-init',()=>{
 });
 vi.mock('firebase-admin/firestore',()=>({FieldValue:{serverTimestamp:()=>new Date().toISOString(),arrayUnion:(...v:any[])=>v}}));
 import { POST } from '@/app/api/store/purchase/route';
+import { assertActivationEvidence } from '@/lib/student-entitlement';
 const buy=(body:any={})=>POST(new NextRequest('http://localhost/api/store/purchase',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({productId:'Mock',productType:'mock',purchaseRequestId:'request_1234',...body})}));
 beforeEach(()=>{state.next=0;state.queue=Promise.resolve();state.docs=new Map([['configs/store',{mockTestPackages:[{name:'Mock',price:100,gstRate:0,months:6}],referboltSubscription:{name:'ReferBolt',price:100,gstRate:0},ibaCommissionRate:10,freeIbaCommissionRate:5}],['users/buyer',{referredBy:'referrer',status:'Active'}],['users/referrer',{status:'Active',purchasedMockTest:true}],['wallets/buyer',{balance:1000,coins:0,referralCode:'REFBUYER'}],['wallets/referrer',{balance:20,coins:0,referralCode:'REFABC'}]]);});
 describe('paid subscription referral reward',()=>{
@@ -60,4 +61,60 @@ describe('IBA commission controls', () => {
     ]);
   });
 
+});
+
+describe('fixed catalog subscription periods', () => {
+  it.each([
+    [1, '2027-02-28T05:00:00.000Z'],
+    [3, '2027-04-30T05:00:00.000Z'],
+    [6, '2027-07-31T05:00:00.000Z'],
+    [12, '2028-01-31T05:00:00.000Z'],
+  ] as const)('uses the configured %i month term everywhere', async (months, expiry) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-31T05:00:00.000Z'));
+    try {
+      state.docs.get('configs/store').mockTestPackages[0].months = months;
+      const response = await buy({ expectedMonths: months });
+      expect(response.status).toBe(200);
+      const receipt = await response.json();
+      const period = { durationMonths: months, startsAt: '2027-01-31T05:00:00.000Z', expiresAt: expiry };
+      expect(receipt.invoice.subscriptionPeriod).toEqual(period);
+      const claim = [...state.docs.entries()].find(([key]) => key.startsWith('studentActivationClaims/'))![1];
+      const transaction = state.docs.get('transactions/' + claim.purchaseTransactionId);
+      expect(claim.durationMonths).toBe(months);
+      expect(claim.expiresAt.toISOString()).toBe(expiry);
+      expect(transaction.subscriptionPeriod).toEqual(period);
+      expect(state.docs.get('users/buyer').mockTestSubscription.expiresAt.toISOString()).toBe(expiry);
+      const client = [...state.docs.entries()].find(([key]) => key.startsWith('clients/'))![1];
+      expect(client.validity).toBe(expiry);
+      // Catalog edits do not alter an already purchased claim.
+      state.docs.get('configs/store').mockTestPackages[0].months = 2;
+      expect(assertActivationEvidence(claim, transaction, 'buyer', new Date(Date.parse(expiry)-1))).toMatchObject({ durationMonths: months, expiresAt: expiry });
+      expect(() => assertActivationEvidence(claim, transaction, 'buyer', new Date(expiry))).toThrow(/expired/);
+      expect(() => assertActivationEvidence({...claim, durationMonths: 2}, transaction, 'buyer', new Date('2027-02-01'))).toThrow(/term evidence/);
+    } finally { vi.useRealTimers(); }
+  });
+  it.each([0, -1, 1.5, '6', null, 1201])('rejects invalid configured duration %s before debiting', async months => {
+    state.docs.get('configs/store').mockTestPackages[0].months = months;
+    expect((await buy()).status).toBe(409);
+    expect(state.docs.get('wallets/buyer').balance).toBe(1000);
+    expect([...state.docs.keys()].some(k => k.startsWith('studentActivationClaims/'))).toBe(false);
+  });
+  it('rejects stale displayed duration and duplicate names', async () => {
+    expect((await buy({ expectedMonths: 3 })).status).toBe(409);
+    state.docs.get('configs/store').mockTestPackages.push({name:'Mock',price:100,gstRate:0,months:12});
+    expect((await buy()).status).toBe(409);
+    expect(state.docs.get('wallets/buyer').balance).toBe(1000);
+  });
+  it('extends bundled AI by calendar months without losing existing validity', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-31T05:00:00.000Z'));
+    try {
+      state.docs.get('configs/store').mockTestPackages[0].freeAiMonths = 1;
+      state.docs.set('aiAccess/buyer', {doubtSolverExpiresAt: new Date('2027-03-31T05:00:00.000Z')});
+      expect((await buy()).status).toBe(200);
+      expect(state.docs.get('aiAccess/buyer').doubtSolverExpiresAt.toISOString()).toBe('2027-04-30T05:00:00.000Z');
+      expect(state.docs.get('aiAccess/buyer').notesGeneratorExpiresAt.toISOString()).toBe('2027-02-28T05:00:00.000Z');
+    } finally { vi.useRealTimers(); }
+  });
 });

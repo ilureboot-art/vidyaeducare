@@ -1,4 +1,9 @@
 "use client";
+import {schoolYear} from '@/lib/season';
+import {Progression} from '@/components/Progression';
+import {AnnualResult} from '@/components/AnnualResult';
+import {mockClose} from '@/lib/mock-window';
+import { chapterTitle } from '@/lib/academic-v122';
 import { PageInstructions } from "@/components/PageInstructions";
 
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -48,6 +53,20 @@ function ProfilePageContent() {
     
     const [parentProfile, setParentProfile] = useState<DocumentData | null>(null);
     const [students, setStudents] = useState<StudentProfile[]>([]);
+    const [accessTime,setAccessTime]=useState(Date.now);
+    useEffect(()=>{
+        const times=students.flatMap(s=>s.mockTestEntitlement?[Date.parse(s.mockTestEntitlement.startsAt),Date.parse(s.mockTestEntitlement.expiresAt)]:[]);
+        const next=Math.min(...times.filter(t=>t>accessTime));
+        if(!Number.isFinite(next))return;
+        const timer=setTimeout(()=>setAccessTime(Date.now()),Math.min(2147483647,Math.max(1,next-Date.now())));
+        return ()=>clearTimeout(timer);
+    },[students,accessTime]);
+    const paidNow=(profile?:StudentProfile|null)=>{
+        const grant=profile?.mockTestEntitlement;
+        return grant?.status==='ACTIVE'&&grant.accessType==='PAID_SUBSCRIPTION'&&grant.verifiedPaid===true&&
+          Date.parse(grant.startsAt)<=accessTime&&accessTime<Date.parse(grant.expiresAt);
+    };
+
     const [validCodes, setValidCodes] = useState<string[]>([]);
     const registrationRequest = useRef<{ payload: string; id: string } | null>(null);
     const studentAction = async (body: Record<string, unknown>) => {
@@ -96,19 +115,16 @@ function ProfilePageContent() {
             try {
                 const mapping: Record<string, Set<string>> = {};
                 
-                // Query test sets
-                const testSetsCol = collection(db, "testSets");
-                const testSetsSnap = await getDocs(testSetsCol).catch(() => null);
-                if (testSetsSnap) {
-                    testSetsSnap.docs.forEach(docSnap => {
-                        const data = docSnap.data();
-                        if (data.standard && data.subject) {
-                            if (!mapping[data.standard]) {
-                                mapping[data.standard] = new Set();
-                            }
+                // Only allowlisted metadata is returned by the authenticated server.
+                if(user){
+                    const response=await fetch('/api/student/mock-metadata',{headers:{Authorization:'Bearer '+await user.getIdToken()},cache:'no-store'});
+                    if(response.ok){
+                        const {metadata}=await response.json() as {metadata:{standard:string;subject:string}[]};
+                        for(const data of metadata){
+                            if(!mapping[data.standard]) mapping[data.standard]=new Set();
                             mapping[data.standard].add(data.subject);
                         }
-                    });
+                    }
                 }
 
                 // Query scheduled tests
@@ -137,7 +153,7 @@ function ProfilePageContent() {
             }
         };
         fetchAdminSubjects();
-    }, [db]);
+    }, [db,user]);
 
     const [isActivateDialogOpen, setIsActivateDialogOpen] = useState(false);
     const [studentToActivate, setStudentToActivate] = useState<StudentProfile | null>(null);
@@ -292,7 +308,7 @@ function ProfilePageContent() {
         const formData = new FormData(e.currentTarget);
         const student = { name: formData.get('name'), dob: formData.get('dob'), academic: {
             standard: formData.get('standard'), board: formData.get('board'), stream: formData.get('stream') || '',
-            language: 'English', academicYear: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
+            language: 'English', academicYear: schoolYear(Date.now()),
             subjects: selectedSubjectsForNewStudent.length ? selectedSubjectsForNewStudent : ['Maths', 'Science', 'English', 'History', 'General Knowledge'],
         } };
         const code = isTrialSignup ? '' : activationCode;
@@ -381,7 +397,7 @@ function ProfilePageContent() {
                 throw serverError;
             });
             const tests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ScheduledTest));
-            setAvailableTests(tests.sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+            setAvailableTests(tests.filter(test=>!test.v122||test.medium===student.academic.language).sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
         } catch (e) {
             setAvailableTests([]);
         } finally {
@@ -392,7 +408,7 @@ function ProfilePageContent() {
     const handleStartTest = (test: ScheduledTest) => {
         if (!selectedStudentForTest) return;
         
-        const access = getMockTestAccess(selectedStudentForTest.mockTestSubscribed, test, selectedStudentForTest.mockTestEntitlement);
+        const access = getMockTestAccess(paidNow(selectedStudentForTest), test, selectedStudentForTest.mockTestEntitlement);
         if (!access.hasAccess) {
             setStudentToActivate(selectedStudentForTest);
             setIsPurchasePopupOpen(true);
@@ -402,7 +418,7 @@ function ProfilePageContent() {
         const now = new Date();
         const testDate = new Date(test.dateTime);
         const duration = test.duration || 30;
-        const expiryDate = addMinutes(testDate, duration);
+        const expiryDate = mockClose(test);
         
         // Upcoming tests cannot be attempted early. Paid students enter the
         // competitive leaderboard only when they submit inside the live window.
@@ -623,6 +639,7 @@ function ProfilePageContent() {
                                     </Select>
                                 </div>
                            </div>
+                            {["11th","12th"].includes(newStudentStandard)&&<label>HSC stream <select name="stream" required><option value="">Select stream</option>{["Arts","Commerce","Science"].map(s=><option key={s}>{s}</option>)}</select></label>}
                             <div className="space-y-2">
                                 <Label>Subjects Enrolled</Label>
                                 <div className="grid grid-cols-2 gap-2 max-h-32 overflow-y-auto border p-3 rounded-xl bg-background">
@@ -671,7 +688,7 @@ function ProfilePageContent() {
                                     {student.name}
                                 </CardTitle>
                                  <Badge variant="outline" className="bg-white/50 text-[10px] font-black uppercase tracking-widest">{student.academic.board}</Badge>
-                                 {student.mockTestSubscribed ? (
+                                 {paidNow(student) ? (
                                      <Badge className="bg-green-100 hover:bg-green-100 text-green-700 border-green-200 text-[10px] font-bold">MockArena Active</Badge>
                                  ) : (
                                      <div className="flex items-center gap-1.5">
@@ -687,18 +704,19 @@ function ProfilePageContent() {
                                                  setIsActivateDialogOpen(true);
                                              }}
                                          >
-                                             ACTIVATE
+                                             {student.mockTestEntitlement?'RENEW':'ACTIVATE'}
                                          </Button>
                                      </div>
                                  )}
                             </div>
                             <div className="flex items-center gap-4 mt-1">
+                            <Progression studentId={student.id} year={student.academic.academicYear} standard={student.academic.standard}/>
                                 <p className="text-sm font-bold text-muted-foreground flex items-center gap-1.5">
                                     <GraduationCap size={16} className="text-primary"/> {student.academic.standard} Standard
                                 </p>
                                 <p className="text-sm font-bold text-muted-foreground flex items-center gap-1.5">
-                                    <Star size={16} className={student.mockTestSubscribed ? "text-yellow-500 fill-yellow-500" : "text-muted-foreground"}/>
-                                    {student.mockTestSubscribed ? "Paid Ranking Eligible" : "Free Practice • Not Ranked"}
+                                    <Star size={16} className={paidNow(student) ? "text-yellow-500 fill-yellow-500" : "text-muted-foreground"}/>
+                                    {paidNow(student) ? "Paid Ranking Eligible" : "Free Practice • Not Ranked"}
                                 </p>
                             </div>
                         </div>
@@ -794,7 +812,7 @@ function ProfilePageContent() {
                             </div>
                              <div className="flex justify-between items-center p-3 bg-primary/10 rounded-xl border border-primary/10">
                                 <span className="text-xs font-black text-primary uppercase">Competition Access</span>
-                                <span className="text-sm font-black text-primary">{student.mockTestSubscribed ? "PAID • ELIGIBLE" : "FREE • PRACTICE"}</span>
+                                <span className="text-sm font-black text-primary">{paidNow(student) ? "PAID • ELIGIBLE" : "FREE • PRACTICE"}</span>
                              </div>
                         </div>
                     </div>
@@ -804,11 +822,11 @@ function ProfilePageContent() {
                             <h3 className="text-xs font-black uppercase tracking-widest text-primary flex items-center gap-2">
                                 <Trophy size={15}/> Reward Eligibility Centre
                             </h3>
-                            <Badge className={student.mockTestSubscribed ? "bg-green-600" : "bg-slate-500"}>
-                                {student.mockTestSubscribed ? "Paid Competition Access" : "June Free Practice Access"}
+                            <Badge className={paidNow(student) ? "bg-green-600" : "bg-slate-500"}>
+                                {paidNow(student) ? "Paid Competition Access" : "June Free Practice Access"}
                             </Badge>
                             <p className="text-xs text-muted-foreground leading-relaxed">
-                                {student.mockTestSubscribed
+                                {paidNow(student)
                                     ? "Your paid access includes scheduled practice and score reports. New rankings and rewards are paused."
                                     : "Free promotional attempts provide scores and analytics only. They never enter per-test or monthly rankings and receive no cash prize."}
                             </p>
@@ -834,7 +852,7 @@ function ProfilePageContent() {
                                 <ShieldCheck size={15}/> Subscription & Access
                             </h3>
                             {(() => {
-                                const access = getProfileAccessSummary(student.mockTestSubscribed === true);
+                                const access = getProfileAccessSummary(paidNow(student) === true);
                                 return (
                                     <div className="space-y-2 text-xs">
                                         <Badge className={access.tone === "active" ? "bg-green-600" : "bg-slate-500"}>{access.plan}</Badge>
@@ -910,6 +928,7 @@ function ProfilePageContent() {
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-3 pt-4 max-h-[60vh] overflow-y-auto pr-2">
+                    {selectedStudentForTest&&<AnnualResult key={selectedStudentForTest.id} studentId={selectedStudentForTest.id}/>}
                     {isLoadingTests ? (
                         <div className="flex flex-col items-center justify-center py-12 space-y-4">
                             <Loader2 className="animate-spin text-primary" size={32} />
@@ -923,7 +942,7 @@ function ProfilePageContent() {
                                 const hasLive = tests.some(test => {
                                     const testDate = new Date(test.dateTime);
                                     const duration = test.duration || 30;
-                                    const expiryDate = addMinutes(testDate, duration);
+                                    const expiryDate = mockClose(test);
                                     return isAfter(now, testDate) && isBefore(now, expiryDate);
                                 });
                                 
@@ -967,11 +986,11 @@ function ProfilePageContent() {
                                         const now = new Date();
                                         const testDate = new Date(test.dateTime);
                                         const duration = test.duration || 30;
-                                        const expiryDate = addMinutes(testDate, duration);
+                                        const expiryDate = mockClose(test);
                                         
                                         const isUpcoming = isBefore(now, testDate);
                                         const isLive = isAfter(now, testDate) && isBefore(now, expiryDate);
-                                        const access = getMockTestAccess(selectedStudentForTest?.mockTestSubscribed, test, selectedStudentForTest?.mockTestEntitlement);
+                                        const access = getMockTestAccess(paidNow(selectedStudentForTest), test, selectedStudentForTest?.mockTestEntitlement);
                                         const eligibility = getMockTestRewardEligibility({
                                             accessType: access.accessType,
                                             test,
@@ -984,7 +1003,7 @@ function ProfilePageContent() {
                                                 isLive ? "border-primary/50 shadow-md ring-1 ring-primary/20" : "hover:border-primary/30"
                                             )}>
                                                 <div className="space-y-1">
-                                                    <p className="font-black text-sm leading-none text-primary">{test.testSetName}</p>
+                                                    <p className="font-black text-sm leading-none text-primary">{chapterTitle(test,selectedStudentForTest?.academic.language)}</p>
                                                     <div className="flex items-center gap-2">
                                                         <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">{format(testDate, "PPP p")}</p>
                                                         {eligibility.rankingEligible && <Badge className="h-4 px-1 text-[8px] animate-pulse bg-red-500 hover:bg-red-500 border-none">LIVE PRACTICE</Badge>}
@@ -995,7 +1014,7 @@ function ProfilePageContent() {
                                                     <Badge variant={isLive ? "default" : isUpcoming ? "outline" : "secondary"} className="text-[9px] font-black uppercase tracking-tighter px-2 h-5">
                                                         {isLive ? "Live Arena" : isUpcoming ? "Upcoming" : "Practice Only"}
                                                     </Badge>
-                                                    {!selectedStudentForTest?.mockTestSubscribed && (
+                                                    {!paidNow(selectedStudentForTest) && (
                                                         <Badge variant={isFreeMonthMockTest(test) ? "secondary" : "destructive"} className="text-[8px] font-bold uppercase">
                                                             {isFreeMonthMockTest(test) ? "June Free • No Rank • No Cash" : "Purchase Required"}
                                                         </Badge>

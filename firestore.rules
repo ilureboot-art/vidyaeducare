@@ -50,7 +50,10 @@ service cloud.firestore {
         (scheduledTest.startsAt is timestamp &&
           scheduledTest.duration is int &&
           scheduledTest.startsAt <= request.time &&
-          request.time < scheduledTest.startsAt + duration.value(scheduledTest.duration * 60, 's'));
+          (('availabilityEndsAt' in scheduledTest && scheduledTest.availabilityEndsAt is timestamp &&
+            request.time < scheduledTest.availabilityEndsAt) ||
+           (!('availabilityEndsAt' in scheduledTest) &&
+            request.time < scheduledTest.startsAt + duration.value(scheduledTest.duration * 60, 's'))));
     }
 
     // --- GLOBAL CONFIGURATIONS ---
@@ -88,6 +91,9 @@ service cloud.firestore {
         ])));
       allow delete: if isAdmin();
     }
+
+    // Server-authoritative unpaid AI trial counters. Clients cannot mint quota.
+    match /aiTrialsV122/{uid} { allow read, write: if false; }
 
     match /aiAccess/{uid} {
       allow read: if isOwner(uid) || isAdmin();
@@ -136,7 +142,7 @@ service cloud.firestore {
       allow read, list: if isAdmin() || (signedIn() && resource.data.parentId == request.auth.uid);
       allow create, delete: if false;
       allow update: if (isAdmin() || (signedIn() && resource.data.parentId == request.auth.uid)) &&
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['parentId', 'mockTestSubscribed', 'mockTestEntitlement', 'registrationFingerprint', 'archived', 'archivedAt']);
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['academic', 'parentId', 'mockTestSubscribed', 'mockTestEntitlement', 'registrationFingerprint', 'archived', 'archivedAt', 'stats', 'performance']);
     }
     
     match /transactions/{id} {
@@ -153,53 +159,35 @@ service cloud.firestore {
     match /adminAuditLogs/{id} { allow read: if financeAdmin(); allow write: if false; }
 
     match /testSets/{id} {
-      allow read, list: if true;
-      allow create: if academicAdmin();
-      allow update: if academicAdmin();
+      allow read, list: if academicAdmin();
+      // Only the audited Admin SDK transaction can issue an approval.
+      allow create, update: if academicAdmin()
+        && request.resource.data.get('approval', 'PENDING') != 'APPROVED';
       allow delete: if academicAdmin();
     }
 
     match /scheduledTests/{id} {
       allow read, list: if true;
-      allow create: if academicAdmin();
-      allow update: if academicAdmin();
+      allow create: if academicAdmin() && !request.resource.data.keys().hasAny(['closesAt','availabilityEndsAt']);
+      allow update: if academicAdmin() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['closesAt','availabilityEndsAt']) &&
+        (!('availabilityEndsAt' in resource.data) ||
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['startsAt','dateTime','duration','testSetId']));
       allow delete: if false;
     }
 
-    match /testResults/{id} {
-      allow read, list: if signedIn();
-      allow create: if signedIn() &&
-        ownsStudent(request.resource.data.studentId) &&
-        request.resource.data.testId is string &&
-        request.resource.data.isLive is bool &&
-        (!request.resource.data.isLive || isScheduledTestLive(request.resource.data.testId)) &&
-        request.resource.data.rankingEligible is bool &&
-        request.resource.data.perTestCashPrizeEligible is bool &&
-        request.resource.data.monthlyCashPrizeEligible is bool &&
-        request.resource.data.accessType is string &&
-        (!request.resource.data.rankingEligible || (
-          isPaidStudent(request.resource.data.studentId) &&
-          request.resource.data.isLive == true &&
-          request.resource.data.accessType == 'PAID_SUBSCRIPTION' &&
-          request.resource.data.perTestCashPrizeEligible == true &&
-          request.resource.data.monthlyCashPrizeEligible == true
-        ));
+    match /mockAttemptsV122/{id} {
+      allow read, write: if false;
     }
-
+    match /testResults/{id} {
+      allow read: if isAdmin() || (signedIn() && ownsStudent(resource.data.studentId));
+      allow write: if false;
+    }
     match /leaderboard/{id} {
-      allow read, list: if true;
-      allow create: if signedIn() &&
-        isPaidStudent(request.resource.data.studentId) &&
-        request.resource.data.testId is string &&
-        isScheduledTestLive(request.resource.data.testId) &&
-        get(/databases/$(database)/documents/testResults/$(id)).data.isLive == true &&
-        request.resource.data.accessType == 'PAID_SUBSCRIPTION' &&
-        request.resource.data.testWindowStatus == 'LIVE' &&
-        request.resource.data.rankingEligible == true &&
-        request.resource.data.perTestCashPrizeEligible == true &&
-        request.resource.data.monthlyCashPrizeEligible == true &&
-        get(/databases/$(database)/documents/testResults/$(id)).data.rankingEligible == true;
-      allow update, delete: if isAdmin();
+      // Never expose raw student identifiers or personal information to public clients.
+      // Student leaderboard uses the authenticated redacted API projection.
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     // IPR-03. No new tournaments or client scoring. Keep the two-filter
@@ -337,7 +325,7 @@ service cloud.firestore {
 
     // --- MASTER OVERRIDE ---
     match /{root}/{allPaths=**} {
-      allow read: if !root.matches('quizClash.*') && isMaster();
+      allow read: if !root.matches('quizClash.*') && root != 'mockAttemptsV122' && isMaster();
     }
   }
 }

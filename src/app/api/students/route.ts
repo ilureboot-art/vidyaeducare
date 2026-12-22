@@ -45,12 +45,18 @@ export async function POST(request: NextRequest) {
       if (action === 'verify-code') return { valid: true, expiresAt: entitlement?.expiresAt };
       const now = new Date().toISOString();
       if (action === 'create') tx.create(studentRef!, { id: studentId, parentId: uid, ...input, avatarUrl: `https://picsum.photos/seed/${studentId}/100/100`, createdAt: now, registrationFingerprint: fingerprint, mockTestSubscribed: entitlement?.verifiedPaid === true, ...(entitlement ? { mockTestEntitlement: entitlement } : {}), stats: { totalEarnings: 0, testsTaken: 0, avgScore: 0, performance: [], recentActivity: [] }, badges: [] });
+      if (action === 'activate') {
+        const current=student?.get('mockTestEntitlement');
+        if(current?.status==='ACTIVE'&&!(Date.parse(current.expiresAt)<=Date.now()))
+          throw new StudentActionError('Existing entitlement is still active or needs verification. Your code remains unused.',409);
+      }
       if (action === 'activate') tx.update(studentRef!, { mockTestSubscribed: entitlement?.verifiedPaid === true, mockTestEntitlement: entitlement });
       if ((action === 'create' || action === 'activate') && claimRef) {
         tx.update(claimRef, { status: 'USED', studentId, redeemedAt: FieldValue.serverTimestamp() });
         tx.set(adminDb.collection('activationCodes').doc(uid), { codes: FieldValue.arrayRemove(code) }, { merge: true });
         tx.set(adminDb.collection('studentEntitlements').doc(studentId), { parentId: uid, studentId, ...entitlement, activationClaimId: claimRef.id, updatedAt: FieldValue.serverTimestamp() });
       }
+      if (action === 'subjects' && student?.get('academic.curriculumRevision')) throw new StudentActionError('Promoted subjects require verified curriculum.',409);
       if (action === 'subjects') tx.update(studentRef!, { 'academic.subjects': normalizeSubjects(body.subjects) });
       if (action === 'goals') {
         const g = body.goals;

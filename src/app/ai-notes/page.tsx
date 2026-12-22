@@ -34,8 +34,21 @@ function AiNotesPageContent() {
     const [result, setResult] = useState<GenerateNotesOutput | null>(null);
     const [isLoadingAccess, setIsLoadingAccess] = useState(true);
     const [hasActivePackage, setHasActivePackage] = useState(false);
+    const [trialRemaining,setTrialRemaining] = useState(0);
 
     const [trialCount, setTrialCount] = useState(0);
+
+    useEffect(()=>{
+      if(!user){setTrialRemaining(0);return;}
+      let live=true;
+      void user.getIdToken().then(token=>fetch('/api/student/ai-trial-status',{
+        headers:{Authorization:'Bearer '+token},cache:'no-store'
+      })).then(response=>response.ok?response.json():null).then(data=>{
+        if(live)setTrialRemaining(data?.enabled?Number(data.notesRemaining)||0:0);
+      }).catch(()=>{if(live)setTrialRemaining(0);});
+      return()=>{live=false;};
+    },[user]);
+
 
     useEffect(() => {
         if (typeof window !== 'undefined' && !user) {
@@ -99,7 +112,8 @@ function AiNotesPageContent() {
                             setIsLoadingAccess(false);
                         }
                     }, () => {
-                        setHasActivePackage(!studentSnap.empty);
+                        // An interrupted entitlement lookup cannot grant premium AI access.
+                        setHasActivePackage(false);
                         setIsLoadingAccess(false);
                     });
 
@@ -177,6 +191,7 @@ function AiNotesPageContent() {
             board: "Universal"
         };
 
+        if (!user || (!hasActivePackage && trialRemaining<=0)) { toast({variant:'destructive',title:'Sign in or activate AI Notes Generator'}); return; }
         setIsGenerating(true);
         setResult(null);
 
@@ -187,8 +202,9 @@ function AiNotesPageContent() {
                 subject: 'Academic General',
                 standard: academic.standard,
                 board: academic.board,
-            });
+            }, await user!.getIdToken());
             
+            if(!hasActivePackage)setTrialRemaining(n=>Math.max(0,n-1));
             if (response && 'error' in response) {
                 toast({ variant: 'destructive', title: "QuickNotes Error", description: response.error as string });
             } else {
@@ -218,7 +234,7 @@ function AiNotesPageContent() {
     }
 
     // Registered user check
-    if (user && !hasActivePackage) {
+    if (user && !hasActivePackage && trialRemaining<=0) {
         return (
             <div className="w-full max-w-2xl mx-auto py-12">
                 <Card className="text-center p-12 border-none shadow-2xl ring-1 ring-primary/10 overflow-hidden rounded-[3rem]">
@@ -247,7 +263,7 @@ function AiNotesPageContent() {
         );
     }
 
-    const isLocked = !user && trialCount >= GUEST_TRIAL_LIMIT;
+    const isLocked = !user;
 
     return (
         <div className="w-full max-w-4xl mx-auto space-y-6">
@@ -264,12 +280,12 @@ function AiNotesPageContent() {
                 <Alert className={isLocked ? "bg-red-50 border-red-200 print:hidden" : "bg-primary/5 border-primary/20 print:hidden"}>
                     {isLocked ? <Lock className="h-4 w-4 text-red-600" /> : <Sparkles className="h-4 w-4 text-primary" />}
                     <AlertTitle className={isLocked ? "text-red-700 font-black" : "text-primary font-black uppercase tracking-tight"}>
-                        {isLocked ? "TRIAL LIMIT REACHED" : `FREE QUICKNOTES TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Generations Left)`}
+                        {isLocked ? "SIGN IN REQUIRED" : `FREE QUICKNOTES TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Generations Left)`}
                     </AlertTitle>
                     <AlertDescription className="text-xs">
                         {isLocked 
                             ? "You have reached the 5-page trial limit. Upgrade to use QuickNotes without limits." 
-                            : "No registration required. Instantly convert textbooks into bilingual structured summaries."}
+                            : "An authenticated account is required for limited free AI trials."}
                         <Link href="/signup" className="ml-2 underline font-bold">Sign up for full access.</Link>
                     </AlertDescription>
                 </Alert>

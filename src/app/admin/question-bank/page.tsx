@@ -1,5 +1,8 @@
 "use client";
 
+import {importPairs} from '@/lib/academic-import';
+import { ChapterReview } from '@/components/admin/ChapterReview';
+import { chapterTitle } from '@/lib/academic-v122';
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Table,
@@ -154,7 +157,7 @@ export default function TestSetManagementPage() {
   };
 
   const handleOpenCreateDialog = () => {
-    const newEmptyQuestions = Array(10).fill(null).map((_, i) => ({ ...JSON.parse(JSON.stringify(initialQuestionState)), id: `temp-${i}` }));
+    const newEmptyQuestions = Array(25).fill(null).map((_, i) => ({ ...JSON.parse(JSON.stringify(initialQuestionState)), id: `temp-${i}` }));
     setEditingTestSet({ ...initialTestSetState, id: `NEW-${Date.now()}`, questions: newEmptyQuestions });
     setStep(1);
     setIsManualCreateOpen(true);
@@ -162,7 +165,7 @@ export default function TestSetManagementPage() {
 
   const handleOpenEditDialog = (testSet: TestSet) => {
     const testSetCopy = JSON.parse(JSON.stringify(testSet));
-    while (testSetCopy.questions.length < 10) {
+    while (testSetCopy.questions.length < 25) {
         testSetCopy.questions.push({ ...JSON.parse(JSON.stringify(initialQuestionState)), id: `temp-${testSetCopy.questions.length}`});
     }
     setEditingTestSet(testSetCopy);
@@ -259,6 +262,7 @@ export default function TestSetManagementPage() {
         ...editingTestSet,
         id: docId,
         questions: finalQuestions,
+        ...(editingTestSet.approval ? { approval: 'PENDING' } : {}),
     });
     
     setDoc(docRef, finalTestSetData)
@@ -270,6 +274,9 @@ export default function TestSetManagementPage() {
                 for (let offset = 0; offset < schedulesSnapshot.docs.length; offset += 450) {
                     const batch = writeBatch(db);
                     schedulesSnapshot.docs.slice(offset, offset + 450).forEach(scheduleDoc => {
+                        const scheduled=scheduleDoc.data();
+                        if(!(Date.parse(scheduled.dateTime)>Date.now())||scheduled.activeAttempts||
+                          ['ACTIVE','COMPLETED','FINALIZED','CANCELLED'].includes(scheduled.status)) return;
                         batch.update(scheduleDoc.ref, {
                             testSetName: finalTestSetData.name,
                             board: finalTestSetData.board,
@@ -347,16 +354,14 @@ const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
             skipEmptyLines: true,
             encoding: "UTF-8",
             complete: (results) => {
-                const parsedQuestions: Question[] = results.data.map((row: any, index: number) => ({
-                    id: `temp-upload-${index}`,
-                    text: { en: row.question_en || '', mr: row.question_mr || '' },
-                    options: {
-                        en: [row.option1_en || '', row.option2_en || '', row.option3_en || '', row.option4_en || ''],
-                        mr: [row.option1_mr || '', row.option2_mr || '', row.option3_mr || '', row.option4_mr || '']
-                    },
-                    correctAnswer: { en: row.correct_answer_en || '', mr: row.correct_answer_mr || '' }
-                }));
-
+                let parsedQuestions:Question[];
+                try{
+                    if(results.errors.length) throw Error(results.errors[0].message);
+                    parsedQuestions=importPairs(results.meta.fields??[],results.data as Record<string,string>[],testSets.flatMap(s=>s.questions??[]));
+                }catch(error){
+                    toast({variant:'destructive',title:error instanceof Error?error.message:'Invalid CSV'});
+                    return;
+                }
                 const newTestSet = { ...initialTestSetState, id: `NEW-UPLOAD-${Date.now()}`, questions: parsedQuestions, name: file.name.replace('.csv','') };
                 setEditingTestSet(newTestSet);
                 setIsUploadOpen(false);
@@ -667,7 +672,7 @@ const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
               {filteredTestSets.length > 0 ? filteredTestSets.map((ts) => (
                 <TableRow key={ts.id} className="even:bg-muted/40 transition-colors group">
                   <TableCell><Checkbox aria-label={`Select ${ts.id}`} checked={selectedSets.includes(ts.id)} onCheckedChange={checked => setSelectedSets(previous => checked ? [...previous, ts.id] : previous.filter(id => id !== ts.id))} /></TableCell>
-                  <TableCell className="font-medium">{ts.name}<span className="block text-xs text-muted-foreground font-mono">ID: {ts.id}</span></TableCell>
+                  <TableCell className="font-medium">{chapterTitle({testSetName:ts.name, chapters:ts.chapters})}<span className="block text-xs text-muted-foreground font-mono">ID: {ts.id}</span><ChapterReview set={ts} refresh={()=>fetchPageData(true)}/></TableCell>
                   <TableCell>{ts.subject}</TableCell>
                   <TableCell>{ts.standard}</TableCell>
                   <TableCell>{ts.board}</TableCell>

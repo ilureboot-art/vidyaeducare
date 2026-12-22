@@ -20,8 +20,11 @@ it("limits legacy history to the signed-in family and removes client settlements
     );
   }
 });
-it("keeps practice scores without publishing new rankings", () => {
-  expect(page("mock-test/")).toContain('doc(db, "testResults", resultId)');
-  expect(page("mock-test/")).not.toContain('doc(db, "leaderboard"');
+it("uses authenticated server results without client settlement", () => {
+  const mock = page("mock-test/");
+  expect(mock).toContain("/api/student/mock-attempt");
+  expect(mock).toContain("user.getIdToken()");
+  expect(mock).toContain("session.result?.score");
+  expect(mock).not.toMatch(/setDoc|addDoc|updateDoc|deleteDoc|writeBatch|runTransaction|correctAnswer|scoreMock|leaderboard|wallets/);
   expect(page("")).not.toMatch(/Active Prize Pool|instant cash prizes/);
 });

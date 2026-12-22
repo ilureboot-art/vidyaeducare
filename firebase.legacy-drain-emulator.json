@@ -1,0 +1,7 @@
+{
+  "firestore": { "rules": "firestore.legacy-drain.rules" },
+  "emulators": {
+    "firestore": { "host": "127.0.0.1", "port": 9083 },
+    "ui": { "enabled": false }
+  }
+}

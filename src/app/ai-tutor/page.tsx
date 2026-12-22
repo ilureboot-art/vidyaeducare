@@ -33,8 +33,21 @@ function AiTutorPageContent() {
     const [result, setResult] = useState<SolveDoubtOutput | null>(null);
     const [isLoadingAccess, setIsLoadingAccess] = useState(true);
     const [hasActivePackage, setHasActivePackage] = useState(false);
+    const [trialRemaining,setTrialRemaining] = useState(0);
     
     const [trialCount, setTrialCount] = useState(0);
+
+    useEffect(()=>{
+      if(!user){setTrialRemaining(0);return;}
+      let live=true;
+      void user.getIdToken().then(token=>fetch('/api/student/ai-trial-status',{
+        headers:{Authorization:'Bearer '+token},cache:'no-store'
+      })).then(response=>response.ok?response.json():null).then(data=>{
+        if(live)setTrialRemaining(data?.enabled?Number(data.doubtRemaining)||0:0);
+      }).catch(()=>{if(live)setTrialRemaining(0);});
+      return()=>{live=false;};
+    },[user]);
+
 
     useEffect(() => {
         if (typeof window !== 'undefined' && !user) {
@@ -98,7 +111,8 @@ function AiTutorPageContent() {
                             setIsLoadingAccess(false);
                         }
                     }, () => {
-                        setHasActivePackage(!studentSnap.empty);
+                        // An interrupted entitlement lookup cannot grant premium AI access.
+                        setHasActivePackage(false);
                         setIsLoadingAccess(false);
                     });
 
@@ -179,6 +193,7 @@ function AiTutorPageContent() {
             board: "Universal"
         };
 
+        if (!user || (!hasActivePackage && trialRemaining<=0)) { toast({variant:'destructive',title:'Sign in or activate AI Doubt Solver'}); return; }
         setIsSolving(true);
         setResult(null);
 
@@ -187,7 +202,8 @@ function AiTutorPageContent() {
                 userDoubt: queryText,
                 context: context,
                 image: undefined
-            });
+            }, await user!.getIdToken());
+            if(!hasActivePackage)setTrialRemaining(n=>Math.max(0,n-1));
             if (response && 'error' in response) {
                 toast({ variant: 'destructive', title: "Doubt Solver Error", description: response.error as string });
             } else {
@@ -215,7 +231,7 @@ function AiTutorPageContent() {
         );
     }
 
-    if (user && !hasActivePackage) {
+    if (user && !hasActivePackage && trialRemaining<=0) {
         return (
             <div className="w-full max-w-2xl mx-auto py-12">
                 <Card className="text-center p-12 border-none shadow-2xl ring-1 ring-primary/10 overflow-hidden rounded-[3rem]">
@@ -244,7 +260,7 @@ function AiTutorPageContent() {
         );
     }
 
-    const isLocked = !user && trialCount >= GUEST_TRIAL_LIMIT;
+    const isLocked = !user;
 
     return (
         <div className="w-full max-w-3xl mx-auto space-y-6">
@@ -261,12 +277,12 @@ function AiTutorPageContent() {
                 <Alert className={isLocked ? "bg-red-50 border-red-200 print:hidden" : "bg-accent/5 border-accent/20 print:hidden"}>
                     {isLocked ? <Lock className="h-4 w-4 text-red-600" /> : <Sparkles className="h-4 w-4 text-accent" />}
                     <AlertTitle className={isLocked ? "text-red-700 font-black" : "text-accent font-black"}>
-                        {isLocked ? "TRIAL LIMIT REACHED" : `FREE AI SOLVER TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Queries Left)`}
+                        {isLocked ? "SIGN IN REQUIRED" : `FREE AI SOLVER TRIAL ACTIVE (${GUEST_TRIAL_LIMIT - trialCount} Queries Left)`}
                     </AlertTitle>
                     <AlertDescription className="text-xs">
                         {isLocked 
                             ? "You have used your 5 free trial queries. Please join Vidya EduCare for unlimited AI Doubt Solver access." 
-                            : "No registration required. Get instant conceptual clarity for your academic doubts."}
+                            : "An authenticated account is required for limited free AI trials."}
                         <Link href="/signup" className="ml-2 underline font-bold">Sign up now.</Link>
                     </AlertDescription>
                 </Alert>

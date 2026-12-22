@@ -33,6 +33,7 @@ type Row = {
 export function previewQuizClashPrizes(
   rows: readonly Row[],
   poolPaise: number,
+  version?: 'V12.2',
 ) {
   money(poolPaise);
   const seen = new Set<string>();
@@ -49,7 +50,7 @@ export function previewQuizClashPrizes(
       r.score > 25 ||
       !Number.isInteger(r.durationMs) ||
       r.durationMs < 0 ||
-      r.durationMs > 900000
+      r.durationMs > (version==='V12.2'?1200000:900000)
     )
       throw Error("Invalid evidence");
     seen.add(r.studentId);

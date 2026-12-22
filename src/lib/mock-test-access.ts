@@ -25,19 +25,20 @@ export function scheduledMonthInIndia(dateTime: string): number | null {
   return Number.isInteger(value) && value >= 1 && value <= 12 ? value : null;
 }
 
-export function isFreeMonthMockTest(test: Pick<ScheduledTest, 'dateTime'>): boolean {
+export function isFreeMonthMockTest(test: Pick<ScheduledTest, 'dateTime' | 'accessCategory'>): boolean {
+  if(test.accessCategory) return test.accessCategory==='FREE';
   return scheduledMonthInIndia(test.dateTime) === FREE_MOCK_TEST_MONTH;
 }
 
 export function getMockTestAccess(
   subscribed: boolean | undefined,
-  test: Pick<ScheduledTest, 'dateTime'>,
+  test: Pick<ScheduledTest, 'dateTime' | 'accessCategory'>,
   entitlement?: StudentProfile['mockTestEntitlement'],
   now = new Date(),
 ): MockTestAccess {
   if (entitlement) {
     const active = entitlement.status === 'ACTIVE' && new Date(entitlement.startsAt) <= now && new Date(entitlement.expiresAt) > now;
-    if (active && ['PAID_SUBSCRIPTION', 'ADMIN_COMPLIMENTARY'].includes(entitlement.accessType)) {
+    if (active && (entitlement.accessType==='ADMIN_COMPLIMENTARY'||(entitlement.accessType==='PAID_SUBSCRIPTION'&&entitlement.verifiedPaid===true))) {
       const paid = entitlement.accessType === 'PAID_SUBSCRIPTION' && entitlement.verifiedPaid === true;
       return { hasAccess: true, reason: 'subscribed', accessType: paid ? 'PAID_SUBSCRIPTION' : 'ADMIN_COMPLIMENTARY', isPaid: paid };
     }

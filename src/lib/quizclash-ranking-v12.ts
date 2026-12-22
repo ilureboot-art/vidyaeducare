@@ -15,13 +15,14 @@ export function rankQuizResults(
     standard: number;
     approvedMedia: readonly string[];
     equivalenceApproved: boolean;
+    version?: 'V12.2';
   },
 ) {
   if (
     !event.id.trim() ||
     !Number.isInteger(event.standard) ||
     event.standard < 4 ||
-    event.standard > 10
+    event.standard > (event.version==="V12.2"?12:10)
   )
     throw Error("Invalid event");
   if (
@@ -50,7 +51,7 @@ export function rankQuizResults(
       r.score > 25 ||
       !Number.isInteger(r.durationMs) ||
       r.durationMs < 0 ||
-      r.durationMs > 900000
+      r.durationMs > (event.version==='V12.2'?1200000:900000)
     )
       throw Error("Invalid result values");
     seen.add(r.studentId);

@@ -14,7 +14,7 @@ import { Trophy, Award, Loader2, Star, Coins, AlertCircle, Info, Calendar, Spark
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useDb } from "@/firebase";
+import { useDb, useAuth } from "@/firebase";
 import { collection, getDocs, query, orderBy, limit, doc, getDoc } from "firebase/firestore";
 import UserLayout from "@/components/UserLayout";
 import { cn } from "@/lib/utils";
@@ -86,6 +86,7 @@ const RankIdentifier = ({ rank }: { rank: number }) => {
 
 export default function LeaderboardPage() {
   const db = useDb();
+  const { user } = useAuth();
   const [allEntries, setAllEntries] = useState<UserEntry[] | null>(null);
   const [scheduledTests, setScheduledTests] = useState<ScheduledTestSummary[]>([]);
   const [selectedTestId, setSelectedTestId] = useState<string>("all");
@@ -134,19 +135,20 @@ export default function LeaderboardPage() {
             }
 
             // 2. Fetch leaderboard entries
-            const leaderboardRef = collection(db, "leaderboard");
-            const leaderboardSnap = await getDocs(leaderboardRef).catch(async (serverError) => {
-                const permissionError = new FirestorePermissionError({
-                    path: leaderboardRef.path,
-                    operation: 'list',
-                } satisfies SecurityRuleContext);
-                errorEmitter.emit('permission-error', permissionError);
-                throw serverError;
+            // The student view consumes redacted server-projected rows, never
+            // private leaderboard records or identifying student information.
+            const token = await user?.getIdToken();
+            if (!token) throw Error('Authentication is required');
+            const leaderboardResponse = await fetch('/api/student/leaderboard-public', {
+                headers: { Authorization: 'Bearer ' + token }, cache: 'no-store'
             });
+            if (!leaderboardResponse.ok) throw Error('Leaderboard unavailable');
+            const { rows: leaderboardRows } = await leaderboardResponse.json() as {
+                rows: Array<Record<string, any>>
+            };
 
-            const parsedEntries: UserEntry[] = leaderboardSnap.docs.map(doc => {
-                const data = doc.data();
-                const parts = doc.id.split("-");
+            const parsedEntries: UserEntry[] = leaderboardRows.map(data => {
+                const parts = String(data.id).split("-");
                 const studentId = data.studentId || parts[0] || "";
                 const testId = data.testId || parts[1] || "";
                 
@@ -156,7 +158,7 @@ export default function LeaderboardPage() {
                 const accuracy = data.accuracy !== undefined ? data.accuracy : (rawScore / totalQuestions) * 100;
 
                 return {
-                    id: doc.id,
+                    id: data.id,
                     studentId,
                     testId,
                     name: data.name || "Unknown Student",
@@ -184,7 +186,7 @@ export default function LeaderboardPage() {
     if (db) {
         fetchData();
     }
-  }, [db]);
+  }, [db, user]);
 
   // Process data for Mock Test Rankings
   const mockTestRankings = (() => {

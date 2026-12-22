@@ -106,6 +106,7 @@ export function validateScheduleRows(
     if (mode === 'reschedule') {
       if (!schedule) errors.push('Unknown schedule_id');
       else {
+        if (schedule.closesAt) errors.push('Use the window editor to reschedule sessions with a closing time');
         if (schedule.testSetId !== row.test_set_id?.trim()) errors.push('Schedule belongs to another test set');
         if (new Date(schedule.dateTime).getTime() <= now.getTime()) errors.push('Only upcoming sessions can be rescheduled');
         const current = istParts(new Date(schedule.dateTime));

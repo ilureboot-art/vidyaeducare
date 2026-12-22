@@ -1,7 +1,9 @@
+import { QUIZCLASH_POOL_GROUPS, type QuizClashStream } from "./quizclash-prize-policy-v12";
 export type QuizResult = {
   studentId: string;
   eventId: string;
   standard: number;
+  stream?: QuizClashStream;
   medium: string;
   score: number;
   durationMs: number;
@@ -13,6 +15,7 @@ export function rankQuizResults(
   event: {
     id: string;
     standard: number;
+    stream?: QuizClashStream;
     approvedMedia: readonly string[];
     equivalenceApproved: boolean;
     version?: 'V12.2';
@@ -25,6 +28,9 @@ export function rankQuizResults(
     event.standard > (event.version==="V12.2"?12:10)
   )
     throw Error("Invalid event");
+  if (!QUIZCLASH_POOL_GROUPS.some(group =>
+    group.standard === event.standard && group.stream === event.stream))
+    throw Error("Invalid standard or stream scope");
   if (
     !event.approvedMedia.length ||
     event.approvedMedia.some(
@@ -42,6 +48,7 @@ export function rankQuizResults(
       seen.has(r.studentId) ||
       r.eventId !== event.id ||
       r.standard !== event.standard ||
+      r.stream !== event.stream ||
       !event.approvedMedia.includes(r.medium)
     )
       throw Error("Invalid or duplicate result scope");

@@ -115,7 +115,7 @@ export function previewQuizClashPrizes(
     cashSettlementEnabled: false,
   };
 }
-export const quizNotice = `QuizClash has no entry fee or required sponsorship. Unpaid access depends on administrator approval settings. Cash rewards and sponsorship collection are disabled. Proposed Top ${QUIZCLASH_MAX_CASH_WINNERS} shares per competition are ${policy.shares.join("%, ")}%. A score of at least ${policy.minScore}/25 is required. Higher scores rank first, then faster verified times. Exact prize ties require review. Historical commitments remain unchanged.`;
+export const quizNotice = `QuizClash has no entry fee or required sponsorship. Unpaid access depends on administrator approval settings. Cash rewards are disabled. Voluntary sponsorship collection is controlled separately in the Sponsorship module. Proposed Top ${QUIZCLASH_MAX_CASH_WINNERS} shares per competition are ${policy.shares.join("%, ")}%. A score of at least ${policy.minScore}/25 is required. Higher scores rank first, then faster verified times. Exact prize ties require review. Historical commitments remain unchanged.`;
 
 // New receipts are split equally across the 13 groups. Carry stays with its
 // explicit group ID. Reject legacy aggregate HSC carry rather than guessing a split.

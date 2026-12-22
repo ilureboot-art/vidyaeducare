@@ -50,6 +50,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { PromotionShare } from "@/components/PromotionShare";
+import { SponsorshipPromotion } from "@/components/SponsorshipPromotion";
 import { premiumFeatures } from "@/lib/premium-learning";
 
 const features = [
@@ -364,6 +365,7 @@ export default function HomePage() {
           </div>
         </section>
 
+        <SponsorshipPromotion />
         {/* Trial Module 1: AI Doubt Solver */}
         <section className="grid md:grid-cols-2 gap-12 items-center bg-accent/5 p-8 md:p-16 rounded-[4rem] border border-accent/10 relative overflow-hidden">
           <div className="absolute top-0 right-0 p-8 opacity-5 rotate-12">

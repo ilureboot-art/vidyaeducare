@@ -20,6 +20,7 @@ import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/e
 
 import { packageTermError } from "@/lib/subscription-period";
 import { saveIbaCommission } from "@/lib/save-iba-commission";
+import PremiumLearningSettings from "@/components/PremiumLearningSettings";
 
 export default function AdminStoreSettingsPage() {
   const { toast } = useToast();
@@ -236,6 +237,7 @@ export default function AdminStoreSettingsPage() {
         </Button>
       </div>
 
+      <PremiumLearningSettings />
       <form onSubmit={handleSubmit}>
         <Card className="mt-6">
           <CardHeader>

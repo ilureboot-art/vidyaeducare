@@ -1,0 +1,47 @@
+name: IPR-04 dependency security evidence
+on:
+  push:
+    branches: [release/vidya-educare-ipr-04]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.head_ref == 'release/vidya-educare-ipr-04' || github.ref == 'refs/heads/release/vidya-educare-ipr-04'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: |
+          mkdir -p security-evidence
+          git rev-parse HEAD > security-evidence/commit.txt
+          npm ci
+          git diff --exit-code -- package.json package-lock.json
+      - name: Capture audit evidence
+        run: |
+          set +e
+          npm audit --json > security-evidence/audit-all.json
+          echo $? > security-evidence/audit-all.exit
+          npm audit --omit=dev --json > security-evidence/audit-runtime.json
+          echo $? > security-evidence/audit-runtime.exit
+          npm ls --all --json > security-evidence/dependency-tree.json
+          echo $? > security-evidence/dependency-tree.exit
+          npm outdated --json > security-evidence/outdated.json
+          echo $? > security-evidence/outdated.exit
+          set -e
+          node -e 'for(const n of ["all","runtime"]){const a=require("./security-evidence/audit-"+n+".json");if(!a.metadata?.vulnerabilities)throw Error("Missing audit evidence");console.log(n,JSON.stringify(a.metadata.vulnerabilities));for(const [name,v] of Object.entries(a.vulnerabilities||{}))console.log(n,name,v.severity,"direct="+v.isDirect,JSON.stringify(v.fixAvailable));}'
+          git diff --exit-code -- package.json package-lock.json
+          node -e 'const a=require("./security-evidence/audit-runtime.json");if(a.metadata.vulnerabilities.critical>0)process.exit(1)'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipr04-security-evidence
+          path: security-evidence/

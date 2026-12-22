@@ -323,6 +323,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Quarantine is server-only; administrative review must use authorized APIs.
+    match /quizClashExpiryQuarantineV12/{allPaths=**} {
+      allow read, write: if false;
+    }
+
     // --- MASTER OVERRIDE ---
     match /{root}/{allPaths=**} {
       allow read: if !root.matches('quizClash.*') && root != 'mockAttemptsV122' && isMaster();

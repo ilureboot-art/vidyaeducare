@@ -1,0 +1,86 @@
+name: IPR-04 release acceptance
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [release/vidya-educare-ipr-04]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  acceptance:
+    if: github.head_ref == 'release/vidya-educare-ipr-04' || github.ref == 'refs/heads/release/vidya-educare-ipr-04'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Record candidate
+        run: |
+          mkdir -p acceptance-logs
+          git rev-parse HEAD | tee acceptance-logs/commit.txt
+      - name: Locked install
+        run: npm ci 2>&1 | tee acceptance-logs/install.txt
+        shell: bash
+      - name: TypeScript
+        run: npm run typecheck 2>&1 | tee acceptance-logs/typecheck.txt
+        shell: bash
+      - name: Regression
+        run: npm test 2>&1 | tee acceptance-logs/regression.txt
+        shell: bash
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Firestore rules and financial emulator regression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-profile-rules --config firebase.rules-emulator.json 'RUN_PROFILE_RULES_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9081 npm test -- src/lib/profile-rules.emulator.test.ts src/lib/student-activation.emulator.test.ts src/lib/iba-commission-config.emulator.test.ts src/lib/iba-reversal.emulator.test.ts src/lib/partial-refund-review.emulator.test.ts' 2>&1 | tee acceptance-logs/firestore-emulator.txt
+      - name: Wallet emulator regression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-wallet --config firebase.wallet-emulator.json 'RUN_WALLET_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9080 npm test -- src/lib/wallet-reservations.emulator.test.ts' 2>&1 | tee acceptance-logs/wallet-emulator.txt
+      - name: Authenticated administration, history and closed registration
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --project demo-vidya-quiz --only auth,firestore --config firebase.quizclash-emulator.json 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-vidya-quiz FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:9082 npm test -- src/lib/ipr03.emulator.test.ts' 2>&1 | tee acceptance-logs/ipr03.txt
+          npx --yes firebase-tools@14.12.0 emulators:exec --project demo-vidya-quiz --only auth,firestore --config firebase.quizclash-emulator.json 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-vidya-quiz FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:9082 npm test -- src/lib/quizclash-expiry.emulator.test.ts' 2>&1 | tee acceptance-logs/quizclash-expiry.txt
+          npx --yes firebase-tools@14.12.0 emulators:exec --project demo-vidya-quiz --only auth,firestore --config firebase.quizclash-emulator.json 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-vidya-quiz FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:9082 npm test -- src/lib/ipr04-authenticated-lifecycle.emulator.test.ts' 2>&1 | tee acceptance-logs/ipr04-authenticated-lifecycle.txt
+      - name: Production build
+        run: npm run build 2>&1 | tee acceptance-logs/build.txt
+        shell: bash
+      - name: Built application smoke
+        run: |
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3180 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          sleep 4
+          bash scripts/ipr02-smoke.sh http://127.0.0.1:3180
+          base=http://127.0.0.1:3180
+          check() {
+            local expected="$1"; shift
+            local code
+            code=$(curl --max-time 30 -sS -o /dev/null -w '%{http_code}' "$@")
+            echo "Expected $expected, got $code"
+            [[ "$code" == "$expected" ]]
+          }
+          check 401 "$base/api/quiz-clash/access?manage=1"
+          check 401 "$base/api/student/quizclash-v12/history?studentId=unavailable"
+          check 404 "$base/api/admin/quizclash-calendar/publish"
+          check 405 "$base/api/internal/quizclash-expiry"
+          check 404 -X POST "$base/api/internal/quizclash-expiry"
+          for action in start save submit; do
+            check 423 -X POST -H 'Content-Type: application/json' -d "{\"action\":\"$action\"}" "$base/api/student/quizclash-v12"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipr-04-acceptance-logs
+          path: acceptance-logs/
+

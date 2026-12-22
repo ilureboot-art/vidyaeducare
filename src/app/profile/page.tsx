@@ -864,6 +864,7 @@ function ProfilePageContent() {
                             <Button variant="outline" size="sm" className="w-full font-black" onClick={() => setSelectedStudentForHistory(student)}>
                                 <History className="mr-2 h-4 w-4" /> View Test History ({testHistoryByStudent[student.id]?.length || 0})
                             </Button>
+                            {paidNow(student) && <Button asChild size="sm" className="w-full font-bold"><Link href={"/premium-learning?studentId="+encodeURIComponent(student.id)}><Sparkles className="mr-2 h-4 w-4"/> Premium Learning Hub</Link></Button>}
                             <div className="grid grid-cols-2 gap-2">
                                 <Button variant="outline" size="sm" className="font-black text-[10px]" onClick={() => setSelectedStudentForMistakes(student)}>
                                     Mistake Notebook

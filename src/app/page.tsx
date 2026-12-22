@@ -50,6 +50,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { PromotionShare } from "@/components/PromotionShare";
+import { premiumFeatures } from "@/lib/premium-learning";
 
 const features = [
   {
@@ -346,6 +347,22 @@ export default function HomePage() {
             </span>
           </div>
         </div>
+
+        <section className="rounded-[2rem] border border-indigo-200 bg-gradient-to-br from-indigo-950 to-indigo-800 p-6 md:p-12 text-white shadow-xl">
+          <div className="max-w-3xl space-y-3">
+            <p className="text-sm font-semibold text-indigo-200 flex items-center gap-2"><Sparkles size={20}/> Premium Learning · Active Paid Students</p>
+            <h2 className="text-3xl md:text-5xl font-black leading-tight">Learn smarter. Grow with every test.</h2>
+            <p className="text-indigo-100 text-base md:text-lg">Personalised study support for Standards 4–12, including HSC Arts, Commerce and Science. English, Marathi and Semi-English learners benefit from insights based on their verified assessments.</p>
+            <p className="text-indigo-100">प्रत्येक चाचणीतून शिका, चुका सुधारा आणि प्रगतीनुसार अभ्यास करा.</p>
+          </div>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {premiumFeatures.map(feature=><div key={feature.key} className="rounded-2xl bg-white/10 p-4 border border-white/15 flex gap-3 items-start"><CheckCircle2 className="shrink-0 text-indigo-200 w-5 h-5 mt-1"/><div><h3 className="font-bold">{feature.en}</h3><p className="text-xs text-indigo-200">{feature.mr}</p></div></div>)}
+          </div>
+          <div className="mt-7 flex flex-wrap items-center gap-4">
+            <Button asChild size="lg" className="rounded-xl bg-white text-indigo-950 hover:bg-indigo-100 font-bold"><Link href="/profile">Explore Premium Learning <ArrowRight className="ml-2 h-5 w-5"/></Link></Button>
+            <p className="text-sm text-indigo-200">Requires an active verified paid subscription. Insights and revision depend on eligible assessment history and enabled features.</p>
+          </div>
+        </section>
 
         {/* Trial Module 1: AI Doubt Solver */}
         <section className="grid md:grid-cols-2 gap-12 items-center bg-accent/5 p-8 md:p-16 rounded-[4rem] border border-accent/10 relative overflow-hidden">

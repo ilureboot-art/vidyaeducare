@@ -1,0 +1,42 @@
+name: HSC QuizClash prize pool acceptance
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    if: github.head_ref == 'release/hsc-quizclash-prize-pool'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: git rev-parse HEAD
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Firestore student activation and financial rules
+        run: npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-profile-rules --config firebase.rules-emulator.json 'RUN_PROFILE_RULES_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9081 npm test -- src/lib/profile-rules.emulator.test.ts src/lib/student-activation.emulator.test.ts src/lib/iba-commission-config.emulator.test.ts'
+      - run: npm run build
+      - name: Built application smoke
+        run: |
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3180 &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          sleep 4
+          bash scripts/ipr03-smoke.sh http://127.0.0.1:3180

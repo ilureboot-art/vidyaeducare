@@ -1,6 +1,8 @@
 export const QUIZCLASH_PRIZE_SHARES = Object.freeze([
   35, 25, 20, 12, 8,
 ] as const);
+// New V12.2 cycles include every standard from 4 through HSC 12.
+export const QUIZCLASH_POOL_STANDARDS = Object.freeze([4, 5, 6, 7, 8, 9, 10, 11, 12] as const);
 export const QUIZCLASH_MAX_CASH_WINNERS = QUIZCLASH_PRIZE_SHARES.length;
 export const policy = Object.freeze({
   version: "QC-12.1",
@@ -101,15 +103,15 @@ export function cyclePreview(
   receipts: number,
   carryByStandard: readonly number[],
 ) {
-  if (carryByStandard.length !== 7)
-    throw Error("Expected standards 4 through 10");
+  const count = QUIZCLASH_POOL_STANDARDS.length;
+  if (carryByStandard.length !== count)
+    throw Error("Expected standards 4 through 12");
   const fresh = sponsorshipPreview(receipts, 0);
-  const perStandard = Math.floor(fresh.poolPaise / 7);
-  const standards = Array.from(carryByStandard, (carry, i) => ({
-    standard: i + 4,
-    carryPaise: money(carry),
-    poolPaise: money(perStandard + carry),
-  }));
+  const perStandard = Math.floor(fresh.poolPaise / count);
+  const standards = QUIZCLASH_POOL_STANDARDS.map((standard, i) => {
+    const carry = money(carryByStandard[i]);
+    return { standard, carryPaise: carry, poolPaise: money(perStandard + carry) };
+  });
   const totalPoolPaise = standards.reduce(
     (sum, s) => money(sum + s.poolPaise),
     0,
@@ -118,7 +120,7 @@ export function cyclePreview(
     standards,
     totalPoolPaise,
     platformPaise: fresh.platformPaise,
-    roundingPaise: fresh.roundingPaise + (fresh.poolPaise % 7),
+    roundingPaise: fresh.roundingPaise + (fresh.poolPaise % count),
     cashSettlementEnabled: false,
   };
 }

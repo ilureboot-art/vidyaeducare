@@ -2,6 +2,7 @@
 import { useState } from "react";
 import {
   cyclePreview,
+  QUIZCLASH_POOL_STANDARDS,
   policy,
   previewQuizClashPrizes,
 } from "@/lib/quizclash-prize-policy-v12";
@@ -17,8 +18,8 @@ function simulate(
   try {
     const cycle = cyclePreview(
       Number(amount),
-      Array.from({ length: 7 }, (_, i) =>
-        i + 4 === standard ? Number(carry) : 0,
+      QUIZCLASH_POOL_STANDARDS.map((grade) =>
+        grade === standard ? Number(carry) : 0,
       ),
     );
     const rows = rankQuizResults(
@@ -37,13 +38,15 @@ function simulate(
         standard,
         approvedMedia: ["ENGLISH"],
         equivalenceApproved: false,
+        version: "V12.2",
       },
     );
     return {
       cycle,
       allocation: previewQuizClashPrizes(
         rows,
-        cycle.standards[standard - 4].poolPaise,
+        cycle.standards.find((entry) => entry.standard === standard)!.poolPaise,
+        "V12.2",
       ),
     };
   } catch {
@@ -90,8 +93,8 @@ export function QuizPreview({
               value={standard}
               onChange={(e) => S(Number(e.target.value))}
             >
-              {[4, 5, 6, 7, 8, 9, 10].map((n) => (
-                <option key={n}>{n}</option>
+              {QUIZCLASH_POOL_STANDARDS.map((n) => (
+                <option key={n} value={n}>{n >= 11 ? n + "th (HSC)" : n}</option>
               ))}
             </select>
           </label>
@@ -115,7 +118,7 @@ export function QuizPreview({
         {report ? (
           <div aria-live="polite">
             <p>
-              80% prize pool split across seven standards. All amounts in paise.
+              80% prize pool split equally across nine standards (4–12). HSC 11th and 12th each have a separate standard-wise pool. All amounts in paise.
             </p>
             <p>
               Platform (20%) {report.cycle.platformPaise} · Split remainder{" "}

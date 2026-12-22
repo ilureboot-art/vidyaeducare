@@ -28,7 +28,7 @@ export default function SponsorshipAdmin(){
   }catch(e){setMessage(e instanceof Error?e.message:'Operation failed.');}finally{setBusy(false);}
  };
  const updatePackage=(id:string,patch:Partial<SponsorPackage>)=>setConfig(c=>({...c,packages:c.packages.map(p=>p.id===id?{...p,...patch}:p)}));
- const updateReview=(id:string,patch:Partial<{reason:string;verifiedAmount:string;bankDate:string;bankReference:string;bankVerified:boolean}>)=>setReview(v=>({...v,[id]:{reason:'',verifiedAmount:'',bankDate:'',bankReference:'',bankVerified:false,...v[id],...patch}}));
+ const updateReview=(id:string,patch:Partial<{reason:string;verifiedAmount:string;bankDate:string;bankReference:string;bankVerified:boolean}>)=>setReview(v=>({...v,[id]:{...(v[id]??{reason:'',verifiedAmount:'',bankDate:'',bankReference:'',bankVerified:false}),...patch}}));
  return <div className="max-w-7xl mx-auto space-y-6"><header><h1 className="text-3xl font-bold">Sponsorship Management</h1><p className="text-muted-foreground">Voluntary sponsorships · finance verification · 80:20 accounting · 13 separate prize groups.</p></header>
   {message&&<p role="status" className="rounded-lg border p-3">{message}</p>}
   {!data?<p className="text-sm">Loading authorised finance report…</p>:<>

@@ -2,7 +2,8 @@
 import { useState } from "react";
 import {
   cyclePreview,
-  QUIZCLASH_POOL_STANDARDS,
+  QUIZCLASH_POOL_GROUPS,
+  type QuizClashPoolGroup,
   policy,
   previewQuizClashPrizes,
 } from "@/lib/quizclash-prize-policy-v12";
@@ -11,22 +12,23 @@ import { rankQuizResults } from "@/lib/quizclash-ranking-v12";
 function simulate(
   amount: string,
   carry: string,
-  standard: number,
+  group: QuizClashPoolGroup,
   boundary: boolean,
 ) {
   if (!/^\d+$/.test(amount) || !/^\d+$/.test(carry)) return null;
   try {
     const cycle = cyclePreview(
       Number(amount),
-      QUIZCLASH_POOL_STANDARDS.map((grade) =>
-        grade === standard ? Number(carry) : 0,
-      ),
+      Object.fromEntries(QUIZCLASH_POOL_GROUPS.map(entry =>
+        [entry.id, entry.id === group.id ? Number(carry) : 0],
+      )),
     );
     const rows = rankQuizResults(
       [25, 24, 23, 22, 21, 21].map((score, i) => ({
         studentId: String(i + 1),
-        eventId: "example",
-        standard,
+        eventId: `example-${group.id}`,
+        standard: group.standard,
+        stream: group.stream,
         medium: "ENGLISH",
         score,
         durationMs: boundary && i === 5 ? 64000 : 60000 + i * 1000,
@@ -34,8 +36,9 @@ function simulate(
         valid: true,
       })),
       {
-        id: "example",
-        standard,
+        id: `example-${group.id}`,
+        standard: group.standard,
+        stream: group.stream,
         approvedMedia: ["ENGLISH"],
         equivalenceApproved: false,
         version: "V12.2",
@@ -45,7 +48,7 @@ function simulate(
       cycle,
       allocation: previewQuizClashPrizes(
         rows,
-        cycle.standards.find((entry) => entry.standard === standard)!.poolPaise,
+        cycle.groups.find((entry) => entry.id === group.id)!.poolPaise,
         "V12.2",
       ),
     };
@@ -63,9 +66,10 @@ export function QuizPreview({
 }) {
   const [amount, A] = useState("0"),
     [carry, C] = useState("0"),
-    [standard, S] = useState(4),
+    [groupId, S] = useState<QuizClashPoolGroup["id"]>("4"),
     [tie, T] = useState(false);
-  const report = simulate(amount, carry, standard, tie);
+  const group = QUIZCLASH_POOL_GROUPS.find(entry => entry.id === groupId)!;
+  const report = simulate(amount, carry, group, tie);
   return (
     <>
       {selected.length === 1 && (
@@ -88,18 +92,21 @@ export function QuizPreview({
             />
           </label>
           <label>
-            Standard{" "}
+            Prize pool group{" "}
             <select
-              value={standard}
-              onChange={(e) => S(Number(e.target.value))}
+              value={groupId}
+              onChange={(e) => {
+                const next = QUIZCLASH_POOL_GROUPS.find(entry => entry.id === e.target.value);
+                if (next) { S(next.id); C("0"); }
+              }}
             >
-              {QUIZCLASH_POOL_STANDARDS.map((n) => (
-                <option key={n} value={n}>{n >= 11 ? n + "th (HSC)" : n}</option>
+              {QUIZCLASH_POOL_GROUPS.map((entry) => (
+                <option key={entry.id} value={entry.id}>{entry.label}</option>
               ))}
             </select>
           </label>
           <label>
-            Carry for this standard (paise){" "}
+            Carry for this group (paise){" "}
             <input
               inputMode="numeric"
               value={carry}
@@ -118,11 +125,11 @@ export function QuizPreview({
         {report ? (
           <div aria-live="polite">
             <p>
-              80% prize pool split equally across nine standards (4–12). HSC 11th and 12th each have a separate standard-wise pool. All amounts in paise.
+              80% prize fund split equally across 13 groups: seven standards (4–10) and six HSC standard-and-stream groups (Arts, Commerce, Science in each of 11th and 12th). Carry remains in its own group. All amounts in paise.
             </p>
             <p>
               Platform (20%) {report.cycle.platformPaise} · Split remainder{" "}
-              {report.cycle.roundingPaise} · Standard {standard} pool including
+              {report.cycle.roundingPaise} · {group.label} pool including
               carry {report.allocation.poolPaise}
             </p>
             {report.allocation.status === "TIE_REVIEW_REQUIRED" ? (

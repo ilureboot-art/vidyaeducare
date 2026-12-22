@@ -3,6 +3,7 @@ import {
   sponsorshipPreview,
   previewQuizClashPrizes,
   QUIZCLASH_PRIZE_SHARES,
+  QUIZCLASH_POOL_STANDARDS,
 } from "./quizclash-prize-policy-v12";
 const rows = Array.from({ length: 10 }, (_, i) => ({
   studentId: String(i),
@@ -71,12 +72,32 @@ it("preserves all paise", () => {
   );
 });
 import { cyclePreview } from "./quizclash-prize-policy-v12";
-it("reserves split remainder and retains standard-specific carry", () => {
-  const p = cyclePreview(101, [10, 0, 0, 0, 0, 0, 0]);
-  expect(p.standards.map((s) => s.poolPaise)).toEqual([
-    21, 11, 11, 11, 11, 11, 11,
-  ]);
-  expect([p.roundingPaise, p.platformPaise, p.totalPoolPaise]).toEqual([
-    4, 20, 87,
-  ]);
+import { rankQuizResults } from "./quizclash-ranking-v12";
+it("splits fresh receipts across all nine standards with exact conservation", () => {
+  const p = cyclePreview(101, [10, 0, 0, 0, 0, 0, 0, 25, 50]);
+  expect(p.standards.map(s => s.standard)).toEqual([4,5,6,7,8,9,10,11,12]);
+  expect(p.standards.map(s => s.poolPaise)).toEqual([18,8,8,8,8,8,8,33,58]);
+  expect([p.roundingPaise, p.platformPaise, p.totalPoolPaise]).toEqual([9,20,157]);
+  expect(p.totalPoolPaise + p.platformPaise + p.roundingPaise).toBe(101 + 85);
+  expect(p.cashSettlementEnabled).toBe(false);
+});
+it("does not redistribute historical standard-specific carry", () => {
+  const carry = [100,200,300,400,500,600,700,800,900];
+  expect(cyclePreview(0,carry).standards.map(s=>s.poolPaise)).toEqual(carry);
+});
+it("rejects incomplete or invalid carry arrays", () => {
+  expect(() => cyclePreview(100, Array(7).fill(0))).toThrow();
+  expect(() => cyclePreview(100, [...Array(8).fill(0), -1])).toThrow();
+});
+it.each([11,12])("ranks HSC %i separately under V12.2 and previews the top five prizes", standard => {
+  const cycle = cyclePreview(1125000, QUIZCLASH_POOL_STANDARDS.map(() => 0));
+  const pool = cycle.standards.find(s => s.standard === standard)!;
+  expect(pool.poolPaise).toBe(100000);
+  const event = {id:'hsc-'+standard,standard,approvedMedia:['ENGLISH'],equivalenceApproved:false,version:'V12.2' as const};
+  const results = rows.map(({studentId,score},i)=>({studentId,score,eventId:event.id,standard,
+    medium:'ENGLISH',durationMs:1000000+i,finalized:true,valid:true}));
+  const ranked = rankQuizResults(results,event);
+  expect(previewQuizClashPrizes(ranked,pool.poolPaise,'V12.2').awards.map(a=>a.amountPaise)).toEqual([35000,25000,20000,12000,8000]);
+  expect(() => rankQuizResults([{...results[0],standard:standard===11?12:11}],event)).toThrow();
+  expect(previewQuizClashPrizes(ranked,pool.poolPaise,'V12.2').cashSettlementEnabled).toBe(false);
 });

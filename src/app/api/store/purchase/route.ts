@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb, adminAuth } from '@/firebase/admin-init';
 import { randomBytes } from 'node:crypto';
 import { activationClaimId } from '@/lib/student-entitlement';
+import { calendarMonthsFrom, isValidSubscriptionMonths, subscriptionPeriod } from '@/lib/subscription-period';
 import { FieldValue } from 'firebase-admin/firestore';
 import { defaultStoreConfig, StoreConfig, MockTestPackage, ReferboltSubscription } from '@/lib/store-config';
 import { resolveReferralCode } from '@/lib/referral-code';
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized: Invalid authentication' }, { status: 401 });
     }
 
-    const { productId, productType, referralCode, referralCode2, purchaseRequestId } = await request.json();
+    const { productId, productType, referralCode, referralCode2, purchaseRequestId, expectedMonths } = await request.json();
 
     if (purchaseRequestId && !/^[A-Za-z0-9_-]{8,100}$/.test(purchaseRequestId)) {
       return NextResponse.json({ error: 'Invalid purchase request identifier.' }, { status: 400 });
@@ -58,7 +59,9 @@ export async function POST(request: NextRequest) {
     let selectedProduct: MockTestPackage | ReferboltSubscription | null = null;
 
     if (productType === 'mock') {
-      selectedProduct = storeConfig.mockTestPackages.find(p => p.name === productId) || null;
+      const matches = storeConfig.mockTestPackages.filter(p => p.name === productId);
+      if (matches.length > 1) return NextResponse.json({ error: 'Ambiguous subscription package. Contact support.' }, { status: 409 });
+      selectedProduct = matches[0] || null;
     } else if (productType === 'referbolt') {
       selectedProduct = storeConfig.referboltSubscription.name === productId ? storeConfig.referboltSubscription : null;
     } else if (productType === 'ai_tool') {
@@ -84,6 +87,16 @@ export async function POST(request: NextRequest) {
     if (!selectedProduct) {
       return NextResponse.json({ error: 'Product not found or invalid type.' }, { status: 404 });
     }
+
+    const mockPackage = productType === 'mock' ? selectedProduct as MockTestPackage : null;
+    if (mockPackage && (!isValidSubscriptionMonths(mockPackage.months) ||
+        (mockPackage.freeAiMonths !== undefined && mockPackage.freeAiMonths !== 0 && !isValidSubscriptionMonths(mockPackage.freeAiMonths)))) {
+      return NextResponse.json({ error: 'Invalid subscription duration. Contact support.' }, { status: 409 });
+    }
+    if (mockPackage && expectedMonths !== undefined && expectedMonths !== mockPackage.months) {
+      return NextResponse.json({ error: 'Subscription duration has changed. Refresh the store before purchasing.' }, { status: 409 });
+    }
+    const period = mockPackage ? subscriptionPeriod(purchaseTime, mockPackage.months) : null;
 
     // Check Recommendation Discount Eligibility on Server (Fast-Mover: 2 referred clients who purchased in last 30 days)
     let recommendationDiscount = 0;
@@ -243,7 +256,8 @@ export async function POST(request: NextRequest) {
       gstAmount: priceDetails.gstAmount,
       finalPrice: priceDetails.finalPrice,
       hsnSacCode: selectedProduct.hsnSacCode || '999294',
-      date: new Date().toISOString(),
+      date: purchaseTime.toISOString(),
+      ...(period ? { subscriptionPeriod: period } : {}),
       billingDetails: {
         email: userEmail,
         name: userName,
@@ -279,6 +293,16 @@ export async function POST(request: NextRequest) {
       const requestRef = purchaseRequestId ? adminDb.collection('purchaseRequests').doc(`${uid}_${purchaseRequestId}`) : null;
       const requestDoc = requestRef ? await transaction.get(requestRef) : null;
       if (requestDoc?.exists) throw new Error('This purchase request has already been processed. Refresh your transaction history before retrying.');
+      // Prevent a catalog edit during checkout from silently changing the purchased term.
+      if (mockPackage) {
+        const currentConfigDoc = await transaction.get(storeConfigRef);
+        const currentConfig = currentConfigDoc.exists ? currentConfigDoc.data() as StoreConfig : defaultStoreConfig;
+        const matching = currentConfig.mockTestPackages.filter(p => p.name === productId);
+        if (matching.length !== 1 || matching[0].months !== mockPackage.months ||
+            (matching[0].freeAiMonths || 0) !== (mockPackage.freeAiMonths || 0)) {
+          throw new Error('Subscription duration has changed. Refresh the store before purchasing.');
+        }
+      }
       const walletDoc = await transaction.get(studentWalletRef);
       if (!walletDoc.exists) {
         throw new Error('Wallet not found.');
@@ -334,14 +358,14 @@ export async function POST(request: NextRequest) {
       // Mark user as having purchased a mock test
       if (productType === 'mock') {
         const mockItem = selectedProduct as MockTestPackage;
-        const subscriptionExpiresAt = new Date(purchaseTime);
-        subscriptionExpiresAt.setUTCMonth(subscriptionExpiresAt.getUTCMonth() + mockItem.months);
+        const subscriptionExpiresAt = new Date(period!.expiresAt);
         transaction.set(buyerUserRef, {
           purchasedMockTest: true,
           mockTestSubscription: {
             productId: mockItem.months === 12 ? 'mock-arena-annual' : `mock-arena-${mockItem.months}-month`,
             productName: mockItem.name,
-            purchasedAt: FieldValue.serverTimestamp(),
+            purchasedAt: purchaseTime,
+            durationMonths: period!.durationMonths,
             expiresAt: subscriptionExpiresAt,
             status: 'ACTIVE',
           },
@@ -390,6 +414,7 @@ export async function POST(request: NextRequest) {
         billingDetails: invoiceData.billingDetails,
         hsnSacCode: invoiceData.hsnSacCode,
         packageName: invoiceData.packageName,
+        ...(period ? { subscriptionPeriod: period } : {}),
       });
 
       // Handle IBA Commissions
@@ -431,12 +456,11 @@ export async function POST(request: NextRequest) {
       if (productType === 'mock') {
         const mockItem = selectedProduct as MockTestPackage;
         activationCode = `PROD-${randomBytes(16).toString('hex').toUpperCase()}`;
-        const expiresAt = new Date(purchaseTime);
-        expiresAt.setUTCMonth(expiresAt.getUTCMonth() + mockItem.months);
+        const expiresAt = new Date(period!.expiresAt);
         transaction.create(adminDb.collection('studentActivationClaims').doc(activationClaimId(uid, activationCode)), {
           parentId: uid, status: 'AVAILABLE', purchaseTransactionId: purchaseTxRef.id,
           productId: mockItem.months === 12 ? 'mock-arena-annual' : `mock-arena-${mockItem.months}-month`,
-          startsAt: purchaseTime, expiresAt,
+          startsAt: purchaseTime, expiresAt, durationMonths: period!.durationMonths,
           accessType: priceDetails.finalPrice > 0 ? 'PAID_SUBSCRIPTION' : 'ADMIN_COMPLIMENTARY',
           createdAt: FieldValue.serverTimestamp(),
         });
@@ -451,7 +475,7 @@ export async function POST(request: NextRequest) {
         // Grant free AI tools based on freeAiMonths
         const freeAiMonths = mockItem.freeAiMonths || 0;
         if (freeAiMonths > 0) {
-          const now = new Date();
+          const now = purchaseTime;
           
           let currentDoubtExpiry = now;
           let currentNotesExpiry = now;
@@ -468,8 +492,8 @@ export async function POST(request: NextRequest) {
             }
           }
           
-          const newDoubtExpiry = new Date(currentDoubtExpiry.getTime() + freeAiMonths * 30 * 24 * 60 * 60 * 1000);
-          const newNotesExpiry = new Date(currentNotesExpiry.getTime() + freeAiMonths * 30 * 24 * 60 * 60 * 1000);
+          const newDoubtExpiry = calendarMonthsFrom(currentDoubtExpiry, freeAiMonths);
+          const newNotesExpiry = calendarMonthsFrom(currentNotesExpiry, freeAiMonths);
           
           transaction.set(aiAccessRef, { 
             doubtSolverExpiresAt: newDoubtExpiry, 
@@ -484,8 +508,8 @@ export async function POST(request: NextRequest) {
             name: userName,
             type: "Direct",
             product: selectedProduct.name,
-            purchaseDate: new Date().toISOString(),
-            validity: new Date(Date.now() + mockItem.months * 30 * 24 * 60 * 60 * 1000).toISOString(),
+            purchaseDate: period!.startsAt,
+            validity: period!.expiresAt,
             referrerId: priceDetails.ibaUid
           });
         }
@@ -496,8 +520,8 @@ export async function POST(request: NextRequest) {
             name: userName,
             type: "Direct",
             product: selectedProduct.name,
-            purchaseDate: new Date().toISOString(),
-            validity: new Date(Date.now() + mockItem.months * 30 * 24 * 60 * 60 * 1000).toISOString(),
+            purchaseDate: period!.startsAt,
+            validity: period!.expiresAt,
             referrerId: priceDetails.ibaUid2
           });
         }

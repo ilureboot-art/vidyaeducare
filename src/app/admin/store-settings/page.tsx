@@ -18,6 +18,7 @@ import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
 
+import { packageTermError } from "@/lib/subscription-period";
 import { saveIbaCommission } from "@/lib/save-iba-commission";
 
 export default function AdminStoreSettingsPage() {
@@ -162,6 +163,11 @@ export default function AdminStoreSettingsPage() {
     e.preventDefault();
     if (!storeConfig || !academicConfig || !db || !user || isSaving) return;
     
+    const termError = packageTermError(storeConfig.mockTestPackages);
+    if (termError) {
+        toast({ title: "Invalid subscription package", description: termError, variant: "destructive" });
+        return;
+    }
     setIsSaving(true);
     const storeRef = doc(db, "configs", "store");
     const academicRef = doc(db, "configs", "academic");
@@ -250,7 +256,7 @@ export default function AdminStoreSettingsPage() {
                         </div>
                          <div className="space-y-2">
                             <Label className="text-xs uppercase font-black text-muted-foreground">Duration (Months)</Label>
-                            <Input type="number" value={pkg.months} onChange={(e) => handleMockTestPackageChange(index, 'months', e.target.value)} />
+                            <Input type="number" min={1} max={1200} step={1} required value={pkg.months} onChange={(e) => handleMockTestPackageChange(index, 'months', e.target.value)} />
                         </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-4 p-4 bg-background rounded-lg border">
@@ -264,7 +270,7 @@ export default function AdminStoreSettingsPage() {
                         </div>
                         <div className="space-y-2">
                             <Label className="text-[10px] uppercase font-black text-primary">Free AI Access (Months)</Label>
-                            <Input type="number" value={pkg.freeAiMonths || 0} onChange={(e) => handleMockTestPackageChange(index, 'freeAiMonths', e.target.value)} />
+                            <Input type="number" min={0} max={1200} step={1} value={pkg.freeAiMonths || 0} onChange={(e) => handleMockTestPackageChange(index, 'freeAiMonths', e.target.value)} />
                         </div>
                         <div className="space-y-2 col-span-full lg:col-span-2 flex flex-col justify-end gap-4 pb-2">
                              <div className="flex items-center space-x-2">

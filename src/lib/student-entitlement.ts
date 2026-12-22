@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { isValidSubscriptionMonths, subscriptionPeriod } from './subscription-period';
 
 export class StudentActionError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -23,8 +24,18 @@ export function assertActivationEvidence(voucher: any, order: any, uid: string, 
   const expiresAt = voucher.expiresAt?.toDate ? voucher.expiresAt.toDate() : new Date(voucher.expiresAt);
   const startsAt = voucher.startsAt?.toDate ? voucher.startsAt.toDate() : new Date(voucher.startsAt);
   if (!Number.isFinite(expiresAt.getTime()) || !Number.isFinite(startsAt.getTime()) || startsAt > now || expiresAt <= now) throw new StudentActionError('This subscription code is expired or not yet active.', 409);
+  // New codes have a fixed term in the ledger and claim; legacy codes keep their recorded dates.
+  if (voucher.durationMonths !== undefined || order.subscriptionPeriod !== undefined) {
+    const term = order.subscriptionPeriod;
+    if (!isValidSubscriptionMonths(voucher.durationMonths) || !term ||
+        term.durationMonths !== voucher.durationMonths ||
+        term.startsAt !== startsAt.toISOString() || term.expiresAt !== expiresAt.toISOString() ||
+        subscriptionPeriod(startsAt, voucher.durationMonths).expiresAt !== term.expiresAt) {
+      throw new StudentActionError('Subscription term evidence is inconsistent. Contact support.', 409);
+    }
+  }
   const paid = voucher.accessType === 'PAID_SUBSCRIPTION';
   if (paid && !(Number(order.amount) < 0 && Number(order.finalPrice) > 0 && -Number(order.amount) === Number(order.finalPrice))) throw new StudentActionError('Paid purchase evidence is inconsistent. Contact support.', 409);
   if (!['PAID_SUBSCRIPTION', 'ADMIN_COMPLIMENTARY'].includes(voucher.accessType)) throw new StudentActionError('Unsupported access type.', 409);
-  return { version: 1, accessType: voucher.accessType, productId: voucher.productId, purchaseTransactionId: voucher.purchaseTransactionId, startsAt: startsAt.toISOString(), expiresAt: expiresAt.toISOString(), status: 'ACTIVE', verifiedPaid: paid };
+  return { version: 1, accessType: voucher.accessType, productId: voucher.productId, purchaseTransactionId: voucher.purchaseTransactionId, startsAt: startsAt.toISOString(), expiresAt: expiresAt.toISOString(), status: 'ACTIVE', verifiedPaid: paid, ...(voucher.durationMonths !== undefined ? { durationMonths: voucher.durationMonths } : {}) };
 }

@@ -312,8 +312,9 @@ function StorePageContent() {
             },
             body: JSON.stringify({
                 purchaseRequestId: invoiceNum,
-                productId: item.name === 'AI Doubt Solver' ? 'ai_doubt' : (item.name === 'AI Notes Generator' ? 'ai_notes' : item.name),
+                productId: type === 'ai_tool' ? (item.name === 'AI Doubt Solver' ? 'ai_doubt' : 'ai_notes') : item.name,
                 productType: type,
+                ...(type === 'mock' ? { expectedMonths: (item as MockTestPackage).months } : {}),
                 referralCode: referralCode1.trim(),
                 referralCode2: referralCode2.trim()
             })
@@ -803,6 +804,7 @@ function StorePageContent() {
                                 <tr className="border-b">
                                     <td className="p-4">
                                         <p className="text-foreground font-black">{purchasedInvoice.packageName}</p>
+                                        {purchasedInvoice.subscriptionPeriod && <p className="text-xs text-muted-foreground">{purchasedInvoice.subscriptionPeriod.durationMonths} month(s) · Valid until {new Date(purchasedInvoice.subscriptionPeriod.expiresAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>}
                                         <p className="text-[10px] text-muted-foreground uppercase tracking-wide mt-0.5">Bilingual Mock Test Portal</p>
                                     </td>
                                     <td className="p-4 text-center font-mono text-xs">{purchasedInvoice.hsnSacCode}</td>

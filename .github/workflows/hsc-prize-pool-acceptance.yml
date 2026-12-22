@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   acceptance:
-    if: github.head_ref == 'release/hsc-quizclash-prize-pool'
+    if: github.head_ref == 'release/hsc-stream-prize-pool' || github.head_ref == 'release/hsc-quizclash-prize-pool'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

@@ -50,6 +50,7 @@ const adminNavItems = [
     icon: BriefcaseBusiness,
   },
   { href: "/admin/transactions", label: "Transactions", icon: CreditCard },
+  { href: "/admin/payments/sponsorship", label: "Sponsorship", icon: Gift },
   { href: "/admin/payments/reports", label: "Payment Reports", icon: BarChart3 },
   { href: "/admin/audit", label: "Audit Trail", icon: Shield },
   { href: "/admin/reward-eligibility", label: "Reward Eligibility", icon: Trophy },

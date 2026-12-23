@@ -4,7 +4,8 @@
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "next-themes";
-import React from 'react';
+import React, { Suspense } from 'react';
+import { ReferralCapture } from '@/components/ReferralCapture';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 const bodyClassName = `font-body antialiased`;
@@ -32,6 +33,7 @@ export default function RootLayout({
             disableTransitionOnChange
         >
           <FirebaseClientProvider>
+             <Suspense fallback={null}><ReferralCapture /></Suspense>
              {children}
           </FirebaseClientProvider>
           <Toaster />

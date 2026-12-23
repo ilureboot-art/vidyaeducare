@@ -20,6 +20,8 @@ import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { useAuthService, useDb } from "@/firebase";
+import {useReferralBonusPolicy} from "@/hooks/use-referral-bonus-policy";
+import {referralBonusMessage} from "@/lib/referral-bonus-policy";
 
 function SignupForm() {
   const searchParams = useSearchParams();
@@ -28,6 +30,7 @@ function SignupForm() {
   const db = useDb();
   const auth = useAuthService();
   
+  const policy = useReferralBonusPolicy();
   const [referralCode, setReferralCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -100,10 +103,11 @@ function SignupForm() {
           throw new Error(errData.error || 'Failed to complete registration profile.');
         }
 
+        const result = await registerRes.json();
         try { sessionStorage.removeItem('vidya-registration-referral'); } catch {}
         toast({
             title: "Account Created Successfully!",
-            description: `Welcome to Vidya EduCare! ${cleanRefCode ? `Your referral is recorded. Only your referrer receives the one-time ₹5 registration reward, if eligible.` : ''} Redirecting...`,
+            description: `Welcome to Vidya EduCare! ${cleanRefCode ? `Your referral code is recorded. ${result.rewardStatus === "CREDITED" ? "The eligible referrer has received ₹5." : result.rewardStatus === "PENDING_SUBSCRIPTION" ? "The legacy reward is subject to first paid subscription." : "No referral payment was issued."}` : ''} Redirecting...`,
         });
         router.push("/login");
       } catch (regError: any) {
@@ -186,7 +190,7 @@ function SignupForm() {
                 className={!!searchParams.get('ref') ? 'bg-muted/50 border-primary' : 'bg-background'}
                 disabled={isLoading}
               />
-              {referralCode && <p className="text-[10px] text-green-600 font-bold uppercase tracking-widest">Only your referrer receives ₹5 for an eligible new registration. No bonus is paid to the new registrant.</p>}
+              {referralCode && <p className="text-[10px] text-green-600 font-bold uppercase tracking-widest">{policy ? referralBonusMessage(policy.mode) : 'Referral rewards are subject to the current policy.'}</p>}
             </div>
           </CardContent>
           <CardContent>

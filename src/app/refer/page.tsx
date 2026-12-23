@@ -4,89 +4,24 @@ import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Share2, IndianRupee, Gift, Loader2, Sparkles, CheckCircle2 } from "lucide-react";
-import { useState, useEffect } from "react";
-import { doc, getDoc, type Firestore } from "firebase/firestore";
-import { useDb, useAuth } from "@/firebase";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import UserLayout from "@/components/UserLayout";
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
-import { defaultStoreConfig } from "@/lib/store-config";
+import { useReferralShareCode } from "@/hooks/use-referral-share-code";
+import { useReferralBonusPolicy } from '@/hooks/use-referral-bonus-policy';
+import { referralBonusMessage } from '@/lib/referral-bonus-policy';
+import { referralPromotionUrl, registrationShareMessage } from "@/lib/registration-referral-promotion";
 
 function ReferAndEarnPageContent() {
     const { toast } = useToast();
-    const { user } = useAuth();
-    const db = useDb();
     
-    const [referralBonus, setReferralBonus] = useState<number | null>(5);
-    const [rewardStatus, setRewardStatus] = useState('NOT_APPLICABLE');
-    const [referralCode, setReferralCode] = useState<string | null>(null);
-    const [referralShareMessage, setReferralShareMessage] = useState<string | null>(null);
-    
-    useEffect(() => {
-        const fetchConfig = async () => {
-            if (!db) return;
-            const configRef = doc(db, "configs", "store");
-            try {
-                const storeConfigDoc = await getDoc(configRef).catch(async (e) => {
-                    if (e.code === 'permission-denied') {
-                        errorEmitter.emit('permission-error', new FirestorePermissionError({ path: configRef.path, operation: 'get' }));
-                    }
-                    throw e;
-                });
-                if(storeConfigDoc.exists()) {
-                    setReferralBonus(5);
-                    setReferralShareMessage(storeConfigDoc.data().referralShareMessage || null);
-                }
-            } catch (e) {
-                console.warn("Bonus config sync issue.");
-            }
-        };
-
-        const fetchUserRefCode = async () => {
-            if (user && db) {
-                getDoc(doc(db, 'users', user.uid)).then(s => setRewardStatus(s.data()?.referralRewardStatus || 'NOT_APPLICABLE')).catch(() => {});
-                const walletDocRef = doc(db, "wallets", user.uid);
-                try {
-                    const walletDoc = await getDoc(walletDocRef).catch(async (e) => {
-                        if (e.code === 'permission-denied') {
-                            errorEmitter.emit('permission-error', new FirestorePermissionError({ path: walletDocRef.path, operation: 'get' }));
-                        }
-                        throw e;
-                    });
-                    if (walletDoc.exists()) {
-                        setReferralCode(walletDoc.data().referralCode);
-                    } else {
-                        setReferralCode(`REF${user.uid.slice(0,6).toUpperCase()}`);
-                    }
-                } catch (e) {
-                    console.warn("Wallet code sync issue.");
-                    setReferralCode(`REF${user.uid.slice(0,6).toUpperCase()}`);
-                }
-            }
-        }
-        
-        if (db) {
-            fetchConfig();
-        }
-        if (user && db) {
-            fetchUserRefCode();
-        }
-    }, [user, db]);
-
-  const handleShare = async () => {
-    if (referralCode === null || referralBonus === null) return;
-    const url = `${window.location.origin}/signup?ref=${referralCode}`;
-    const faqUrl = `${window.location.origin}#faq`;
-    const bonusAmount = referralBonus;
-    
-    const template = referralShareMessage || defaultStoreConfig.referralShareMessage || "";
-    const message = template
-      .replace(/{share_url}/g, url)
-      .replace(/{referral_code}/g, referralCode)
-      .replace(/{bonus_amount}/g, String(bonusAmount))
-      .replace(/{faq_url}/g, faqUrl) + '\n₹5 each is credited once, after the referred user completes their first paid Mock Test subscription. Registration alone does not qualify.';
-
+    const {code: referralCode, loading} = useReferralShareCode();
+    const policy = useReferralBonusPolicy();
+    const referralBonus = policy && policy.mode !== 'OFF' ? 5 : 0;
+    const recipientBonus = policy?.mode === 'LEGACY_PAID_SUBSCRIPTION' ? 5 : 0;
+    const handleShare = async () => {
+    if (!referralCode) return;
+    const url = referralPromotionUrl(window.location.origin + '/signup', referralCode);
+    const message = registrationShareMessage(url, referralCode, policy?.mode);
     const encodedMessage = encodeURIComponent(message);
     const whatsappUrl = `https://wa.me/?text=${encodedMessage}`;
 
@@ -108,7 +43,7 @@ function ReferAndEarnPageContent() {
     }
   };
     
-    if (referralCode === null || referralBonus === null) {
+    if (loading) {
         return (
           <div className="w-full max-w-2xl mx-auto flex items-center justify-center h-96">
             <Loader2 className="animate-spin text-primary" size={32} />
@@ -133,8 +68,8 @@ function ReferAndEarnPageContent() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-8 pt-8">
-                    <p className="text-sm">Your reward: {rewardStatus === 'CREDITED' ? 'Credited' : rewardStatus === 'PENDING_SUBSCRIPTION' ? 'Pending first paid subscription' : 'No qualifying referral recorded'}.</p>
-                    <p className="text-sm">₹5 each, once per referred user, after a successful paid Mock Test subscription. Free registration, trials, wallet deposits and renewals do not qualify. Your Referral Code and IBA Code are the same.</p>
+                    
+                    <p className="text-sm">{policy ? referralBonusMessage(policy.mode) : 'Referral bonus policy unavailable. Please refresh before sharing.'} Your Referral Code and IBA Code are the same.</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <Card className="border-primary/20 bg-primary/[0.02] relative overflow-hidden">
                             <CardHeader className="pb-2">
@@ -142,7 +77,7 @@ function ReferAndEarnPageContent() {
                             </CardHeader>
                             <CardContent>
                                 <p className="text-5xl font-black text-primary tracking-tighter">₹{referralBonus}</p>
-                                <p className="text-[10px] font-black uppercase text-muted-foreground mt-2 tracking-widest">After their first paid Mock Test subscription</p>
+                                <p className="text-[10px] font-black uppercase text-muted-foreground mt-2 tracking-widest">{policy?.mode==='REGISTRATION'?'For each eligible new registration':policy?.mode==='LEGACY_PAID_SUBSCRIPTION'?'After first qualifying paid Mock Test subscription':'No active reward'}</p>
                             </CardContent>
                         </Card>
                         <Card className="border-accent/20 bg-accent/[0.02] relative overflow-hidden">
@@ -150,22 +85,22 @@ function ReferAndEarnPageContent() {
                                 <CardTitle className="flex items-center gap-2 text-accent font-black text-sm uppercase tracking-widest"><Gift size={16}/> They Get</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                <p className="text-5xl font-black text-accent tracking-tighter">₹{referralBonus}</p>
-                                <p className="text-[10px] font-black uppercase text-muted-foreground mt-2 tracking-widest">After your first paid Mock Test subscription</p>
+                                <p className="text-5xl font-black text-accent tracking-tighter" >₹{recipientBonus}</p>
+                                <p className="text-[10px] font-black uppercase text-muted-foreground mt-2 tracking-widest">{recipientBonus?'After first qualifying paid Mock Test subscription':'No bonus for the new user'}</p>
                             </CardContent>
                         </Card>
                     </div>
 
                     <div className="p-8 bg-muted/30 rounded-[2rem] border-2 border-dashed text-center space-y-4">
                         <h3 className="text-xl font-black text-primary uppercase italic">Your Referrer ID</h3>
-                        <p className="text-4xl font-mono tracking-[0.3em] font-black">{referralCode}</p>
+                        <p className="text-4xl font-mono tracking-[0.3em] font-black">{referralCode || 'Code unavailable'}</p>
                         <div className="flex items-center justify-center gap-2 text-[10px] font-bold text-muted-foreground uppercase tracking-widest pt-2">
                             <CheckCircle2 size={14} className="text-green-500" />
-                            Active & Ready for Sharing
+                            {referralCode ? 'Active & Ready for Sharing' : 'Contact support to verify your code'}
                         </div>
                     </div>
 
-                    <Button size="lg" className="w-full py-10 text-2xl font-black rounded-3xl shadow-xl hover:scale-[1.02] transition-transform group bg-primary hover:bg-primary/90" onClick={handleShare}>
+                    <Button size="lg" className="w-full py-10 text-2xl font-black rounded-3xl shadow-xl hover:scale-[1.02] transition-transform group bg-primary hover:bg-primary/90" onClick={handleShare} disabled={!referralCode || !policy}>
                         <Share2 className="mr-3 h-6 w-6 group-hover:rotate-12 transition-transform" />
                         SHARE SUCCESS NOW
                     </Button>

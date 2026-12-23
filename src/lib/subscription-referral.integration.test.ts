@@ -13,6 +13,26 @@ import { assertActivationEvidence } from '@/lib/student-entitlement';
 const buy=(body:any={})=>POST(new NextRequest('http://localhost/api/store/purchase',{method:'POST',headers:{Authorization:'Bearer test','Content-Type':'application/json'},body:JSON.stringify({productId:'Mock',productType:'mock',purchaseRequestId:'request_1234',...body})}));
 beforeEach(()=>{state.next=0;state.queue=Promise.resolve();state.docs=new Map([['configs/store',{mockTestPackages:[{name:'Mock',price:100,gstRate:0,months:6}],referboltSubscription:{name:'ReferBolt',price:100,gstRate:0},ibaCommissionRate:10,freeIbaCommissionRate:5}],['users/buyer',{referredBy:'referrer',status:'Active'}],['users/referrer',{status:'Active',purchasedMockTest:true}],['wallets/buyer',{balance:1000,coins:0,referralCode:'REFBUYER'}],['wallets/referrer',{balance:20,coins:0,referralCode:'REFABC'}]]);});
 describe('paid subscription referral reward',()=>{
+ it.each(['REGISTRATION','OFF'])('does not issue legacy reward in %s mode; preserves sales commission',async mode=>{
+   state.docs.set('referralRewardPolicies/current',{mode,version:1}); const r=await buy(); expect(r.status).toBe(200); expect(state.docs.get('wallets/buyer').balance).toBe(900); expect(state.docs.get('wallets/referrer').balance).toBe(30);expect(state.docs.has('referralRewardClaims/buyer')).toBe(false);
+ });
+ it.each(['REGISTRATION','OFF'])('keeps premium ReferBolt progression separate in %s mode',async mode=>{
+  state.docs.set('referralRewardPolicies/current',{mode,version:1});
+  if(mode==='REGISTRATION')state.docs.set('referralRewardClaims/buyer',{trigger:'REGISTRATION',buyerUid:'buyer',referrerUid:'referrer',status:'CREDITED',amount:5});
+  state.docs.set('referbolt/referrer',{isSubscribed:true,cycleProgress:0,cycleGoal:3,totalReferrals:0});
+  expect((await buy()).status).toBe(200);
+  expect(state.docs.get('referbolt/referrer')).toMatchObject({cycleProgress:1,totalReferrals:1});
+  expect(state.docs.get('wallets/buyer').balance).toBe(900);
+  expect(state.docs.get('wallets/referrer').balance).toBe(30);
+  expect((await buy({purchaseRequestId:'request_renewal'})).status).toBe(200);
+  expect(state.docs.get('referbolt/referrer').cycleProgress).toBe(1);
+ });
+ it('never issues second ordinary reward after an existing registration claim, even after switching to legacy',async()=>{
+  state.docs.set('referralRewardPolicies/current',{mode:'LEGACY_PAID_SUBSCRIPTION',version:2});
+  state.docs.set('referralRewardClaims/buyer',{trigger:'REGISTRATION',amount:5,referrerUid:'referrer',status:'CREDITED'});
+  expect((await buy()).status).toBe(200);expect(state.docs.get('wallets/buyer').balance).toBe(900);expect(state.docs.get('wallets/referrer').balance).toBe(30);expect(state.docs.get('referralRewardClaims/buyer').trigger).toBe('REGISTRATION');
+ });
+
  it('credits ₹5 each once and preserves separate IBA commission',async()=>{const r=await buy();expect(r.status).toBe(200);expect(state.docs.get('wallets/buyer').balance).toBe(905);expect(state.docs.get('wallets/referrer').balance).toBe(35);expect(state.docs.get('referralRewardClaims/buyer')).toMatchObject({amountEach:5,status:'CREDITED'});expect((await buy()).status).toBe(500);expect(state.docs.get('wallets/referrer').balance).toBe(35);});
  it('allows only one of concurrent retries to credit',async()=>{const rs=await Promise.all([buy(),buy()]);expect(rs.filter(r=>r.status===200)).toHaveLength(1);expect(state.docs.get('wallets/buyer').balance).toBe(905);});
  it('does not credit on renewal, free subscription or insufficient funds',async()=>{state.docs.get('users/buyer').purchasedMockTest=true;expect((await buy()).status).toBe(200);expect(state.docs.has('referralRewardClaims/buyer')).toBe(false);state.docs.get('users/buyer').purchasedMockTest=false;state.docs.get('configs/store').mockTestPackages[0].price=0;await buy({purchaseRequestId:'request_free'});expect(state.docs.has('referralRewardClaims/buyer')).toBe(false);state.docs.get('configs/store').mockTestPackages[0].price=100;state.docs.get('wallets/buyer').balance=0;expect((await buy({purchaseRequestId:'request_low'})).status).toBe(500);});

@@ -5,6 +5,8 @@ import { activationClaimId } from '@/lib/student-entitlement';
 import { calendarMonthsFrom, isValidSubscriptionMonths, subscriptionPeriod } from '@/lib/subscription-period';
 import { FieldValue } from 'firebase-admin/firestore';
 import { defaultStoreConfig, StoreConfig, MockTestPackage, ReferboltSubscription } from '@/lib/store-config';
+import { allowsLegacyBonus } from '@/lib/referral-bonus-policy';
+import { readReferralBonusPolicy } from '@/lib/referral-bonus-policy-server';
 import { resolveReferralCode } from '@/lib/referral-code';
 import { IbaRemunerationPolicy, getIndiaWeekRange, ibaCommissionPercentage, ibaReferralShares } from '@/lib/iba-remuneration';
 
@@ -343,7 +345,11 @@ export async function POST(request: NextRequest) {
       const legacyReward = await transaction.get(adminDb.collection('transactions').where('user','==',uid).where('type','==','Welcome Bonus').limit(1));
       const referrerReferboltDoc = rewardUid ? await transaction.get(adminDb.collection('referbolt').doc(rewardUid)) : null;
       const firstPaid = productType === 'mock' && priceDetails.finalPrice > 0 && buyerUserDocTrans.data()?.purchasedMockTest !== true;
-      const creditReward = firstPaid && !reward.exists && legacyReward.empty && rewardWallet?.exists && rewardOwner?.exists && !['Banned','Inactive'].includes(rewardOwner.data()?.status) && rewardUid !== uid;
+      const policy = await readReferralBonusPolicy(transaction);
+      const qualifiedReferral = firstPaid && legacyReward.empty && rewardWallet?.exists && rewardOwner?.exists && !['Banned','Inactive'].includes(rewardOwner.data()?.status) && rewardUid !== uid;
+      const creditReward = qualifiedReferral && !reward.exists && allowsLegacyBonus(policy.mode);
+      const registrationClaim = reward.data()?.trigger === 'REGISTRATION' && reward.data()?.referrerUid === rewardUid;
+      const advanceReferBolt = qualifiedReferral && (!reward.exists || registrationClaim);
       const walletWrites = new Map<string, {ref: FirebaseFirestore.DocumentReference; data: Record<string, any>}>();
       function queueWallet(ref: FirebaseFirestore.DocumentReference, data: Record<string, any>, _options?: unknown) { walletWrites.set(ref.id,{ref,data:{...walletWrites.get(ref.id)?.data,...data}}); }
 
@@ -569,11 +575,11 @@ export async function POST(request: NextRequest) {
         transaction.create(adminDb.collection('adminAuditLogs').doc(),{action:'REFERRAL_REWARD_CREDITED',actorUid:uid,buyerUid:uid,referrerUid:rewardUid,amountEach:5,purchaseTransactionId:purchaseTxRef.id,createdAt:FieldValue.serverTimestamp()});
       }
       // Existing premium ReferBolt cycle rules now advance only on qualified paid referrals.
-      if (creditReward && rewardUid && rewardWalletRef && referrerReferboltDoc) {
+      if (advanceReferBolt && rewardUid && rewardWalletRef && referrerReferboltDoc) {
         const referrerId = rewardUid, referrerWalletRef = rewardWalletRef;
         const referrerReferboltRef = adminDb.collection('referbolt').doc(referrerId);
         const referrerBalance = walletWrites.get(referrerId)?.data.balance ?? rewardWallet?.data()?.balance ?? 0;
-        const referralBonus = 0, name = userName; // ₹5 was already queued above.
+        const referralBonus = 0, name = userName; // Any ordinary reward is already in walletWrites.
         if (referrerReferboltDoc.exists) {
                     const rData = referrerReferboltDoc.data() || {};
                     if (rData.isSubscribed === true) {
@@ -587,7 +593,7 @@ export async function POST(request: NextRequest) {
                           id: uid,
                           name: name,
                           date: new Date().toISOString(),
-                          commission: 5
+                          commission: creditReward ? 5 : 0
                         })
                       };
         

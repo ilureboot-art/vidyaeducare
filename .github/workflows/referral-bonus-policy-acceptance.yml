@@ -1,0 +1,48 @@
+name: Registration referral bonus policy acceptance
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    if: github.head_ref == 'release/v1242-referral-registration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Policy exclusivity and registration verification
+        run: npm test -- src/lib/referral-bonus-policy.test.ts src/lib/referral-registration.test.ts
+      - name: Purchase financial regression (mandatory deployment gate)
+        run: npm test -- src/lib/subscription-referral.integration.test.ts
+      - run: npm test
+      - run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Firestore rules and financial emulator regression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-profile-rules --config firebase.rules-emulator.json 'RUN_PROFILE_RULES_EMULATOR=1 RUN_SPONSOR_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9081 npm test -- src/lib/profile-rules.emulator.test.ts src/lib/student-activation.emulator.test.ts src/lib/iba-commission-config.emulator.test.ts src/lib/iba-reversal.emulator.test.ts src/lib/partial-refund-review.emulator.test.ts src/lib/sponsorship-server.emulator.test.ts'
+      - name: M01 legacy transitional admission freeze and drain emulator
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-m01-drain --config firebase.legacy-drain-emulator.json 'RUN_M01_DRAIN_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9083 npm test -- src/lib/mock-legacy-drain.emulator.test.ts'
+      - name: Summer GK separation and concurrent progression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-season --config firebase.season-emulator.json 'RUN_SEASON_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9085 npm test -- src/lib/season.emulator.test.ts'
+      - name: Wallet emulator regression
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --only firestore --project demo-vidya-wallet --config tests/firebase-wallet-emulator.json 'RUN_WALLET_EMULATOR=1 FIRESTORE_EMULATOR_HOST=127.0.0.1:9080 npm test -- src/lib/wallet-reservations.emulator.test.ts'
+      - name: Authenticated administration, history and closed registration
+        run: |
+          npx --yes firebase-tools@14.12.0 emulators:exec --project demo-vidya-quiz --only auth,firestore --config firebase.quizclash-emulator.json 'NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-vidya-quiz FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:9082 npm test -- src/lib/ipr03.emulator.test.ts src/lib/mock-session.emulator.test.ts src/lib/ai-trial.emulator.test.ts'

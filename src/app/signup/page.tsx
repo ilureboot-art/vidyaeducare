@@ -18,11 +18,10 @@ import { Label } from "@/components/ui/label";
 import { Gamepad2, Loader2, Eye, EyeOff } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
-import { doc, getDoc } from "firebase/firestore";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { useAuthService, useDb } from "@/firebase";
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError, type SecurityRuleContext } from '@/firebase/errors';
+import {useReferralBonusPolicy} from "@/hooks/use-referral-bonus-policy";
+import {referralBonusMessage} from "@/lib/referral-bonus-policy";
 
 function SignupForm() {
   const searchParams = useSearchParams();
@@ -31,8 +30,8 @@ function SignupForm() {
   const db = useDb();
   const auth = useAuthService();
   
+  const policy = useReferralBonusPolicy();
   const [referralCode, setReferralCode] = useState('');
-  const [referralBonus, setReferralBonus] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   
@@ -41,31 +40,9 @@ function SignupForm() {
 
   useEffect(() => {
     const refCode = searchParams.get('ref');
-    if (refCode) {
-      setReferralCode(refCode);
-    }
-    const fetchConfig = async () => {
-        if (!db) return;
-        const configDocRef = doc(db, "configs", "store");
-        try {
-            const storeConfigDoc = await getDoc(configDocRef).catch(async (e) => {
-                if (e.code === 'permission-denied') {
-                    errorEmitter.emit('permission-error', new FirestorePermissionError({ path: configDocRef.path, operation: 'get' }));
-                }
-                throw e;
-            });
-            if(storeConfigDoc.exists()) {
-                setReferralBonus(storeConfigDoc.data().referralBonus);
-            } else {
-                setReferralBonus(5); // Default fallback
-            }
-        } catch (e) {
-            console.warn("Config initialization issue, using default bonus.");
-            setReferralBonus(5);
-        }
-    };
-    fetchConfig();
-  }, [searchParams, db]);
+    if (refCode) setReferralCode(refCode);
+    else try { setReferralCode(sessionStorage.getItem('vidya-registration-referral') || ''); } catch {}
+  }, [searchParams]);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,8 +77,10 @@ function SignupForm() {
         }
       }
 
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      const user = userCredential.user;
+      // Recover a just-created identity after a failed/uncertain profile request.
+      const currentUser = auth.currentUser;
+      const user = currentUser && currentUser.email?.toLowerCase() === email.trim().toLowerCase()
+        ? currentUser : (await createUserWithEmailAndPassword(auth, email, password)).user;
       
       try {
         const token = await user.getIdToken();
@@ -124,18 +103,17 @@ function SignupForm() {
           throw new Error(errData.error || 'Failed to complete registration profile.');
         }
 
-        const calculatedBonus = 5;
+        const result = await registerRes.json();
+        try { sessionStorage.removeItem('vidya-registration-referral'); } catch {}
         toast({
             title: "Account Created Successfully!",
-            description: `Welcome to Vidya EduCare! ${cleanRefCode ? `Your referral is recorded. ₹${calculatedBonus} will be credited after your first paid Mock Test subscription.` : ''} Redirecting...`,
+            description: `Welcome to Vidya EduCare! ${cleanRefCode ? `Your referral code is recorded. ${result.rewardStatus === "CREDITED" ? "The eligible referrer has received ₹5." : result.rewardStatus === "PENDING_SUBSCRIPTION" ? "The legacy reward is subject to first paid subscription." : "No referral payment was issued."}` : ''} Redirecting...`,
         });
         router.push("/login");
       } catch (regError: any) {
-        console.error("Registration profile setup failed, rolling back auth user:", regError);
-        // Delete the newly created Firebase Auth user to keep DB & Auth in sync
-        await user.delete().catch((delErr) => {
-          console.error("Failed to delete auth user during signup rollback:", delErr);
-        });
+        console.error("Registration profile setup failed:", regError);
+        // Do not delete an identity after an uncertain server response: the registration and reward may already be committed.
+        // Retain the authenticated account so the idempotent endpoint can be retried.
         throw regError;
       }
 
@@ -201,7 +179,7 @@ function SignupForm() {
             </div>
             <Separator />
             <div className="space-y-2 bg-primary/5 p-4 rounded-lg border border-primary/10">
-              <Label htmlFor="referral" className="text-primary font-bold">Referral Code (Optional)</Label>
+              <Label htmlFor="referral" className="text-primary font-bold">Referral / IBA Code (Optional)</Label>
               <Input 
                 id="referral" 
                 name="referral"
@@ -212,7 +190,7 @@ function SignupForm() {
                 className={!!searchParams.get('ref') ? 'bg-muted/50 border-primary' : 'bg-background'}
                 disabled={isLoading}
               />
-              {referralCode && <p className="text-[10px] text-green-600 font-bold uppercase tracking-widest">Bonus will be applied after signup</p>}
+              {referralCode && <p className="text-[10px] text-green-600 font-bold uppercase tracking-widest">{policy ? referralBonusMessage(policy.mode) : 'Referral rewards are subject to the current policy.'}</p>}
             </div>
           </CardContent>
           <CardContent>

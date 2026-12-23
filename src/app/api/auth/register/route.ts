@@ -3,6 +3,8 @@ import { adminDb, adminAuth } from '@/firebase/admin-init';
 import { FieldValue } from 'firebase-admin/firestore';
 import { createHash } from 'node:crypto';
 import { REGISTRATION_REFERRAL_AMOUNT } from '@/lib/registration-referral-promotion';
+import { readReferralBonusPolicy } from '@/lib/referral-bonus-policy-server';
+import { allowsRegistrationBonus, allowsLegacyBonus } from '@/lib/referral-bonus-policy';
 import { resolveReferralCode } from '@/lib/referral-code';
 export const dynamic = 'force-dynamic';
 export async function POST(request: NextRequest) {
@@ -26,10 +28,11 @@ export async function POST(request: NextRequest) {
       const referral = await resolveReferralCode(body.referralCode, uid, tx);
       const refWalletRef = referral ? adminDb.collection('wallets').doc(referral.uid) : null;
       const refWallet = refWalletRef ? await tx.get(refWalletRef) : null;
-      const credit = !!referral && !identityClaim.exists && !claim.exists;
+      const policy = await readReferralBonusPolicy(tx);
+      const credit = allowsRegistrationBonus(policy.mode) && !!referral && !identityClaim.exists && !claim.exists;
       if (credit && (!refWallet?.exists || typeof refWallet.data()?.balance !== 'number' || !Number.isFinite(refWallet.data()?.balance) || refWallet.data()!.balance < 0)) throw new Error('Referral wallet is unavailable. Please contact support.');
       const code = wallet.data()?.referralCode || `REF${uid.toUpperCase()}`;
-      const rewardStatus = credit ? 'CREDITED' : 'NOT_APPLICABLE';
+      const rewardStatus = credit ? 'CREDITED' : referral && allowsLegacyBonus(policy.mode) && !identityClaim.exists && !claim.exists ? 'PENDING_SUBSCRIPTION' : 'NOT_APPLICABLE';
       tx.create(userRef,{id:uid,name:body.name.trim(),email:identity.email,phone:body.phone.trim(),joinDate:new Date().toISOString(),status:'Active',referredBy:referral?.uid || null,referralRewardStatus:rewardStatus,createdAt:FieldValue.serverTimestamp()});
       if (!wallet.exists) tx.create(walletRef,{balance:0,coins:50,referralCode:code});
       if (!bolt.exists) tx.create(boltRef,{isSubscribed:false,referralCode:code,totalCommissions:0,totalReferrals:0,cycleProgress:0,cycleGoal:3,autoRenew:false,referralHistory:[]});

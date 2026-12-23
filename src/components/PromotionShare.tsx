@@ -9,17 +9,19 @@ type Props = {
   description: string;
   path: string;
   imagePath?: string;
+  canonicalUrl?: string;
+  shareLabel?: string;
 };
 
-export function PromotionShare({ title, description, path, imagePath }: Props) {
-  const [url, setUrl] = useState("");
+export function PromotionShare({ title, description, path, imagePath, canonicalUrl, shareLabel }: Props) {
+  const [url, setUrl] = useState(canonicalUrl || "");
   const [imageUrl, setImageUrl] = useState("");
   const { toast } = useToast();
 
   useEffect(() => {
-    setUrl(new URL(path, window.location.origin).toString());
+    setUrl(canonicalUrl || new URL(path, window.location.origin).toString());
     setImageUrl(imagePath ? new URL(imagePath, window.location.origin).toString() : "");
-  }, [imagePath, path]);
+  }, [imagePath, path, canonicalUrl]);
 
   const message = `${title}\n${description}\n${url}${imageUrl ? `\nPromotional image: ${imageUrl}` : ""}`;
 
@@ -33,6 +35,10 @@ export function PromotionShare({ title, description, path, imagePath }: Props) {
 
   async function shareImageAndLink() {
     try {
+      if (!imagePath && navigator.share) {
+        await navigator.share({ title, text: description, url });
+        return;
+      }
       const file = await getImageFile();
       if (file && navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
         await navigator.share({ title, text: `${title}\n${description}`, url, files: [file] });
@@ -40,7 +46,7 @@ export function PromotionShare({ title, description, path, imagePath }: Props) {
       }
       await navigator.clipboard.writeText(message);
       if (imageUrl) window.open(imageUrl, "_blank", "noopener,noreferrer");
-      toast({ title: "Caption and link copied", description: "Download the opened image and attach it to WhatsApp, Facebook or Instagram." });
+      toast({ title: "Caption and link copied", description: imageUrl ? "Download the opened image and attach it to WhatsApp, Facebook or Instagram." : "Paste it into a message or social media post." });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       toast({ variant: "destructive", title: "Sharing failed", description: error instanceof Error ? error.message : "Please try again." });
@@ -50,7 +56,7 @@ export function PromotionShare({ title, description, path, imagePath }: Props) {
   async function copyForInstagram() {
     try {
       await navigator.clipboard.writeText(message);
-      toast({ title: "Instagram caption copied", description: "Paste it into your Instagram story, bio or post." });
+      toast({ title: imagePath ? "Instagram caption copied" : "Caption and link copied", description: imagePath ? "Paste it into your Instagram story, bio or post." : "Paste it into WhatsApp, Instagram, email or another message." });
     } catch {
       toast({ variant: "destructive", title: "Copy failed", description: "Please allow clipboard access and try again." });
     }
@@ -78,7 +84,7 @@ export function PromotionShare({ title, description, path, imagePath }: Props) {
         />
       )}
       <div className="flex flex-wrap gap-2">
-        {imagePath && <Button size="sm" onClick={shareImageAndLink}>Share image + link</Button>}
+        <Button size="sm" onClick={shareImageAndLink}>{imagePath ? "Share image + link" : (shareLabel || "Share link + details")}</Button>
         <Button size="sm" variant="outline" asChild>
           <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer" aria-label={`Share ${title} on WhatsApp`}>
             WhatsApp
@@ -90,7 +96,7 @@ export function PromotionShare({ title, description, path, imagePath }: Props) {
           </a>
         </Button>
         <Button size="sm" variant="outline" onClick={copyForInstagram} aria-label={`Copy ${title} caption for Instagram`}>
-          Copy for Instagram
+          {imagePath ? "Copy for Instagram" : "Copy caption"}
         </Button>
         <Button size="sm" variant="outline" onClick={copyLink} aria-label={`Copy ${title} link`}>
           Copy link

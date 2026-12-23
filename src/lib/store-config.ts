@@ -155,15 +155,15 @@ I'm using this elite platform to prepare for success. Here's why you should join
 💰 Diverse Earning Opportunities:
 🤝 IBA Program: Start your zero-investment business earning 10% lifetime commissions!
 ⚡ ReferBolt System: Unlock powerful passive income cycles.
-🎁 Refer & Earn: Every referral gets an instant ₹5 wallet bonus!
+🎁 Refer & Earn: See Refer & Earn for current referral terms.
 
 Start your journey here: {share_url}
 Learn more in our FAQ: {faq_url}
 
 #VidyaEduCare #AcademicExcellence #IBA #PassiveIncome`,
-    referralShareMessage: `🎁 Claim your Win-Win Bonus on Vidya EduCare! 🎁
+    referralShareMessage: `🎁 Join me on Vidya EduCare! 🎁
 
-I'm preparing for my exams and winning rewards with Vidya EduCare! Join me using my link and we BOTH get an instant ₹{bonus_amount} wallet bonus!
+I'm preparing for my exams and winning rewards with Vidya EduCare! Join using my link. Referral rewards depend on the current policy.
 
 🚀 Excellence Tools for Students:
 🏆 MockArena: Practise and review your scores.
@@ -172,7 +172,7 @@ I'm preparing for my exams and winning rewards with Vidya EduCare! Join me using
 📝 QuickNotes: Instant structured summaries.
 
 🔑 My Referral Code: {referral_code}
-🔗 Join & Get Bonus: {share_url}
+🔗 Join here: {share_url}
 
 Learn more in our FAQ: {faq_url}
 
@@ -184,7 +184,7 @@ I'm earning lifetime commissions by empowering students! As an IBA, you unlock:
 💰 Massive Commissions: Earn up to 10% on every MockArena subscription.
 🏆 MockArena Rewards: Help students win real cash! Top 5 scorers get paid.
 ⚡ ReferBolt System: Continuous passive income from your network cycles.
-🎁 Refer & Earn: Win-Win! Every referral gets an instant ₹5 wallet bonus.
+🎁 Refer & Earn: Rewards depend on the current referral policy.
 🤖 Vidya AI Doubt Solver: Bilingual AI assistance for all students.
 
 🔑 Start your zero-investment business today!

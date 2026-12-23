@@ -7,17 +7,21 @@ import { Share2, IndianRupee, Gift, Loader2, Sparkles, CheckCircle2 } from "luci
 import ProtectedRoute from "@/components/ProtectedRoute";
 import UserLayout from "@/components/UserLayout";
 import { useReferralShareCode } from "@/hooks/use-referral-share-code";
-import { REGISTRATION_REFERRAL_POLICY, referralPromotionUrl, registrationShareMessage } from "@/lib/registration-referral-promotion";
+import { useReferralBonusPolicy } from '@/hooks/use-referral-bonus-policy';
+import { referralBonusMessage } from '@/lib/referral-bonus-policy';
+import { referralPromotionUrl, registrationShareMessage } from "@/lib/registration-referral-promotion";
 
 function ReferAndEarnPageContent() {
     const { toast } = useToast();
     
     const {code: referralCode, loading} = useReferralShareCode();
-    const referralBonus = 5;
+    const policy = useReferralBonusPolicy();
+    const referralBonus = policy && policy.mode !== 'OFF' ? 5 : 0;
+    const recipientBonus = policy?.mode === 'LEGACY_PAID_SUBSCRIPTION' ? 5 : 0;
     const handleShare = async () => {
     if (!referralCode) return;
     const url = referralPromotionUrl(window.location.origin + '/signup', referralCode);
-    const message = registrationShareMessage(url, referralCode);
+    const message = registrationShareMessage(url, referralCode, policy?.mode);
     const encodedMessage = encodeURIComponent(message);
     const whatsappUrl = `https://wa.me/?text=${encodedMessage}`;
 
@@ -65,7 +69,7 @@ function ReferAndEarnPageContent() {
                 </CardHeader>
                 <CardContent className="space-y-8 pt-8">
                     
-                    <p className="text-sm">{REGISTRATION_REFERRAL_POLICY} Your Referral Code and IBA Code are the same.</p>
+                    <p className="text-sm">{policy ? referralBonusMessage(policy.mode) : 'Referral bonus policy unavailable. Please refresh before sharing.'} Your Referral Code and IBA Code are the same.</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <Card className="border-primary/20 bg-primary/[0.02] relative overflow-hidden">
                             <CardHeader className="pb-2">
@@ -73,7 +77,7 @@ function ReferAndEarnPageContent() {
                             </CardHeader>
                             <CardContent>
                                 <p className="text-5xl font-black text-primary tracking-tighter">₹{referralBonus}</p>
-                                <p className="text-[10px] font-black uppercase text-muted-foreground mt-2 tracking-widest">For each eligible new registration</p>
+                                <p className="text-[10px] font-black uppercase text-muted-foreground mt-2 tracking-widest">{policy?.mode==='REGISTRATION'?'For each eligible new registration':policy?.mode==='LEGACY_PAID_SUBSCRIPTION'?'After first qualifying paid Mock Test subscription':'No active reward'}</p>
                             </CardContent>
                         </Card>
                         <Card className="border-accent/20 bg-accent/[0.02] relative overflow-hidden">
@@ -81,8 +85,8 @@ function ReferAndEarnPageContent() {
                                 <CardTitle className="flex items-center gap-2 text-accent font-black text-sm uppercase tracking-widest"><Gift size={16}/> They Get</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                <p className="text-5xl font-black text-accent tracking-tighter">₹0</p>
-                                <p className="text-[10px] font-black uppercase text-muted-foreground mt-2 tracking-widest">No registration reward for the new user</p>
+                                <p className="text-5xl font-black text-accent tracking-tighter" >₹{recipientBonus}</p>
+                                <p className="text-[10px] font-black uppercase text-muted-foreground mt-2 tracking-widest">{recipientBonus?'After first qualifying paid Mock Test subscription':'No bonus for the new user'}</p>
                             </CardContent>
                         </Card>
                     </div>
@@ -96,7 +100,7 @@ function ReferAndEarnPageContent() {
                         </div>
                     </div>
 
-                    <Button size="lg" className="w-full py-10 text-2xl font-black rounded-3xl shadow-xl hover:scale-[1.02] transition-transform group bg-primary hover:bg-primary/90" onClick={handleShare} disabled={!referralCode}>
+                    <Button size="lg" className="w-full py-10 text-2xl font-black rounded-3xl shadow-xl hover:scale-[1.02] transition-transform group bg-primary hover:bg-primary/90" onClick={handleShare} disabled={!referralCode || !policy}>
                         <Share2 className="mr-3 h-6 w-6 group-hover:rotate-12 transition-transform" />
                         SHARE SUCCESS NOW
                     </Button>

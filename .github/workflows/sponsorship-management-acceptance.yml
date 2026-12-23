@@ -1,4 +1,4 @@
-name: V12.4 Sponsorship Management acceptance
+name: V12.4.1 Sponsorship sharing acceptance
 on:
   pull_request:
     branches: [main]
@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   acceptance:
-    if: github.head_ref == 'release/v124-sponsorship-management'
+    if: github.head_ref == 'release/v124-sponsorship-management' || github.head_ref == 'release/v1241-sponsorship-sharing'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -50,3 +50,10 @@ jobs:
           grep -q 'QuizClash Sponsorship Program' /tmp/sponsor-home.html
           curl -fsS http://127.0.0.1:3180/sponsorship > /tmp/sponsor-public.html
           grep -q 'QuizClash Sponsorship Program' /tmp/sponsor-public.html
+          grep -q 'Share the Sponsorship Program' /tmp/sponsor-home.html
+          grep -q 'Share sponsorship details' /tmp/sponsor-home.html
+          grep -q 'Copy caption' /tmp/sponsor-home.html
+          grep -q 'wa.me/?text=' /tmp/sponsor-home.html
+          grep -q 'og:title' /tmp/sponsor-public.html
+          grep -q 'og:description' /tmp/sponsor-public.html
+          grep -q 'og:url' /tmp/sponsor-public.html

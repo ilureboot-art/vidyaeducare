@@ -1,0 +1,29 @@
+name: Registration referral bonus policy acceptance
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    if: github.head_ref == 'release/v1242-referral-registration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Policy exclusivity and registration verification
+        run: npm test -- src/lib/referral-bonus-policy.test.ts src/lib/referral-registration.test.ts
+      - name: Purchase financial regression (mandatory deployment gate)
+        run: npm test -- src/lib/subscription-referral.integration.test.ts
+      - run: npm test
+      - run: npm run build

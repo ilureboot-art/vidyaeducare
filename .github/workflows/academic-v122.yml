@@ -15,7 +15,7 @@ defaults:
     shell: bash
 jobs:
   acceptance:
-    if: github.event_name == 'push' || github.head_ref == 'academic/v12-2'
+    if: github.event_name == 'push' || github.head_ref == 'academic/v12-2' || github.head_ref == 'academic/gk-mode-2027-28-candidate'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

@@ -3,6 +3,7 @@ import {NextRequest} from 'next/server';
 import {initializeApp,deleteApp} from 'firebase-admin/app';
 import {getFirestore} from 'firebase-admin/firestore';
 import {summer} from './season';
+import {createHash} from 'node:crypto';
 const handles=vi.hoisted(()=>({db:null as any}));
 vi.mock('@/firebase/admin-init',()=>({get adminDb(){return handles.db;}}));
 vi.mock('@/lib/server-auth',()=>({
@@ -23,6 +24,7 @@ it.skipIf(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:9085'||process.env.RU
  const request=(actor:string,data:object)=>new NextRequest('http://localhost/api/admin/schedules/test',{
   method:'POST',headers:{actor,'Content-Type':'application/json'},body:JSON.stringify(data)});
  const slot=summer(new Date().getUTCFullYear()+1).find(e=>e.standard==='11th')!;
+ const beforeSeason=Date.now();
  const expiry=slot.start+5000;
  const entitlement={status:'ACTIVE',accessType:'PAID_SUBSCRIPTION',verifiedPaid:true,startsAt:new Date(0).toISOString(),expiresAt:new Date(expiry).toISOString()};
  const child=db.doc('students/student');
@@ -67,6 +69,48 @@ it.skipIf(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:9085'||process.env.RU
   await expect(start('expired')).rejects.toThrow();
   clock.mockReturnValue(slot.start+1200000);
   expect(await session(slot.id,'student',{action:'status'},null,true)).toMatchObject({state:{status:'FINALIZED'},result:{score:0}});
+  // Grade 4–5 summer modes consume the same verified academic entitlement, with no new purchase.
+  clock.mockReturnValue(beforeSeason);
+  const year=new Date(slot.start).getUTCFullYear();
+  const planned=summer(year);
+  const mock=planned.find(r=>r.standard==='4th'&&r.competitionMode==='GK_MOCK')!;
+  const quiz=planned.find(r=>r.standard==='5th'&&r.competitionMode==='GK_QUIZCLASH')!;
+  const legacy=planned.filter(r=>r.standard==='4th'&&r.competitionMode==='GK_MOCK')[1];
+  const {competitionMode:legacyMode,...legacySlot}=legacy;
+  const legacyIds=Array.from({length:25},(_,i)=>'legacy-q'+i);
+  const legacyRevision=createHash('sha256').update(JSON.stringify([legacySlot,legacyIds,'FREE'])).digest('hex');
+  const legacyRef=db.doc('quizClashGKEvents/'+legacy.id);
+  await legacyRef.set({...legacySlot,frozenRevision:legacyRevision,kind:'gk',accessCategory:'FREE'});
+  expect(await (await publish(request('operator',{action:'publish',year,id:legacy.id,ids:legacyIds,accessCategory:'FREE'}))).json()).toEqual({revision:legacyRevision});
+  expect((await legacyRef.get()).data()).not.toHaveProperty('competitionMode');
+  for(const event of [mock,quiz]){
+   clock.mockReturnValue(beforeSeason);
+   const grade=event.standard;
+   const ids=Array.from({length:25},(_,i)=>event.id+'-q'+i);
+   const data={action:'publish',year,id:event.id,ids,accessCategory:'PAID',competitionMode:event.competitionMode};
+   expect((await publish(request('operator',data))).status).toBe(409); // no approved bank
+   const batch=db.batch();
+   for(const id of ids)batch.set(db.doc('quizClashGKBank/'+id),{approval:'APPROVED',question:{id,standard:grade,text:{en:id,mr:id},options:{en:['a','b','c','d'],mr:['१','२','३','४']},correctAnswer:{en:'a',mr:'१'}}});
+   await batch.commit();
+   expect((await publish(request('operator',{...data,accessCategory:'FREE'}))).status).toBe(409);
+   expect((await publish(request('operator',{...data,competitionMode:'GK_WEEKLY_LEGACY'}))).status).toBe(409);
+   const result=await publish(request('operator',data));
+   expect(result.ok).toBe(true);
+   const {revision}=await result.json();
+   expect((await db.doc('quizClashGKEvents/'+event.id).get()).data()).toMatchObject({kind:'gk',competitionMode:event.competitionMode,accessCategory:'PAID',frozenRevision:revision,duration:20});
+   expect((await db.doc('quizClashGKEvents/'+event.id+'/curriculumRevisions/'+revision).get()).get('scope.competitionMode')).toBe(event.competitionMode);
+   expect(await (await publish(request('operator',data))).json()).toEqual({revision});
+   const existingAcademicSubscription={...entitlement,expiresAt:new Date(event.end+1000).toISOString()};
+   const paidStudent='paid-'+grade, unpaidStudent='unpaid-'+grade;
+   await db.doc('students/'+paidStudent).set({parentId:'owner',academic:{standard:grade},mockTestEntitlement:existingAcademicSubscription});
+   await db.doc('students/'+unpaidStudent).set({parentId:'owner',academic:{standard:grade}});
+   clock.mockReturnValue(event.start);
+   // FREE policy still cannot bypass PAID's verified entitlement gate.
+   await db.doc('quizClashAccessConfig/policy').set({mode:'ALLOW_ALL'});
+   await expect(session(event.id,unpaidStudent,{action:'start'},'owner',true)).rejects.toThrow();
+   expect(await session(event.id,paidStudent,{action:'start'},'owner',true)).toMatchObject({state:{status:'ACTIVE'}});
+   expect((await db.doc('students/'+paidStudent).get()).get('mockTestEntitlement')).toEqual(existingAcademicSubscription);
+  }
   for(const name of ['quizClashAttemptsV122','annualChampionships','transactions','wallets','ibaCommissions'])
    expect((await db.collection(name).get()).empty).toBe(true);
  }finally{vi.restoreAllMocks();vi.unstubAllEnvs();await db.terminate();await deleteApp(app);}

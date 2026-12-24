@@ -49,7 +49,8 @@ export async function session(eventId:string,studentId:string,command:SessionAct
     const {start}=snapshot.scope;
     const end=snapshot.endsAt;
     if(!prior&&(snapshot.scope.standard!==draft?.standard||start!==Date.parse(draft?.dateTime)||
-      end!==Date.parse(draft?.closesAt))) throw invalid();
+      end!==Date.parse(draft?.closesAt)||
+      (gk&&snapshot.scope.competitionMode!==draft?.competitionMode))) throw invalid();
     if(!prior&&!gk&&!regularWindow(start,end,draft?.summerExceptionApproved===true))throw invalid();
     const questions:Candidate[]=snapshot.questions;
     if(!Array.isArray(questions)||questions.some(q=>!validPair(q))) throw invalid();

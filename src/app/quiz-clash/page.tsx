@@ -7,8 +7,9 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import UserLayout from "@/components/UserLayout";
 import { useAuth, useDb } from "@/firebase";
 import { quizNotice } from "@/lib/academic-hold";
+import {gkCompetitionLabel,gkAccessLabel,type GKCompetitionMode} from "@/lib/season";
 
-type Coverage={gk?:boolean;access?:string;studentId:string;admission:boolean;end:number;id:string;student:string;start:number;revision:string;
+type Coverage={gk?:boolean;access?:string;competitionMode?:GKCompetitionMode;studentId:string;admission:boolean;end:number;id:string;student:string;start:number;revision:string;
   references:Array<{mock:string;set:string;date:string;title:string}>};
 type Score = { id: string; student: string; score: number; date: string };
 
@@ -92,7 +93,7 @@ function History({ uid }: { uid: string }) {
       {coverageFailed&&<p role="status">Upcoming curriculum is unavailable.</p>}
       {coverage.map((event,i)=><article key={event.id+":"+event.studentId} className="rounded border p-4">
         <h2 className="font-semibold">{event.student} · {new Date(event.start).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})} IST</h2>
-        {event.gk&&<p>Summer Special GK · {event.access} · Independent leaderboard · No annual championship impact</p>}
+        {event.gk&&<p>{gkCompetitionLabel(event.competitionMode)} · {gkAccessLabel(event.access)} · Independent leaderboard · No annual championship impact</p>}
         <p>Competition {event.id} · Revision {event.revision}</p>
         {event.admission&&<QuizAttempt gk={event.gk} eventId={event.id} studentId={event.studentId} start={event.start} end={event.end}/>}
         <ul>{event.references.map(r=><li key={r.mock} className="mt-2">

@@ -16,7 +16,7 @@ export async function GET(req:NextRequest){
   const eventId=req.nextUrl.searchParams.get('eventId');
   const visible=events.docs.filter(d=>d.get('published')&&!d.get('cancelled'));
   const headers={'Cache-Control':'private, no-store'};
-  if(!eventId)return NextResponse.json(visible.map(d=>({id:d.id,start:d.get('start'),end:d.get('end'),access:d.get('accessCategory'),revision:d.get('frozenRevision'),admission:process.env.ENABLE_GK_ADMISSION==='1'&&process.env.ENABLE_V122_QUIZ_ADMISSION==='1'})),{headers});
+  if(!eventId)return NextResponse.json(visible.map(d=>({id:d.id,start:d.get('start'),end:d.get('end'),access:d.get('accessCategory'),competitionMode:d.get('competitionMode')??'GK_WEEKLY_LEGACY',revision:d.get('frozenRevision'),admission:process.env.ENABLE_GK_ADMISSION==='1'&&process.env.ENABLE_V122_QUIZ_ADMISSION==='1'})),{headers});
   if(!visible.some(d=>d.id===eventId&&d.get('end')<=Date.now()))throw new RequestAuthError('Unavailable',409);
   const attempts=await seasonalAttempts.where('eventId','==',eventId).get();
   if(attempts.docs.some(d=>d.get('state.status')!=='FINALIZED'))throw new RequestAuthError('Pending',409);

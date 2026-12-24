@@ -1,4 +1,19 @@
 export const streams=['Arts','Commerce','Science'];
+export type GKCompetitionMode='GK_MOCK'|'GK_QUIZCLASH'|'GK_WEEKLY_LEGACY';
+export function gkCompetitionMode(start:number):GKCompetitionMode{
+  const day=new Date(start+19800000).getUTCDate();
+  const sunday=Math.ceil(day/7);
+  return sunday===1||sunday===3?'GK_MOCK':sunday===2||sunday===4?'GK_QUIZCLASH':'GK_WEEKLY_LEGACY';
+}
+export function gkCompetitionLabel(mode:unknown){
+  return mode==='GK_MOCK'?'GK Mock Test':mode==='GK_QUIZCLASH'?'GK QuizClash':'Summer Special GK';
+}
+export function gkRequiresAcademicSubscription(slot:{standard:string;competitionMode:unknown}){
+  return ['4th','5th'].includes(slot.standard)&&['GK_MOCK','GK_QUIZCLASH'].includes(String(slot.competitionMode));
+}
+export function gkAccessLabel(access:unknown){
+  return access==='PAID'?'Included with active academic MCQ Mock Test subscription (no extra charge)':access==='FREE'?'Free access':'Access details unavailable';
+}
 export function summer(year:number){
   if(!Number.isInteger(year)||year<2000||year>2100) throw Error('Invalid year');
   const events=[];
@@ -7,7 +22,7 @@ export function summer(year:number){
     if(new Date(start).getUTCDay()) continue;
     for(let grade=4;grade<=12;grade++){
       events.push({id:'gk-'+new Date(start).toISOString().slice(0,10)+'-'+grade,
-        standard:grade+'th',start,end:start+3600000,latest:start+2400000,duration:20});
+        standard:grade+'th',start,end:start+3600000,latest:start+2400000,duration:20,competitionMode:gkCompetitionMode(start)});
     }
   }
   return events;

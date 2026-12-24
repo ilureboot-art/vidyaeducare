@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {adminDb} from '@/firebase/admin-init';
 import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {validPair} from '@/lib/academic-v122';
-import {summer} from '@/lib/season';
+import {summer,gkRequiresAcademicSubscription} from '@/lib/season';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 
@@ -43,13 +43,20 @@ export async function POST(req:NextRequest){
    const ids=z.array(id).length(25).parse(data.ids);
    const slot=summer(data.year).find(x=>x.id===data.id);
    if(!slot||new Set(ids).size!==25||data.action!=='publish'||!['FREE','PAID'].includes(data.accessCategory))throw reject();
+   if(data.competitionMode!==undefined&&data.competitionMode!==slot.competitionMode)throw reject();
    const ref=events.doc(slot.id);
    const revision=hash([slot,ids,data.accessCategory]);
+   // The legacy hash did not include competitionMode. Never overwrite an existing frozen revision.
+   const {competitionMode:mode,...legacySlot}=slot;
+   const legacyRevision=hash([legacySlot,ids,data.accessCategory]);
    const prior=await tx.get(ref);
    if(prior.exists){
-    if(prior.get('frozenRevision')!==revision)throw reject();
-    return {revision};
+    const frozen=prior.get('frozenRevision');
+    if(frozen!==revision&&frozen!==legacyRevision)throw reject();
+    return {revision:frozen};
    }
+   // 4th/5th planned GK Mock and QuizClash share the existing academic entitlement.
+   if(gkRequiresAcademicSubscription(slot)&&data.accessCategory!=='PAID')throw reject();
    if(slot.start<=Date.now())throw reject();
    for(const collection of ['scheduledTests','quizClashTournaments']){
     const grade=parseInt(slot.standard);

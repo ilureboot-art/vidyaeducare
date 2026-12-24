@@ -1,11 +1,15 @@
 'use client';
 import {useState} from 'react';
 import {useAuth} from '@/firebase';
-import {summer} from '@/lib/season';
+import {summer,gkCompetitionLabel,gkAccessLabel,gkRequiresAcademicSubscription} from '@/lib/season';
 
 export function SeasonalControls(){
  const {user}=useAuth();
  const [year,setYear]=useState(new Date().getFullYear());
+ const [selectedSlotId,setSelectedSlotId]=useState('');
+ const slots=summer(year);
+ const selectedSlot=slots.find(s=>s.id===selectedSlotId)??slots[0];
+ const subscriptionRequired=gkRequiresAcademicSubscription(selectedSlot);
  const [message,setMessage]=useState('');
  const [busy,setBusy]=useState(false);
  async function submit(form:HTMLFormElement,mode:'gk'|'progression'){
@@ -18,7 +22,7 @@ export function SeasonalControls(){
     const [studentId,stream,evidence,curriculum]=row.split(',').map(s=>s.trim());
     return {studentId,year,stream:stream||'',evidence:evidence||undefined,curriculum:curriculum||undefined};
    })}:action==='approveQuestion'?{action,question:JSON.parse(String(values.get('question'))),verifiedBilingual:true,verifiedAgeAppropriate:true}:
-    {action,year,id:values.get('slot'),accessCategory:values.get('access'),ids:String(values.get('ids')).trim().split(/[,\s]+/)};
+    {action,year,id:values.get('slot'),competitionMode:selectedSlot.competitionMode,accessCategory:values.get('access'),ids:String(values.get('ids')).trim().split(/[,\s]+/)};
    if(action!=='monitor'&&!window.confirm('Confirm '+action+' after reviewing all supporting evidence?'))return;
    const res=await fetch('/api/admin/schedules/'+mode,{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify(body)});
    const data=await res.json();
@@ -32,7 +36,7 @@ export function SeasonalControls(){
  return <details className="rounded border p-4 space-y-4">
   <summary>Summer GK and student progression</summary>
   <label>Calendar year for GK or starting year of completed grade
-   <select className="border p-2" value={year} onChange={e=>setYear(Number(e.target.value))}>
+   <select className="border p-2" value={year} onChange={e=>{setYear(Number(e.target.value));setSelectedSlotId('');}}>
     {Array.from({length:100},(_,i)=>2000+i).map(y=><option key={y}>{y}</option>)}
    </select>
   </label>
@@ -45,8 +49,8 @@ export function SeasonalControls(){
   </form>
   <form className="grid gap-2" onSubmit={e=>{e.preventDefault();void submit(e.currentTarget,'gk');}}>
    <input type="hidden" name="action" value="publish"/>
-   <select name="slot" className="border p-2">{summer(year).map(s=><option key={s.id} value={s.id}>{s.standard} · {s.id.slice(3,13)} · 11 AM–noon IST</option>)}</select>
-   <select name="access"><option>FREE</option><option>PAID</option></select>
+   <select name="slot" className="border p-2" value={selectedSlot.id} onChange={e=>setSelectedSlotId(e.target.value)}>{slots.map(s=><option key={s.id} value={s.id}>{s.standard} · {s.id.slice(3,13)} · {gkCompetitionLabel(s.competitionMode)}{s.competitionMode==='GK_WEEKLY_LEGACY'?' (standby / legacy weekly slot)':''} · 11 AM–noon IST</option>)}</select>
+   <select key={selectedSlot.id} name="access" defaultValue={subscriptionRequired?'PAID':'FREE'}><option value="FREE" disabled={subscriptionRequired}>FREE</option><option value="PAID">{gkAccessLabel('PAID')}</option></select>
    <textarea required name="ids" className="border p-2" placeholder="25 approved GK question IDs"/>
    <button disabled={busy}>Freeze and publish competition</button>
   </form>

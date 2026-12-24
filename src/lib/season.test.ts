@@ -1,6 +1,6 @@
 import {it,expect} from 'vitest';
 import {annualPreview,type Rules,type Result} from './annual-v122';
-import {summer,progression,academicOnly,regularWindow,timedService,schoolYear} from './season';
+import {summer,progression,academicOnly,regularWindow,timedService,schoolYear,gkCompetitionLabel,gkRequiresAcademicSubscription,gkAccessLabel} from './season';
 import {accessRecord} from './quiz-clash-access-policy';
 import {getMockTestAccess} from './mock-test-access';
 import {transition} from './quiz-session-v122';
@@ -62,4 +62,29 @@ it('school year rolls over only at June IST',()=>{
  const boundary=Date.parse('2027-06-01T00:00:00+05:30');
  expect(schoolYear(boundary-1)).toBe('2026-2027');
  expect(schoolYear(boundary)).toBe('2027-2028');
+});
+
+
+it.each([2027,2028])('Grade 4–5 GK modes alternate by month and retain fifth Sunday standby %i',year=>{
+ const rows=summer(year);
+ for(const standard of ['4th','5th']){
+  const grade=rows.filter(r=>r.standard===standard);
+  for(const month of [3,4]){
+   const monthly=grade.filter(r=>new Date(r.start+19800000).getUTCMonth()===month);
+   expect(monthly.slice(0,4).map(r=>r.competitionMode)).toEqual(['GK_MOCK','GK_QUIZCLASH','GK_MOCK','GK_QUIZCLASH']);
+   expect(monthly.slice(0,4).every(gkRequiresAcademicSubscription)).toBe(true);
+   expect(monthly.slice(4).every(r=>r.competitionMode==='GK_WEEKLY_LEGACY'&&!gkRequiresAcademicSubscription(r))).toBe(true);
+   expect(monthly.every(r=>r.duration===20&&r.end-r.start===3600000&&r.latest===r.end-1200000)).toBe(true);
+  }
+ }
+ expect(rows.filter(r=>r.standard==='6th').some(gkRequiresAcademicSubscription)).toBe(false);
+});
+it('GK labels distinguish the two paid academic-entitlement modes without inventing a separate subscription',()=>{
+ expect(gkCompetitionLabel('GK_MOCK')).toBe('GK Mock Test');
+ expect(gkCompetitionLabel('GK_QUIZCLASH')).toBe('GK QuizClash');
+ expect(gkCompetitionLabel(undefined)).toBe('Summer Special GK');
+ expect(gkAccessLabel('PAID')).toContain('active academic MCQ Mock Test subscription (no extra charge)');
+ expect(gkAccessLabel('FREE')).toBe('Free access');
+ expect(academicOnly({competitionType:'GK_MOCK'})).toBe(false);
+ expect(academicOnly({competitionType:'GK_QUIZCLASH'})).toBe(false);
 });

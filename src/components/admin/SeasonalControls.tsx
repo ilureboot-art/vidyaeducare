@@ -1,6 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {useAuth} from '@/firebase';
+import {GKBulkReview} from './GKBulkReview';
 import {summer,gkCompetitionLabel,gkAccessLabel,gkRequiresAcademicSubscription} from '@/lib/season';
 
 export function SeasonalControls(){
@@ -60,6 +61,7 @@ export function SeasonalControls(){
    <textarea required name="rows" className="border p-2" placeholder="Student ID,stream,evidence ID,curriculum ID"/>
    <button disabled={busy}>Submit selected operation</button>
   </form>
+  <GKBulkReview/>
   <pre role="status" className="whitespace-pre-wrap">{message}</pre>
  </details>;
 }

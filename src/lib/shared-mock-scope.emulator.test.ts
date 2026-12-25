@@ -13,7 +13,7 @@ it.skipIf(!enabled)('authenticated shared publication, release hold, conflict pr
  await db.doc('admins/'+admin.localId).set({role:'Academic Admin',status:'Active'});
  await db.doc('users/'+owner.localId).set({status:'Active'});
  const banks=Array.from({length:20},(_,i)=>({id:'draft',name:'Shared-Test-'+(i+1),board:'SSC',standard:'5th',subject:'Maths I',medium:'Marathi',accessCategory:'PAID',setNumber:String(i+1),chapters:[{part:'1',number:String(i+1),en:'Numbers '+i,mr:'संख्या '+i,concepts:['concept']}],sourceCommit:'a'.repeat(40),reviewRef:'b'.repeat(40),questions:Array.from({length:25},(_,j)=>({id:'shared-'+i+'-'+j,text:{en:'English '+i+' '+j,mr:'मराठी '+i+' '+j},options:{en:['a','b','c','d'],mr:['१','२','३','४']},correctAnswer:{en:'a',mr:'१'}}))}));
- const call=async(handler:(r:NextRequest)=>Promise<Response>,body:object,code=200,token=admin.idToken)=>{const resp=await handler(new NextRequest('http://localhost/api/admin/academic',{method:'POST',headers:{authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}));const data=await resp.json();expect(resp.status,JSON.stringify(data)).toBe(code);return data;};
+ const call=async(handler:(r:NextRequest)=>Promise<Response>,body:object,code=200,token=admin.idToken)=>{const resp=await handler(new NextRequest('http://localhost'+(handler===batch?'/api/admin/question-bank/batch':'/api/admin/schedules/reconcile'),{method:'POST',headers:{authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}));const data=await resp.json();expect(resp.status,JSON.stringify(data)).toBe(code);return data;};
  let restoreClock:(()=>void)|undefined;
  try{
   const p=await call(batch,{banks});await call(batch,{banks,confirm:p.digest,reviewed:true});

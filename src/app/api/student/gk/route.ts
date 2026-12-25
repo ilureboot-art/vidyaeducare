@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {adminDb} from '@/firebase/admin-init';
 import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {activeParent,competitionStandard} from '@/lib/quiz-clash-access-policy';
+import {globalGKAdmission,scopedSummerEventAllowed,scopedSummerSnapshotAllowed} from '@/lib/summer-gk-admission';
 import {seasonalAttempts} from '@/lib/quiz-session-store';
 
 export async function GET(req:NextRequest){
@@ -16,7 +17,13 @@ export async function GET(req:NextRequest){
   const eventId=req.nextUrl.searchParams.get('eventId');
   const visible=events.docs.filter(d=>d.get('published')&&!d.get('cancelled'));
   const headers={'Cache-Control':'private, no-store'};
-  if(!eventId)return NextResponse.json(visible.map(d=>({id:d.id,start:d.get('start'),end:d.get('end'),access:d.get('accessCategory'),competitionMode:d.get('competitionMode')??'GK_WEEKLY_LEGACY',revision:d.get('frozenRevision'),admission:process.env.ENABLE_GK_ADMISSION==='1'&&process.env.ENABLE_V122_QUIZ_ADMISSION==='1'})),{headers});
+  if(!eventId){
+   const broad=globalGKAdmission();
+   const scoped=visible.filter(d=>!broad&&scopedSummerEventAllowed(d.id,d.data()));
+   const revisions=scoped.length?await adminDb.getAll(...scoped.map(d=>d.ref.collection('curriculumRevisions').doc(d.get('frozenRevision')))):[];
+   const admitted=new Set(scoped.filter((d,i)=>scopedSummerSnapshotAllowed(d.id,d.data(),revisions[i].data())).map(d=>d.id));
+   return NextResponse.json(visible.map(d=>({id:d.id,start:d.get('start'),end:d.get('end'),access:d.get('accessCategory'),competitionMode:d.get('competitionMode')??'GK_WEEKLY_LEGACY',revision:d.get('frozenRevision'),admission:broad||admitted.has(d.id)})),{headers});
+  }
   if(!visible.some(d=>d.id===eventId&&d.get('end')<=Date.now()))throw new RequestAuthError('Unavailable',409);
   const attempts=await seasonalAttempts.where('eventId','==',eventId).get();
   if(attempts.docs.some(d=>d.get('state.status')!=='FINALIZED'))throw new RequestAuthError('Pending',409);

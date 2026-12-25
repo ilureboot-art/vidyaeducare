@@ -1,3 +1,4 @@
+import {globalGKAdmission,scopedSummerEventAllowed,scopedSummerSnapshotAllowed} from '@/lib/summer-gk-admission';
 import {regularWindow} from '@/lib/season';
 import {adminDb} from '@/firebase/admin-init';
 import {RequestAuthError} from '@/lib/server-auth';
@@ -23,13 +24,16 @@ export async function session(eventId:string,studentId:string,command:SessionAct
     if(prior&&(prior.eventId!==eventId||prior.studentId!==studentId)) throw invalid();
     const draft=(await tx.get(event)).data();
     let paidUntil:number|undefined;
+    let scopedSummer=false;
     if(owner){
       const parent=(await tx.get(adminDb.collection('users').doc(owner))).data();
       const student=(await tx.get(adminDb.collection('students').doc(studentId))).data();
       if(!activeParent(parent)||!student||student.parentId!==owner||student.archived||
         (prior&&prior.owner!==owner)) throw new RequestAuthError('Forbidden',403);
       if(!prior){
-        if(student.academic?.completed||(gk&&process.env.ENABLE_GK_ADMISSION!=="1")||process.env.ENABLE_V122_QUIZ_ADMISSION!=='1'||!draft||draft.status!=='PUBLISHED'||
+        const broadAdmission=gk?globalGKAdmission():process.env.ENABLE_V122_QUIZ_ADMISSION==='1';
+        scopedSummer=gk&&!broadAdmission&&scopedSummerEventAllowed(eventId,draft);
+        if(student.academic?.completed||(!broadAdmission&&!scopedSummer)||!draft||draft.status!=='PUBLISHED'||
           draft.published!==true||draft.cancelled||draft.approval!=='APPROVED'||draft.revision!==draft.frozenRevision||
           !competitionStandard(draft.standard)||competitionStandard(draft.standard)!==competitionStandard(student.academic?.standard)||draft.duration!==20) throw invalid();
         const policy=(await tx.get(adminDb.collection('quizClashAccessConfig').doc('policy'))).data();
@@ -46,6 +50,7 @@ export async function session(eventId:string,studentId:string,command:SessionAct
     const snapshot=(await tx.get(event.collection('curriculumRevisions').doc(revision))).data();
     if(!snapshot||!snapshot.digest||snapshot.digest!==(prior?.digest??draft?.curriculumDigest)||
       snapshot.scope?.id!==eventId||snapshot.scope.revision!==revision) throw invalid();
+    if(scopedSummer&&!scopedSummerSnapshotAllowed(eventId,draft,snapshot)) throw invalid();
     const {start}=snapshot.scope;
     const end=snapshot.endsAt;
     if(!prior&&(snapshot.scope.standard!==draft?.standard||start!==Date.parse(draft?.dateTime)||

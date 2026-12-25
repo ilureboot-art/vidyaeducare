@@ -192,6 +192,7 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
   }
   const [subjectId,setSubjectId]=useState('');
   const [medium,setMedium]=useState('');
+  const [shared,setShared]=useState(false);
   const [close,setClose]=useState('');
   const [mapping,setMapping]=useState<{digest:string;changes:unknown;dryRun:boolean}>();
   async function reconcile(confirm?:string){
@@ -200,7 +201,7 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     try{
       const response=await fetch('/api/admin/schedules/reconcile',{method:'POST',
         headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},
-        body:JSON.stringify({ids:selected,year,medium,subjectId,start:startTime,close,confirm})});
+        body:JSON.stringify({ids:selected,year,medium,subjectId,start:startTime,close,confirm,shared})});
       const data=await response.json();
       if(!response.ok) throw Error(data.error);
       setMapping(data);
@@ -208,7 +209,7 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
     }catch(e){setMapping(undefined);toast({variant:'destructive',title:e instanceof Error?e.message:'Invalid mapping'});}
     finally{setBusy(false);}
   }
-  useEffect(()=>setMapping(undefined),[selected,year,medium,subjectId,startTime,close]);
+  useEffect(()=>setMapping(undefined),[selected,year,medium,subjectId,startTime,close,shared]);
   function downloadYear(){
     try{
       const ordered=selected.map(id=>sets.find(s=>s.id===id)).filter((s):s is TestSet=>!!s);
@@ -275,7 +276,8 @@ export function BulkTestSchedule({ db, uid, sets, schedules, onComplete }: Props
       <details>
         <summary>Reconcile 20 selected sets with the academic year</summary>
         <label>Official subject ID<Input value={subjectId} onChange={e=>setSubjectId(e.target.value)}/></label>
-        <label>Medium<select value={medium} onChange={e=>setMedium(e.target.value)}>
+        <label><input type="checkbox" checked={shared} onChange={e=>{setShared(e.target.checked);if(e.target.checked)setMedium('Marathi');}}/> Shared Marathi / English / Semi-English (reviewed Std 4/5 paid, 2027-28 only)</label>
+        <label>Canonical bank medium<select value={medium} disabled={shared} onChange={e=>setMedium(e.target.value)}>
           <option value="">Select</option><option>Marathi</option><option>English</option><option>Semi-English</option>
         </select></label>
         <label>Closing time (IST)<Input type="time" value={close} onChange={e=>setClose(e.target.value)}/></label>

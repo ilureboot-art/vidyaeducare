@@ -17,6 +17,11 @@ export type ScheduledTest = {
   setNumber?: string;
     closesAt?: string;
     medium?: string;
+    subjectId?: string;
+    revision?: string;
+    published?: boolean;
+    sharedAcademicScope?: string;
+    supportedMediums?: string[];
     v122?: boolean;
     duration: number; // Duration in minutes
     

@@ -1,4 +1,5 @@
 "use client";
+import {visibleMockForMedium} from '@/lib/shared-mock-scope';
 import {schoolYear} from '@/lib/season';
 import {Progression} from '@/components/Progression';
 import {AnnualResult} from '@/components/AnnualResult';
@@ -397,7 +398,7 @@ function ProfilePageContent() {
                 throw serverError;
             });
             const tests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ScheduledTest));
-            setAvailableTests(tests.filter(test=>!test.v122||test.medium===student.academic.language).sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
+            setAvailableTests(tests.filter(test=>visibleMockForMedium(test,student.academic.language)).sort((a,b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime()));
         } catch (e) {
             setAvailableTests([]);
         } finally {

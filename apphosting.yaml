@@ -31,6 +31,16 @@ env:
     availability:
       - RUNTIME
 
+  - variable: ENABLE_V122_SHARED_S45_MIGRATION
+    value: "0"
+    availability:
+      - RUNTIME
+
+  - variable: ENABLE_V122_SHARED_S45_ADMISSION
+    value: "0"
+    availability:
+      - RUNTIME
+
   - variable: V122_SCHEDULER_EMAIL
     value: "quizclash-scheduler@vidyaeducare.iam.gserviceaccount.com"
     availability:

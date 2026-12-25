@@ -6,6 +6,8 @@ import {getMockTestAccess} from '@/lib/mock-test-access';
 import {mockClose} from '@/lib/mock-window';
 import {publicQuestions,scoreMock,type MockQuestion} from '@/lib/mock-runtime-security';
 import {createHash} from 'node:crypto';
+import {sharedMockMediumAllowed} from '@/lib/shared-mock-scope';
+import {exactSharedReviewedBank} from '@/lib/shared-mock-reviewed-bank';
 
 const invalid=()=>new RequestAuthError('Mock attempt unavailable',409);
 const safe=(v:unknown):v is string=>typeof v==='string'&&/^[-\w]{1,128}$/.test(v);
@@ -41,9 +43,13 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
   const now=Date.now();
   if(owner===null&&(!prior||action!=='status'||now<prior.deadline))throw invalid();
   if(!prior){
-   if(!owner||action!=='start'||process.env.ENABLE_SECURE_MOCK_ADMISSION!=='1')throw invalid();
+   if(!owner||action!=='start')throw invalid();
    const test=(await tx.get(adminDb.collection('scheduledTests').doc(testId))).data();
-   if(student.academic?.completed||!test||!safe(test.testSetId)||test.cancelled||test.standard!==student.academic?.standard||test.board!==student.academic?.board||(test.medium&&test.medium!==student.academic?.language))throw invalid();
+   if(!test)throw invalid();
+   const shared=test.sharedAcademicScope!==undefined;
+   if((shared?process.env.ENABLE_V122_SHARED_S45_ADMISSION:process.env.ENABLE_SECURE_MOCK_ADMISSION)!=='1')throw invalid();
+   if(student.academic?.completed||!safe(test.testSetId)||test.cancelled||test.standard!==student.academic?.standard||test.board!==student.academic?.board||
+     (shared?!sharedMockMediumAllowed(test,student.academic?.language):(test.medium&&test.medium!==student.academic?.language)))throw invalid();
    const access=getMockTestAccess(false,{dateTime:test.dateTime,accessCategory:test.accessCategory},student.mockTestEntitlement,new Date(now));
    if(!access.hasAccess)throw new RequestAuthError('Ineligible',403);
    const start=Date.parse(test.dateTime),end=mockClose({dateTime:test.dateTime,duration:test.duration,closesAt:test.closesAt}).getTime();
@@ -52,6 +58,7 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
    const duration=test.duration||30;
    if(!Number.isFinite(start)||!Number.isFinite(end)||now<start||!Number.isInteger(duration)||duration<1||duration>300||(now<end&&now+duration*60000>end))throw invalid();
    const bank=(await tx.get(adminDb.collection('testSets').doc(test.testSetId))).data();
+   if(shared&&(!exactSharedReviewedBank(bank)||bank.id!==test.testSetId||bank.academicRevision!==test.revision||bank.standard!==test.standard||bank.subject!==test.subject))throw invalid();
    const questions=bank?.questions as MockQuestion[]|undefined;
    const language=student.academic?.language==='Marathi'?'mr':'en';
    if(test.v122&&(test.approval!=='APPROVED'||test.published!==true||duration!==20))throw invalid();

@@ -4,6 +4,11 @@ import {initializeApp,deleteApp} from 'firebase-admin/app';
 import {getFirestore} from 'firebase-admin/firestore';
 import {summer} from './season';
 import {createHash} from 'node:crypto';
+vi.mock('./summer-gk-pins',async()=>{
+ const actual=await vi.importActual<typeof import('./summer-gk-pins')>('./summer-gk-pins');
+ // Synthetic emulator-only reviewed pins; real approved questions are never committed to the app repo.
+ return {approvedSummerPins:{...actual.approvedSummerPins,...{"gk-2028-05-21-4":{"revision":"34c1e93e77282f5b9fe407cc7686a7478dd7ece9fef495a70055b3573a55ad8d","questionsDigest":"b8f40009b6d388e7e534de39058b18b4ac714d2f994af9d90ac11c8343414c41"},"gk-2028-05-28-5":{"revision":"ea75ef6fc6142bda713c358d77216da2c775ee17e8bffdb542464acda8e47df1","questionsDigest":"ec82fb732564fe07d36a6694ed612ef76c1c3672681b409e4026a264fb0b3713"}}}};
+});
 const handles=vi.hoisted(()=>({db:null as any}));
 vi.mock('@/firebase/admin-init',()=>({get adminDb(){return handles.db;}}));
 vi.mock('@/lib/server-auth',()=>({
@@ -111,6 +116,65 @@ it.skipIf(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:9085'||process.env.RU
    expect(await session(event.id,paidStudent,{action:'start'},'owner',true)).toMatchObject({state:{status:'ACTIVE'}});
    expect((await db.doc('students/'+paidStudent).get()).get('mockTestEntitlement')).toEqual(existingAcademicSubscription);
   }
+  // The standalone release must not open legacy or other-grade events, even with global flags OFF.
+  vi.stubEnv('ENABLE_V122_QUIZ_ADMISSION','0');vi.stubEnv('ENABLE_GK_ADMISSION','0');
+  vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','0');
+  const {GET:listGK}=await import('@/app/api/student/gk/route');
+  const get=(id:string,actor='owner')=>listGK(new NextRequest('http://localhost/api/student/gk?studentId='+id,{headers:{actor}}));
+  const synthetic=summer(2028).filter(s=>['gk-2028-05-21-4','gk-2028-05-28-5'].includes(s.id));
+  expect(synthetic).toHaveLength(2);
+  for(const event of synthetic){
+   clock.mockReturnValue(beforeSeason);
+   const ids=Array.from({length:25},(_,i)=>'scope-'+event.id+'-'+i);
+   const questions=ids.map(id=>({id,standard:event.standard,text:{en:id,mr:id},options:{en:['a','b','c','d'],mr:['१','२','३','४']},correctAnswer:{en:'a',mr:'१'}}));
+   const batch=db.batch();
+   for(const question of questions)batch.set(db.doc('quizClashGKBank/'+question.id),{approval:'APPROVED',question});
+   await batch.commit();
+   const publishResult=await publish(request('operator',{action:'publish',year:2028,id:event.id,ids,accessCategory:'PAID',competitionMode:event.competitionMode}));
+   expect(publishResult.ok).toBe(true);
+   const {revision}=await publishResult.json();
+   const ref=db.doc('quizClashGKEvents/'+event.id);
+   const snapshot=ref.collection('curriculumRevisions').doc(revision);
+   const entitlementForSlot={...entitlement,expiresAt:new Date(event.end+1000).toISOString()};
+   const studentId='scoped-'+event.standard;
+   await db.doc('students/'+studentId).set({parentId:'owner',academic:{standard:event.standard},mockTestEntitlement:entitlementForSlot});
+   await db.doc('students/unpaid-'+studentId).set({parentId:'owner',academic:{standard:event.standard}});
+   await db.doc('students/another-'+studentId).set({parentId:'owner',academic:{standard:event.standard},mockTestEntitlement:entitlementForSlot});
+   clock.mockReturnValue(event.start);
+   const start=(id=studentId)=>session(event.id,id,{action:'start'},'owner',true);
+   vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','0');
+   await expect(start()).rejects.toThrow();
+   expect((await (await get(studentId)).json()).find((r:any)=>r.id===event.id).admission).toBe(false);
+   vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','1');
+   await expect(start('unpaid-'+studentId)).rejects.toThrow();
+   expect((await get(studentId,'not-owner')).status).toBe(403);
+   const visible=await (await get(studentId)).json();
+   expect(visible.find((r:any)=>r.id===event.id).admission).toBe(true);
+   expect(JSON.stringify(visible)).not.toContain('correctAnswer');
+   expect(visible.filter((r:any)=>r.id!==event.id).every((r:any)=>!r.admission)).toBe(true);
+   const altered=questions.map((q,i)=>i===0?{...q,correctAnswer:{en:'b',mr:'२'}}:q);
+   await snapshot.update({questions:altered}); // unchanged stored digest must NOT suffice
+   await expect(start()).rejects.toThrow();
+   expect((await (await get(studentId)).json()).find((r:any)=>r.id===event.id).admission).toBe(false);
+   await snapshot.update({questions});
+   await ref.update({accessCategory:'FREE'});
+   await expect(start()).rejects.toThrow();
+   await ref.update({accessCategory:'PAID'});
+   const admitted=await start();
+   expect(admitted.state.status).toBe('ACTIVE');
+   expect(JSON.stringify(admitted)).not.toContain('correctAnswer');
+   // Disabling the scoped switch does not prevent an existing attempt's secure expiry/finalization.
+   vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','0');
+   await expect(start('another-'+studentId)).rejects.toThrow();
+   clock.mockReturnValue(event.start+1200000);
+   expect(await session(event.id,studentId,{action:'status'},null,true)).toMatchObject({state:{status:'FINALIZED'},result:{score:0}});
+   expect((await db.doc('students/'+studentId).get()).get('mockTestEntitlement')).toEqual(entitlementForSlot);
+  }
+  vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','1');
+  // The original grade 11 paid entitlement cannot open a different or legacy event.
+  clock.mockReturnValue(slot.start);
+  await db.doc('students/scoped-11').set({parentId:'owner',academic:{standard:'11th'},mockTestEntitlement:entitlement});
+  await expect(session(slot.id,'scoped-11',{action:'start'},'owner',true)).rejects.toThrow();
   for(const name of ['quizClashAttemptsV122','annualChampionships','transactions','wallets','ibaCommissions'])
    expect((await db.collection(name).get()).empty).toBe(true);
  }finally{vi.restoreAllMocks();vi.unstubAllEnvs();await db.terminate();await deleteApp(app);}

@@ -2,6 +2,7 @@
 
 import {importPairs} from '@/lib/academic-import';
 import { ChapterReview } from '@/components/admin/ChapterReview';
+import { ReviewedBankImport } from '@/components/admin/ReviewedBankImport';
 import { chapterTitle } from '@/lib/academic-v122';
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
@@ -432,6 +433,7 @@ const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
           </Alert>
       )}
 
+      <ReviewedBankImport refresh={()=>fetchPageData(true)}/>
       <Card>
         <CardHeader>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -714,3 +716,4 @@ const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     </div>
   );
 }
+

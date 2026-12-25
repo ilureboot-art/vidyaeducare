@@ -53,7 +53,7 @@ it.skipIf(!enabled)('authenticated shared publication, release hold, conflict pr
   await db.doc('students/shared-revision').set({parentId:owner.localId,name:'revision',mockTestEntitlement:entitlement,academic:{board:'SSC',standard:'5th',language:'English'}});
   await db.doc('testSets/'+bankId).update({academicRevision:'wrong'});
   await expect(action('shared-revision')).rejects.toThrow('Mock attempt unavailable');
-  const finalized=await action('shared-Marathi','finalize');expect(finalized.result?.serverVerified).toBe(true);expect(finalized.result?.perTestCashPrizeEligible).toBe(false);
+  const finalized=await action('shared-Marathi','finalize');const verified=finalized.result as {serverVerified?:boolean;perTestCashPrizeEligible?:boolean}|undefined;expect(verified?.serverVerified).toBe(true);expect(verified?.perTestCashPrizeEligible).toBe(false);
   expect((await db.collection('testResults').where('testId','==',id).get()).size).toBe(1);
  }finally{restoreClock?.();vi.unstubAllEnvs();}
 },180000);

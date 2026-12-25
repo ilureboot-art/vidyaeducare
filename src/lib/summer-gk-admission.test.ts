@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
 import {summer} from './season';
 import {approvedSummerPins} from './summer-gk-pins';
-import {canonicalQuestionsDigest,globalGKAdmission,scopedSummerEventAllowed,scopedSummerSnapshotAllowed} from './summer-gk-admission';
+import {canonicalQuestionsDigest,globalGKAdmission,scopedSummerEventAllowed,scopedSummerSnapshotAllowed,pinnedSummerEventValid,pinnedSummerSnapshotValid} from './summer-gk-admission';
 
 afterEach(()=>vi.unstubAllEnvs());
 const all=[...summer(2027),...summer(2028),...summer(2029)];
@@ -16,6 +16,8 @@ describe('exact scoped GK release',()=>{
   vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','0');
   vi.stubEnv('ENABLE_GK_ADMISSION','0');vi.stubEnv('ENABLE_V122_QUIZ_ADMISSION','0');
   expect(approved.every(s=>!scopedSummerEventAllowed(s.id,published(s)))).toBe(true);
+  expect(approved.every(s=>pinnedSummerEventValid(s.id,published(s)))).toBe(true);
+  expect(pinnedSummerSnapshotValid(approved[0].id,published(approved[0]),undefined)).toBe(false);
   expect(globalGKAdmission()).toBe(false);
   vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','1');
   expect(globalGKAdmission()).toBe(false);

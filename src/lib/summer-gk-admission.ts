@@ -25,8 +25,7 @@ export function canonicalQuestionsDigest(questions:unknown) {
   return createHash('sha256').update(JSON.stringify(canonical(questions))).digest('hex');
 }
 
-export function scopedSummerEventAllowed(id:string,event:RecordData) {
-  if(process.env.ENABLE_V122_S45_SUMMER_GK_ADMISSION!=='1')return false;
+export function pinnedSummerEventValid(id:string,event:RecordData) {
   const pin=Object.hasOwn(approvedSummerPins,id)?approvedSummerPins[id]:undefined;
   const slot=slots.get(id);
   if(!pin||!slot||!event)return false;
@@ -41,8 +40,8 @@ export function scopedSummerEventAllowed(id:string,event:RecordData) {
 
 // Verify immutable ordered question material against its independently pinned canonical digest.
 // Never serialize the snapshot to a student-facing response.
-export function scopedSummerSnapshotAllowed(id:string,event:RecordData,snapshot:RecordData) {
-  if(!scopedSummerEventAllowed(id,event)||!snapshot||!event)return false;
+export function pinnedSummerSnapshotValid(id:string,event:RecordData,snapshot:RecordData) {
+  if(!pinnedSummerEventValid(id,event)||!snapshot||!event)return false;
   const pin=approvedSummerPins[id], slot=slots.get(id)!;
   const scope=snapshot.scope;
   return scope?.id===id&&scope.standard===slot.standard&&scope.competitionMode===slot.competitionMode&&
@@ -51,4 +50,12 @@ export function scopedSummerSnapshotAllowed(id:string,event:RecordData,snapshot:
     Array.isArray(snapshot.questions)&&snapshot.questions.length===25&&
     new Set(snapshot.questions.map(q=>q?.id)).size===25&&snapshot.questions.every(q=>q?.standard===slot.standard)&&
     canonicalQuestionsDigest(snapshot.questions)===pin.questionsDigest;
+}
+
+// The read-only integrity predicate must never itself authorize a student attempt.
+export function scopedSummerEventAllowed(id:string,event:RecordData) {
+  return process.env.ENABLE_V122_S45_SUMMER_GK_ADMISSION==='1'&&pinnedSummerEventValid(id,event);
+}
+export function scopedSummerSnapshotAllowed(id:string,event:RecordData,snapshot:RecordData) {
+  return process.env.ENABLE_V122_S45_SUMMER_GK_ADMISSION==='1'&&pinnedSummerSnapshotValid(id,event,snapshot);
 }

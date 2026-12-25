@@ -123,6 +123,9 @@ it.skipIf(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:9085'||process.env.RU
   const get=(id:string,actor='owner')=>listGK(new NextRequest('http://localhost/api/student/gk?studentId='+id,{headers:{actor}}));
   const synthetic=summer(2028).filter(s=>['gk-2028-05-21-4','gk-2028-05-28-5'].includes(s.id));
   expect(synthetic).toHaveLength(2);
+  const verifyPinned=(actor='operator')=>publish(request(actor,{action:'verifyScopedPublished'}));
+  expect((await verifyPinned('owner')).ok).toBe(false);
+  let verifiedSoFar=0;
   for(const event of synthetic){
    clock.mockReturnValue(beforeSeason);
    const ids=Array.from({length:25},(_,i)=>'scope-'+event.id+'-'+i);
@@ -145,6 +148,15 @@ it.skipIf(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:9085'||process.env.RU
    vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','0');
    await expect(start()).rejects.toThrow();
    expect((await (await get(studentId)).json()).find((r:any)=>r.id===event.id).admission).toBe(false);
+   const auditBefore=(await db.collection('adminAuditLogs').get()).size;
+   const readback=await verifyPinned();
+   expect(readback.ok).toBe(true);
+   const evidence=await readback.json();
+   verifiedSoFar++;
+   expect(evidence).toMatchObject({readOnly:true,checked:32,expected:32,passed:verifiedSoFar,status:'HOLD'});
+   expect(evidence.rows.find((r:any)=>r.id===event.id)).toMatchObject({eventVerified:true,snapshotVerified:true});
+   expect(JSON.stringify(evidence)).not.toContain('correctAnswer');
+   expect((await db.collection('adminAuditLogs').get()).size).toBe(auditBefore);
    vi.stubEnv('ENABLE_V122_S45_SUMMER_GK_ADMISSION','1');
    await expect(start('unpaid-'+studentId)).rejects.toThrow();
    expect((await get(studentId,'not-owner')).status).toBe(403);
@@ -154,6 +166,9 @@ it.skipIf(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:9085'||process.env.RU
    expect(visible.filter((r:any)=>r.id!==event.id).every((r:any)=>!r.admission)).toBe(true);
    const altered=questions.map((q,i)=>i===0?{...q,correctAnswer:{en:'b',mr:'२'}}:q);
    await snapshot.update({questions:altered}); // unchanged stored digest must NOT suffice
+   const tamperedEvidence=await (await verifyPinned()).json();
+   expect(tamperedEvidence.passed).toBe(verifiedSoFar-1);
+   expect(tamperedEvidence.failed).toContain(event.id);
    await expect(start()).rejects.toThrow();
    expect((await (await get(studentId)).json()).find((r:any)=>r.id===event.id).admission).toBe(false);
    await snapshot.update({questions});

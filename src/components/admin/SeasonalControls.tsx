@@ -34,8 +34,21 @@ export function SeasonalControls(){
   }catch(e){setMessage(e instanceof SyntaxError?'Invalid question JSON.':e instanceof Error?e.message:'Request failed');}
   finally{setBusy(false);}
  }
+ async function verifyPinned(){
+  if(!user||busy)return;
+  setBusy(true);
+  try{
+   const res=await fetch('/api/admin/schedules/gk',{method:'POST',headers:{Authorization:'Bearer '+await user.getIdToken(),'Content-Type':'application/json'},body:JSON.stringify({action:'verifyScopedPublished'}),cache:'no-store'});
+   const result=await res.json();
+   if(!res.ok)throw Error(result.error||'Verification unavailable');
+   const failed=Array.isArray(result.failed)?result.failed.join(', '):'';
+   setMessage('Read-only Summer GK frozen snapshot verification: '+result.passed+'/'+result.expected+' '+result.status+(failed?' | Failed: '+failed:''));
+  }catch(e){setMessage(e instanceof Error?e.message:'Verification unavailable');}
+  finally{setBusy(false);}
+ }
  return <details className="rounded border p-4 space-y-4">
   <summary>Summer GK and student progression</summary>
+  <button type="button" disabled={busy} className="border rounded p-2" onClick={()=>void verifyPinned()}>Verify 32 published Summer GK snapshots (read only)</button>
   <label>Calendar year for GK or starting year of completed grade
    <select className="border p-2" value={year} onChange={e=>{setYear(Number(e.target.value));setSelectedSlotId('');}}>
     {Array.from({length:100},(_,i)=>2000+i).map(y=><option key={y}>{y}</option>)}

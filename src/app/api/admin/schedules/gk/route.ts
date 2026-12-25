@@ -4,6 +4,8 @@ import {verifyRequester,RequestAuthError} from '@/lib/server-auth';
 import {validPair} from '@/lib/academic-v122';
 import {summer,gkRequiresAcademicSubscription} from '@/lib/season';
 import {createHash} from 'node:crypto';
+import {approvedSummerPins} from '@/lib/summer-gk-pins';
+import {pinnedSummerEventValid,pinnedSummerSnapshotValid} from '@/lib/summer-gk-admission';
 import {z} from 'zod';
 
 const id=z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
@@ -16,6 +18,23 @@ export async function POST(req:NextRequest){
   const actor=await verifyRequester(req,true);
   const data=await req.json();
   if(data.action==='calendar')return NextResponse.json(summer(data.year));
+  if(data.action==='verifyScopedPublished'){
+   const ids=Object.keys(approvedSummerPins).sort();
+   const report=await adminDb.runTransaction(async tx=>{
+    const eventDocs=await tx.getAll(...ids.map(key=>events.doc(key)));
+    const snapshots=await tx.getAll(...ids.map(key=>events.doc(key).collection('curriculumRevisions').doc(approvedSummerPins[key].revision)));
+    const rows=ids.map((key,index)=>{
+     const draft=eventDocs[index].data();
+     const snapshot=snapshots[index].data();
+     const eventVerified=pinnedSummerEventValid(key,draft);
+     const snapshotVerified=pinnedSummerSnapshotValid(key,draft,snapshot);
+     return {id:key,eventExists:eventDocs[index].exists,snapshotExists:snapshots[index].exists,eventVerified,snapshotVerified};
+    });
+    const passed=rows.filter(row=>row.eventVerified&&row.snapshotVerified).length;
+    return {readOnly:true,checked:rows.length,passed,expected:32,status:passed===32&&rows.length===32?'PASS':'HOLD',failed:rows.filter(row=>!row.eventVerified||!row.snapshotVerified).map(row=>row.id),rows};
+   },{readOnly:true});
+   return NextResponse.json(report,{headers:{'Cache-Control':'no-store'}});
+  }
   const result=await adminDb.runTransaction(async tx=>{
    const audit=adminDb.collection('adminAuditLogs').doc();
    const stamp={actor:actor.uid,at:Date.now(),action:data.action};

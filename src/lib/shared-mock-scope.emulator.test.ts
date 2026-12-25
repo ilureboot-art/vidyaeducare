@@ -14,7 +14,7 @@ it.skipIf(!enabled)('authenticated shared publication, release hold, conflict pr
  await db.doc('users/'+owner.localId).set({status:'Active'});
  const banks=Array.from({length:20},(_,i)=>({id:'draft',name:'Shared-Test-'+(i+1),board:'SSC',standard:'5th',subject:'Maths I',medium:'Marathi',accessCategory:'PAID',setNumber:String(i+1),chapters:[{part:'1',number:String(i+1),en:'Numbers '+i,mr:'संख्या '+i,concepts:['concept']}],sourceCommit:'a'.repeat(40),reviewRef:'b'.repeat(40),questions:Array.from({length:25},(_,j)=>({id:'shared-'+i+'-'+j,text:{en:'English '+i+' '+j,mr:'मराठी '+i+' '+j},options:{en:['a','b','c','d'],mr:['१','२','३','४']},correctAnswer:{en:'a',mr:'१'}}))}));
  const call=async(handler:(r:NextRequest)=>Promise<Response>,body:object,code=200,token=admin.idToken)=>{const resp=await handler(new NextRequest('http://localhost/api/admin/academic',{method:'POST',headers:{authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}));const data=await resp.json();expect(resp.status,JSON.stringify(data)).toBe(code);return data;};
- let clock:ReturnType<typeof vi.spyOn>|undefined;
+ let restoreClock:(()=>void)|undefined;
  try{
   const p=await call(batch,{banks});await call(batch,{banks,confirm:p.digest,reviewed:true});
   const ids=p.rows.map((x:{id:string})=>x.id);
@@ -39,7 +39,7 @@ it.skipIf(!enabled)('authenticated shared publication, release hold, conflict pr
   const again=await call(reconcile,problem);expect(again.changes.every((x:any)=>x.status==='PRESERVE')).toBe(true);
   expect((await db.collection('scheduledTests').get()).size).toBe(20);
   const start=Date.parse(live.dateTime);
-  clock=vi.spyOn(Date,'now').mockReturnValue(start+1000);
+  const clock=vi.spyOn(Date,'now').mockReturnValue(start+1000);restoreClock=()=>clock.mockRestore();
   const entitlement={status:'ACTIVE',accessType:'PAID_SUBSCRIPTION',verifiedPaid:true,startsAt:new Date(start-86400000).toISOString(),expiresAt:new Date(start+86400000).toISOString()};
   for(const language of [...S45_SHARED_MEDIUMS,'Hindi']){
    const sid='shared-'+language;
@@ -55,5 +55,5 @@ it.skipIf(!enabled)('authenticated shared publication, release hold, conflict pr
   await expect(action('shared-revision')).rejects.toThrow('Mock attempt unavailable');
   const finalized=await action('shared-Marathi','finalize');expect(finalized.result?.serverVerified).toBe(true);expect(finalized.result?.perTestCashPrizeEligible).toBe(false);
   expect((await db.collection('testResults').where('testId','==',id).get()).size).toBe(1);
- }finally{clock?.mockRestore();vi.unstubAllEnvs();}
+ }finally{restoreClock?.();vi.unstubAllEnvs();}
 },180000);

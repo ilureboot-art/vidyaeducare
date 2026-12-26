@@ -55,3 +55,13 @@ env:
     value: "0"
     availability:
       - RUNTIME
+
+  # The isolated S6 English Jan 3 release is not activated by this candidate.
+  - variable: ENABLE_S6_ENGLISH_PUBLICATION
+    value: "0"
+    availability:
+      - RUNTIME
+  - variable: ENABLE_S6_ENGLISH_ADMISSION
+    value: "0"
+    availability:
+      - RUNTIME

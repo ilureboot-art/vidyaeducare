@@ -31,7 +31,7 @@ describe('exact scoped grade 6 English route',()=>{
   }
  });
  it('does not accept missing audit evidence',()=>{
-  const fake={id:'fake',sourceDigest:'fake',reviewRef:'fake',questions:[]} as Parameters<typeof exactS6Audit>[0];
+  const fake={id:'fake',sourceDigest:'fake',reviewRef:'fake',questions:[]} as unknown as Parameters<typeof exactS6Audit>[0];
   expect(exactS6Audit(fake,undefined)).toBe(false);expect(exactS6Audit(fake,{academicReviewAttested:false})).toBe(false);
  });
 });

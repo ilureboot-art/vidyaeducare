@@ -5,19 +5,16 @@ import {adminDb} from '@/firebase/admin-init';
 import {attempts,session,seasonalAttempts} from '@/lib/quiz-session-store';
 
 import {mockSession} from '@/lib/mock-session-store';
+import {authorizeExpiryScheduler,expiryAuthDiagnostics,SchedulerAuthError} from '@/lib/scheduler-auth-v122';
+const oidcVerifier=new OAuth2Client();
 
 export async function POST(req:NextRequest){
   try{
-    const service=process.env.V122_SCHEDULER_EMAIL;
-    if(service&&req.headers.get('x-cloudscheduler')==='true'){
-      const url='https://studio--vidyaeducare.us-central1.hosted.app/api/admin/schedules/expiry';
-      const token=req.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];
-      if(!token) throw new RequestAuthError('Unauthorized',401);
-      const ticket=await new OAuth2Client().verifyIdToken({idToken:token,audience:url}).catch(()=>null);
-      const payload=ticket?.getPayload();
-      if(!payload?.email_verified||payload.email!==service||!service.endsWith('@vidyaeducare.iam.gserviceaccount.com'))
-        throw new RequestAuthError('Unauthorized',403);
-    }else await verifyRequester(req,true);
+    const scheduler=await authorizeExpiryScheduler(req.headers,process.env.V122_SCHEDULER_EMAIL,async(token,audience)=>{
+      const ticket=await oidcVerifier.verifyIdToken({idToken:token,audience});
+      return ticket.getPayload();
+    });
+    if(!scheduler)await verifyRequester(req,true);
     const due=await attempts.where('expiresAt','>',0).where('expiresAt','<=',Date.now()).limit(200).get();
     const failed:string[]=[];
     for(let i=0;i<due.size;i+=10){
@@ -53,6 +50,11 @@ export async function POST(req:NextRequest){
     }
     return NextResponse.json({seasonalExamined:seasonal.size,examined:due.size,mockExamined:mockDue.size,failed,completed},{status:failed.length?503:200,headers:{'Cache-Control':'no-store'}});
   }catch(e){
-    return NextResponse.json({error:'Expiry unavailable'},{status:e instanceof RequestAuthError?e.status:503});
+    if(e instanceof SchedulerAuthError||e instanceof RequestAuthError){
+      console.warn('V122_EXPIRY_AUTH_DENIED',{...expiryAuthDiagnostics(req.headers,process.env.V122_SCHEDULER_EMAIL),
+        reason:e instanceof SchedulerAuthError?e.reason:'admin_auth_denied',status:e.status});
+      return NextResponse.json({error:'Expiry unavailable'},{status:e.status,headers:{'Cache-Control':'no-store'}});
+    }
+    return NextResponse.json({error:'Expiry unavailable'},{status:503});
   }
 }

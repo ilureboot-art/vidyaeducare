@@ -4,7 +4,7 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [academic/v12-2, academic/v122-season, academic/gk-mode-2027-28-candidate, release/gk-reviewed-bulk-publication-20261224, release/academic-bank-safe-batch-20261225, release/s45-shared-academic-schedules-20261225, release/s45-summer-gk-scoped-admission-20261225, release/s45-summer-gk-readback-20261225, release/s45-expiry-oidc-auth-20261226]
+    branches: [academic/v12-2, academic/v122-season, academic/gk-mode-2027-28-candidate, release/gk-reviewed-bulk-publication-20261224, release/academic-bank-safe-batch-20261225, release/s45-shared-academic-schedules-20261225, release/s45-summer-gk-scoped-admission-20261225, release/s45-summer-gk-readback-20261225, release/s45-expiry-oidc-auth-20261226, release/s45-summer-gk-admission-live-20261226]
 permissions:
   contents: read
 concurrency:
@@ -15,7 +15,7 @@ defaults:
     shell: bash
 jobs:
   acceptance:
-    if: github.event_name == 'push' || github.head_ref == 'academic/v12-2' || github.head_ref == 'academic/gk-mode-2027-28-candidate' || github.head_ref == 'release/gk-reviewed-bulk-publication-20261224' || github.head_ref == 'release/academic-bank-safe-batch-20261225' || github.head_ref == 'release/s45-shared-academic-schedules-20261225' || github.head_ref == 'release/s45-summer-gk-scoped-admission-20261225' || github.head_ref == 'release/s45-summer-gk-readback-20261225' || github.head_ref == 'release/s45-expiry-oidc-auth-20261226'
+    if: github.event_name == 'push' || github.head_ref == 'academic/v12-2' || github.head_ref == 'academic/gk-mode-2027-28-candidate' || github.head_ref == 'release/gk-reviewed-bulk-publication-20261224' || github.head_ref == 'release/academic-bank-safe-batch-20261225' || github.head_ref == 'release/s45-shared-academic-schedules-20261225' || github.head_ref == 'release/s45-summer-gk-scoped-admission-20261225' || github.head_ref == 'release/s45-summer-gk-readback-20261225' || github.head_ref == 'release/s45-expiry-oidc-auth-20261226' || github.head_ref == 'release/s45-summer-gk-admission-live-20261226'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

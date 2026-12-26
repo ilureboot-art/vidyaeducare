@@ -7,9 +7,9 @@ export const S6_START='2027-01-03T05:30:00.000Z';
 export const S6_CLOSE='2027-01-03T05:55:00.000Z';
 export const S6_SOURCE='b42d2c454580ac407ccede2420293375c6de954b';
 export const S6_VARIANTS=[
- {code:'MEB6',medium:'Marathi',supportedMediums:['Marathi','Semi-English'],digest:'b92beb25390e968d2dbe4a250baafc12863de7911b3efc3964b355e42c240ec1',
+ {code:'MEB6',medium:'Marathi',supportedMediums:['Marathi','Semi-English'],digest:'b92beb25390e968d2dbe4a250baafc12863de7911b3efc3964b355e42c240ec1',mappingDigest:'6d2bb44972e6cf6228a0d88dd10fc254edc0a9466efb33939def2428e9648bc7',
   chapters:[{number:'3.1',part:'MEB6',en:'Time',mr:'Time'},{number:'3.2',part:'MEB6',en:'The Magic Herb',mr:'The Magic Herb'},{number:'3.3',part:'MEB6',en:'Eco-friendly Celebrations',mr:'Eco-friendly Celebrations'}]},
- {code:'EB6',medium:'English',supportedMediums:['English'],digest:'4d787fe09c56d4e052c23c2e754a4d72d42508c805a8d51650e19789b166999f',
+ {code:'EB6',medium:'English',supportedMediums:['English'],digest:'4d787fe09c56d4e052c23c2e754a4d72d42508c805a8d51650e19789b166999f',mappingDigest:'c839f22c0705a90a73bc0939593be2b3eb689583bb294e3dbacd50a43f25c1a3',
   chapters:[{number:'3.1',part:'EB6',en:'It Can Be Done',mr:'It Can Be Done'},{number:'3.2',part:'EB6',en:'Seven Sisters',mr:'Seven Sisters'},{number:'3.3',part:'EB6',en:'Stone Soup',mr:'Stone Soup'}]},
 ] as const;
 export type S6Variant=typeof S6_VARIANTS[number];

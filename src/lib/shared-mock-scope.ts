@@ -1,3 +1,4 @@
+import {isS6Scope,s6MediumAllowed} from './s6-english-scope';
 /** One canonical bilingual annual assessment for all three SSC mediums.
  * Scope is deliberately limited to the reviewed Std 4/5 paid 2027-28 release.
  * An absent marker keeps existing individual-medium admission unchanged.
@@ -5,6 +6,7 @@
 export const S45_SHARED_SCOPE='SSC_S45_PAID_2027_28';
 export const S45_SHARED_MEDIUMS=['Marathi','English','Semi-English'] as const;
 export type SharedMockFields={
+  id?:unknown;closesAt?:unknown;duration?:unknown;status?:unknown;cancelled?:unknown;
   sharedAcademicScope?:unknown;supportedMediums?:unknown;medium?:unknown;standard?:unknown;board?:unknown;
   subject?:unknown;subjectId?:unknown;dateTime?:unknown;v122?:unknown;published?:unknown;approval?:unknown;
   accessCategory?:unknown;testSetId?:unknown;revision?:unknown;
@@ -27,5 +29,5 @@ export function sharedMockMediumAllowed(t:SharedMockFields,language:unknown){
  return validSharedMockScope(t)&&S45_SHARED_MEDIUMS.some(m=>m===language);
 }
 export function visibleMockForMedium(t:SharedMockFields,language:unknown){
- return t.sharedAcademicScope!==undefined?sharedMockMediumAllowed(t,language):!t.v122||t.medium===language;
+ return isS6Scope(t)?s6MediumAllowed(t,language):t.sharedAcademicScope!==undefined?sharedMockMediumAllowed(t,language):!t.v122||t.medium===language;
 }

@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {S6_SOURCE,S6_SCOPE,S6_VARIANTS,s6BankId,s6Revision,type S6Variant} from './s6-english-scope';
+import {S6_SOURCE,S6_SCOPE,s6BankId,s6Revision,type S6Variant} from './s6-english-scope';
 import type {MockQuestion} from './mock-runtime-security';
 export type S6InputQuestion={id:string;text:string;options:string[];correctIndex:number};
 const clean=(x:unknown):x is string=>typeof x==='string'&&!!x.trim()&&x.length<=2000;
@@ -38,4 +38,4 @@ export function exactS6Audit(b:S6Bank,a:unknown){
   audit.reviewRef===b.reviewRef&&audit.academicReviewAttested===true&&typeof audit.actorUid==='string'&&!!audit.actorUid&&
   JSON.stringify(audit.questionIds)===JSON.stringify(b.questions.map(q=>q.id));
 }
-export const normalizedS6Stem=(s:string)=>s.normalize().trim().replace(/\\s+/g,' ').toLowerCase();
+export const normalizedS6Stem=(s:string)=>s.normalize().trim().replace(/\s+/g,' ').toLowerCase();

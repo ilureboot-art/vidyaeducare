@@ -23,7 +23,7 @@ env:
       - RUNTIME
   # Standalone admission for only the 32 exact approved grade 4/5 2027–28 summer events.
   - variable: ENABLE_V122_S45_SUMMER_GK_ADMISSION
-    value: "0"
+    value: "1"
     availability:
       - RUNTIME
   - variable: ENABLE_V122_ANNUAL_CREDIT

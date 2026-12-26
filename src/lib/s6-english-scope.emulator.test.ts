@@ -6,13 +6,14 @@ it.skipIf(!enabled)('actual authenticated student and admin API fail closed with
  const {adminDb:db}=await import('@/firebase/admin-init');
  const {POST:attempt}=await import('@/app/api/student/mock-attempt/route');
  const {POST:schedule}=await import('@/app/api/admin/schedules/s6-english/route');
+ const {mockSession}=await import('@/lib/mock-session-store');
  expect((await import('firebase-admin/app')).getApp().options.projectId).toBe('demo-vidya-quiz');
  const login=async(label:string)=>{const r=await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:label+'-'+crypto.randomUUID()+'@demo.invalid',password:crypto.randomUUID()+'Aa9!',returnSecureToken:true})});expect(r.status).toBe(200);return r.json() as Promise<{idToken:string;localId:string}>};
  const [owner,foreign,admin]=await Promise.all([login('s6-owner'),login('s6-foreign'),login('s6-admin')]);
  await db.doc('users/'+owner.localId).set({status:'Active'});
  await db.doc('users/'+foreign.localId).set({status:'Active'});
  await db.doc('admins/'+admin.localId).set({role:'Academic Admin',status:'Active'});
- const clock=vi.spyOn(Date,'now').mockReturnValue(Date.parse(S6_START)-3600000);
+ const clock=vi.spyOn(Date,'now');
  const request=async(handler:(r:NextRequest)=>Promise<Response>,body:object,token:string|undefined,expected:number)=>{
   const h:Record<string,string>={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
   const r=await handler(new NextRequest('http://localhost/api/'+(handler===attempt?'student/mock-attempt':'admin/schedules/s6-english'),{method:'POST',headers:h,body:JSON.stringify(body)}));
@@ -34,12 +35,18 @@ it.skipIf(!enabled)('actual authenticated student and admin API fail closed with
   for(const v of S6_VARIANTS)await db.doc('scheduledTests/'+s6TestId(v)).set({id:s6TestId(v),testSetId:s6BankId(v),revision:s6Revision(v),sharedAcademicScope:S6_SCOPE,supportedMediums:[...v.supportedMediums],medium:v.medium,board:'SSC',standard:'6th',subject:'English',subjectId:'english',dateTime:S6_START,closesAt:S6_CLOSE,duration:20,v122:true,published:true,approval:'APPROVED',accessCategory:'FREE',status:'PUBLISHED'});
   for(const language of ['Marathi','Semi-English','English','Hindi'])await db.doc('students/s6-'+language).set({parentId:owner.localId,name:language,academic:{board:'SSC',standard:'6th',language}});
   const act=(language:string,code:number,token=owner.idToken)=>request(attempt,{studentId:'s6-'+language,testId:s6TestId(S6_VARIANTS[code]),action:'start'},token,409);
+  await request(attempt,{studentId:'s6-Marathi',testId:s6TestId(S6_VARIANTS[0]),action:'start'},undefined,401);
   await request(attempt,{studentId:'s6-Marathi',testId:s6TestId(S6_VARIANTS[0]),action:'start'},foreign.idToken,403);
-  clock.mockReturnValue(Date.parse(S6_START)+1000);
   await act('Marathi',0);
   vi.stubEnv('ENABLE_S6_ENGLISH_ADMISSION','1');
-  // Wrong variants and missing bank/audit remain denied even with the isolated gate on.
+  // Actual authenticated API protects wrong variants and cannot start an upcoming assessment.
   for(const [language,code] of [['Marathi',1],['Semi-English',1],['English',0],['Hindi',0],['Marathi',0],['Semi-English',0],['English',1]] as const)await act(language,code);
+  // Simulate the scheduled start only after authentication tests. Auth tokens
+  // are tied to real time, so exercising the store with the previously verified
+  // owner UID avoids fabricating emulator credentials for a future date.
+  clock.mockReturnValue(Date.parse(S6_START)+1000);
+  for(const [language,code] of [['Marathi',1],['Semi-English',1],['English',0],['Hindi',0],['Marathi',0],['Semi-English',0],['English',1]] as const)
+   await expect(mockSession(owner.localId,{studentId:'s6-'+language,testId:s6TestId(S6_VARIANTS[code]),action:'start'})).rejects.toThrow('Mock attempt unavailable');
   expect((await db.collection('mockAttemptsV122').get()).size).toBe(0);
   expect((await db.collection('testResults').get()).size).toBe(0);
  }finally{clock.mockRestore();vi.unstubAllEnvs();}

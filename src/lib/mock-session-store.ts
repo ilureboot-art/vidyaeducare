@@ -8,6 +8,8 @@ import {publicQuestions,scoreMock,type MockQuestion} from '@/lib/mock-runtime-se
 import {createHash} from 'node:crypto';
 import {sharedMockMediumAllowed} from '@/lib/shared-mock-scope';
 import {exactSharedReviewedBank} from '@/lib/shared-mock-reviewed-bank';
+import {isS6Scope,s6ScopeVariant,s6MediumAllowed,S6_VARIANTS,s6TestId} from '@/lib/s6-english-scope';
+import {exactS6Bank,exactS6Audit} from '@/lib/s6-english-reviewed-bank';
 
 const invalid=()=>new RequestAuthError('Mock attempt unavailable',409);
 const safe=(v:unknown):v is string=>typeof v==='string'&&/^[-\w]{1,128}$/.test(v);
@@ -46,11 +48,14 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
    if(!owner||action!=='start')throw invalid();
    const test=(await tx.get(adminDb.collection('scheduledTests').doc(testId))).data();
    if(!test)throw invalid();
-   const shared=test.sharedAcademicScope!==undefined;
-   if((shared?process.env.ENABLE_V122_SHARED_S45_ADMISSION:process.env.ENABLE_SECURE_MOCK_ADMISSION)!=='1')throw invalid();
+   const s6=isS6Scope({...test,id:testId});
+   const variant=s6?s6ScopeVariant({...test,id:testId}):undefined;
+   const shared=!s6&&test.sharedAcademicScope!==undefined;
+   if((s6?process.env.ENABLE_S6_ENGLISH_ADMISSION:shared?process.env.ENABLE_V122_SHARED_S45_ADMISSION:process.env.ENABLE_SECURE_MOCK_ADMISSION)!=='1')throw invalid();
+   if(s6&&(!variant||!s6MediumAllowed({...test,id:testId},student.academic?.language)))throw invalid();
    if(student.academic?.completed||!safe(test.testSetId)||test.cancelled||test.standard!==student.academic?.standard||test.board!==student.academic?.board||
-     (shared?!sharedMockMediumAllowed(test,student.academic?.language):(test.medium&&test.medium!==student.academic?.language)))throw invalid();
-   const access=getMockTestAccess(false,{dateTime:test.dateTime,accessCategory:test.accessCategory},student.mockTestEntitlement,new Date(now));
+     (!s6&&(shared?!sharedMockMediumAllowed(test,student.academic?.language):(test.medium&&test.medium!==student.academic?.language))))throw invalid();
+   const access=getMockTestAccess(false,{dateTime:test.dateTime,accessCategory:test.accessCategory},s6?undefined:student.mockTestEntitlement,new Date(now));
    if(!access.hasAccess)throw new RequestAuthError('Ineligible',403);
    const start=Date.parse(test.dateTime),end=mockClose({dateTime:test.dateTime,duration:test.duration,closesAt:test.closesAt}).getTime();
    if(now<end&&!regularWindow(start,end,test.summerExceptionApproved===true))throw invalid();
@@ -58,9 +63,15 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
    const duration=test.duration||30;
    if(!Number.isFinite(start)||!Number.isFinite(end)||now<start||!Number.isInteger(duration)||duration<1||duration>300||(now<end&&now+duration*60000>end))throw invalid();
    const bank=(await tx.get(adminDb.collection('testSets').doc(test.testSetId))).data();
+   if(s6){
+    if(!variant||now>=end||!exactS6Bank(variant,bank)||!exactS6Audit(bank,(await tx.get(adminDb.doc('adminAuditLogs/'+test.revision))).data()))throw invalid();
+    const other=S6_VARIANTS.find(v=>v.code!==variant.code)!;
+    const otherId=s6TestId(other),otherKey=createHash('sha256').update(JSON.stringify([studentId,otherId])).digest('hex');
+    if((await tx.get(adminDb.doc('mockAttemptsV122/'+otherKey))).exists||(await tx.get(adminDb.doc('testResults/'+studentId+'-'+otherId))).exists)throw invalid();
+   }
    if(shared&&(!exactSharedReviewedBank(bank)||bank.id!==test.testSetId||bank.academicRevision!==test.revision||bank.standard!==test.standard||bank.subject!==test.subject))throw invalid();
    const questions=bank?.questions as MockQuestion[]|undefined;
-   const language=student.academic?.language==='Marathi'?'mr':'en';
+   const language=!s6&&student.academic?.language==='Marathi'?'mr':'en';
    if(test.v122&&(test.approval!=='APPROVED'||test.published!==true||duration!==20))throw invalid();
    if(!Array.isArray(questions)||questions.length>100||(test.v122&&questions.length!==25))throw invalid();
    scoreMock(questions,{},language);
@@ -73,7 +84,7 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
          number:chapter.number,part:chapter.part,en:chapter.en,mr:chapter.mr,
        })):null;
    const metadata={standard:String(test.standard),subject:String(test.subject??''),
-     testSetId:test.testSetId,chapters:verifiedChapters,chapterReviewRequired:verifiedChapters===null};
+     testSetId:test.testSetId,chapters:verifiedChapters,chapterReviewRequired:verifiedChapters===null,...(s6?{contentLanguage:'en'}:{})};
    if(access.reason==='subscribed'&&!(Date.parse(student.mockTestEntitlement?.expiresAt)>Date.now()))throw invalid();
    const deadline=now+duration*60000;
    tx.create(ref,{owner,studentId,testId,questions,language,answers:{},metadata,startedAt:now,deadline,expiresAt:deadline,status:'ACTIVE',accessType:access.accessType,isLive:now<end,testName:test.testSetName||test.subject||testId});

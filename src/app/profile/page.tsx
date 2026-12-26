@@ -1,5 +1,6 @@
 "use client";
 import {visibleMockForMedium} from '@/lib/shared-mock-scope';
+import {isS6Scope} from '@/lib/s6-english-scope';
 import {schoolYear} from '@/lib/season';
 import {Progression} from '@/components/Progression';
 import {AnnualResult} from '@/components/AnnualResult';
@@ -409,7 +410,8 @@ function ProfilePageContent() {
     const handleStartTest = (test: ScheduledTest) => {
         if (!selectedStudentForTest) return;
         
-        const access = getMockTestAccess(paidNow(selectedStudentForTest), test, selectedStudentForTest.mockTestEntitlement);
+        const scopedEnglish = isS6Scope(test);
+        const access = getMockTestAccess(!scopedEnglish&&paidNow(selectedStudentForTest), test, scopedEnglish?undefined:selectedStudentForTest.mockTestEntitlement);
         if (!access.hasAccess) {
             setStudentToActivate(selectedStudentForTest);
             setIsPurchasePopupOpen(true);
@@ -424,6 +426,7 @@ function ProfilePageContent() {
         // Upcoming tests cannot be attempted early. Paid students enter the
         // competitive leaderboard only when they submit inside the live window.
         const isLive = isAfter(now, testDate) && isBefore(now, expiryDate);
+        if(scopedEnglish&&(!isLive||now.getTime()+duration*60000>expiryDate.getTime()))return;
         
         router.push(`/mock-test?studentId=${selectedStudentForTest.id}&testId=${test.id}&isLive=${isLive}`);
     }
@@ -992,7 +995,9 @@ function ProfilePageContent() {
                                         
                                         const isUpcoming = isBefore(now, testDate);
                                         const isLive = isAfter(now, testDate) && isBefore(now, expiryDate);
-                                        const access = getMockTestAccess(paidNow(selectedStudentForTest), test, selectedStudentForTest?.mockTestEntitlement);
+                                        const scopedEnglish = isS6Scope(test);
+                                        const entryClosed=scopedEnglish&&now.getTime()+duration*60000>expiryDate.getTime();
+                                        const access = getMockTestAccess(!scopedEnglish&&paidNow(selectedStudentForTest), test, scopedEnglish?undefined:selectedStudentForTest?.mockTestEntitlement);
                                         const eligibility = getMockTestRewardEligibility({
                                             accessType: access.accessType,
                                             test,
@@ -1014,23 +1019,23 @@ function ProfilePageContent() {
                                                 </div>
                                                 <div className="flex flex-col items-end gap-2">
                                                     <Badge variant={isLive ? "default" : isUpcoming ? "outline" : "secondary"} className="text-[9px] font-black uppercase tracking-tighter px-2 h-5">
-                                                        {isLive ? "Live Arena" : isUpcoming ? "Upcoming" : "Practice Only"}
+                                                        {entryClosed ? "Entry Closed" : isLive ? "Live Arena" : isUpcoming ? "Upcoming" : "Practice Only"}
                                                     </Badge>
-                                                    {!paidNow(selectedStudentForTest) && (
+                                                    {scopedEnglish ? <Badge variant="secondary" className="text-[8px] font-bold uppercase">Free English • No Rank • No Cash</Badge> : !paidNow(selectedStudentForTest) && (
                                                         <Badge variant={isFreeMonthMockTest(test) ? "secondary" : "destructive"} className="text-[8px] font-bold uppercase">
                                                             {isFreeMonthMockTest(test) ? "June Free • No Rank • No Cash" : "Purchase Required"}
                                                         </Badge>
                                                     )}
-                                                    {!isUpcoming && !isLive && (
+                                                    {!scopedEnglish && !isUpcoming && !isLive && (
                                                         <Badge variant="outline" className="text-[8px] font-bold uppercase">Completed • Practice Only</Badge>
                                                     )}
                                                     <Button 
                                                         size="sm" 
                                                         className={cn("font-bold px-4 h-8", isUpcoming && "opacity-50")} 
-                                                        disabled={isUpcoming}
+                                                        disabled={isUpcoming||entryClosed}
                                                         onClick={() => handleStartTest(test)}
                                                     >
-                                                        {isUpcoming ? <Clock size={14}/> : "START"}
+                                                        {entryClosed?"Closed":isUpcoming ? <Clock size={14}/> : "START"}
                                                     </Button>
                                                 </div>
                                             </div>

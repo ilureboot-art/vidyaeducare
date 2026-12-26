@@ -59,7 +59,7 @@ export async function POST(req:NextRequest){
       if(!(await tx.get(adminDb.collection(collection).where('testId','==',s.id).limit(1))).empty)throw blocked('Existing participation');
     }
    }
-   const digest=createHash('sha256').update(JSON.stringify({schedules,review:banks.map(b=>({id:b.id,reviewRef:b.reviewRef,sourceDigest:b.sourceDigest})),inventory:[...existing.docs,...sets.docs,...tournaments.docs,...numericTournaments.docs].map(d=>[d.ref.path,d.updateTime.toMillis()]).sort()})).digest('hex');
+   const digest=createHash('sha256').update(JSON.stringify({schedules,review:banks.map(b=>({id:b.id,reviewRef:b.reviewRef,sourceDigest:b.sourceDigest,mappingDigest:b.mappingDigest})),inventory:[...existing.docs,...sets.docs,...tournaments.docs,...numericTournaments.docs].map(d=>[d.ref.path,d.updateTime.toMillis()]).sort()})).digest('hex');
    if(payload.confirm!==undefined){
     if(process.env.ENABLE_S6_ENGLISH_PUBLICATION!=='1')throw blocked('Scoped publication is on release hold');
     if(payload.confirm!==digest)throw blocked('Review a new exact preview');
@@ -71,7 +71,7 @@ export async function POST(req:NextRequest){
      const b=banks[i],s=schedules[i];
      tx.create(adminDb.doc('testSets/'+b.id),b);
      tx.create(adminDb.doc('scheduledTests/'+s.id),{...s,startsAt:Timestamp.fromMillis(start),availabilityEndsAt:Timestamp.fromMillis(close),lastModifiedBy:actor.uid,createdAt:FieldValue.serverTimestamp()});
-     tx.create(adminDb.doc('adminAuditLogs/'+s.revision),{action:'approve_s6_english_mock',academicReviewAttested:true,entityId:b.id,actorUid:actor.uid,sourceCommit:S6_SOURCE,reviewRef:b.reviewRef,sourceDigest:b.sourceDigest,questionIds:b.questions.map(q=>q.id),scheduleId:s.id,createdAt:FieldValue.serverTimestamp()});
+     tx.create(adminDb.doc('adminAuditLogs/'+s.revision),{action:'approve_s6_english_mock',academicReviewAttested:true,entityId:b.id,actorUid:actor.uid,sourceCommit:S6_SOURCE,reviewRef:b.reviewRef,sourceDigest:b.sourceDigest,mappingDigest:b.mappingDigest,questionIds:b.questions.map(q=>q.id),scheduleId:s.id,createdAt:FieldValue.serverTimestamp()});
     }
    }
    return {digest,dryRun:payload.confirm===undefined,schedules};

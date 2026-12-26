@@ -158,18 +158,25 @@ service cloud.firestore {
     match /partialRefundReviewTotals/{id} { allow read, write: if false; }
     match /adminAuditLogs/{id} { allow read: if financeAdmin(); allow write: if false; }
 
+    // Exact S6 English release documents can only be created by the audited server transaction.
+    function s6EnglishBank(id) {
+      return id in ['ACAD_b92beb25390e968d2dbe4a250baafc12863de7911b3efc3964b355e42c240ec1','ACAD_4d787fe09c56d4e052c23c2e754a4d72d42508c805a8d51650e19789b166999f'];
+    }
+    function s6EnglishSchedule(id) {
+      return id in ['mock_s6_english_20270103_MEB6','mock_s6_english_20270103_EB6'];
+    }
     match /testSets/{id} {
       allow read, list: if academicAdmin();
       // Only the audited Admin SDK transaction can issue an approval.
-      allow create, update: if academicAdmin()
+      allow create, update: if academicAdmin() && !s6EnglishBank(id)
         && request.resource.data.get('approval', 'PENDING') != 'APPROVED';
-      allow delete: if academicAdmin();
+      allow delete: if academicAdmin() && !s6EnglishBank(id);
     }
 
     match /scheduledTests/{id} {
       allow read, list: if true;
-      allow create: if academicAdmin() && !request.resource.data.keys().hasAny(['closesAt','availabilityEndsAt']);
-      allow update: if academicAdmin() &&
+      allow create: if academicAdmin() && !s6EnglishSchedule(id) && !request.resource.data.keys().hasAny(['closesAt','availabilityEndsAt']);
+      allow update: if academicAdmin() && !s6EnglishSchedule(id) &&
         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['closesAt','availabilityEndsAt']) &&
         (!('availabilityEndsAt' in resource.data) ||
           !request.resource.data.diff(resource.data).affectedKeys().hasAny(['startsAt','dateTime','duration','testSetId']));

@@ -65,6 +65,8 @@ export async function mockSession(owner:string|null,body:Record<string,unknown>)
    const bank=(await tx.get(adminDb.collection('testSets').doc(test.testSetId))).data();
    if(s6){
     if(!variant||now>=end||!exactS6Bank(variant,bank)||!exactS6Audit(bank,(await tx.get(adminDb.doc('adminAuditLogs/'+test.revision))).data()))throw invalid();
+    const chapterEvidence=(rows:unknown)=>Array.isArray(rows)?rows.map(c=>[c?.part,c?.number,c?.en,c?.mr,c?.concepts]):null;
+    if(JSON.stringify(chapterEvidence(test.chapters))!==JSON.stringify(chapterEvidence(bank.chapters)))throw invalid();
     const other=S6_VARIANTS.find(v=>v.code!==variant.code)!;
     const otherId=s6TestId(other),otherKey=createHash('sha256').update(JSON.stringify([studentId,otherId])).digest('hex');
     if((await tx.get(adminDb.doc('mockAttemptsV122/'+otherKey))).exists||(await tx.get(adminDb.doc('testResults/'+studentId+'-'+otherId))).exists)throw invalid();
